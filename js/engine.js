@@ -1656,35 +1656,94 @@
     const yi = yearIdx(q.get("year"), T.years.length - 1);
     const ci = q.get("cmp") === "none" ? -1 : yearIdx(q.get("cmp"), Math.max(0, yi - 1));
     const words = fold(q.get("q") || "").split(" ").filter(Boolean);
-    let ids = [...T.byYear[yi]].filter((id) => id >= 0);
+    // view=new: songs in this edition that aren't in the analysis edition (by position);
+    // view=out: songs in the analysis edition that aren't in this one (by their position there).
+    const compare = ci >= 0 && ci !== yi;
+    const view = compare && ["new", "out"].includes(q.get("view")) ? q.get("view") : "all";
+    let ids = [...T.byYear[view === "out" ? ci : yi]].filter((id) => id >= 0);
+    if (view === "new") ids = ids.filter((id) => !T.songs[id].p[ci]);
+    if (view === "out") ids = ids.filter((id) => !T.songs[id].p[yi]);
     if (words.length) ids = ids.filter((id) => words.every((w) => T.songs[id].find.includes(w)));
+    const artist = q.get("artist") ? foldArtist(q.get("artist")) : null;       // exactly this artist's songs (incl. duets)
+    if (artist) ids = ids.filter((id) => t2kWho(T.songs[id].a).includes(artist));
     const SIZE = 100, pages = Math.max(1, Math.ceil(ids.length / SIZE));
     let page = intArg(q.get("page"), 0, 0, pages - 1);
     const focus = q.get("focus") !== null && q.get("focus") !== "" ? Number(q.get("focus")) : null;
     if (focus !== null && ids.includes(focus)) page = Math.floor(ids.indexOf(focus) / SIZE);
     const row = (id) => {
       const s = T.songs[id], pos = s.p[yi], was = ci >= 0 ? s.p[ci] : null;
+      const mine = m && m.idTo.get(id);
+      if (view === "out") {                                   // not in this edition: show where it was in the other
+        return { id, pos: was, out: true, artist: s.a, title: s.t, released: s.y, move: { type: "out" },
+          plays: mine ? mine.plays : 0, key: mine ? mine.top : null };
+      }
       let move = null;
       if (ci >= 0 && ci !== yi) {
         if (was) move = { type: was > pos ? "up" : was < pos ? "down" : "same", n: Math.abs(was - pos), was };
         else if (ci < yi) move = { type: s.p.slice(0, ci).some(Boolean) ? "back" : "new" };   // not in the older edition
         else move = { type: "out" };                                                           // gone in the newer edition
       }
-      const mine = m && m.idTo.get(id);
       return { id, pos, artist: s.a, title: s.t, released: s.y, move, plays: mine ? mine.plays : 0, key: mine ? mine.top : null };
     };
     // Searching: also mention matching songs that aren't in this edition (they're in other years).
     let elsewhere = [];
-    if (words.length) {
+    if (words.length && view === "all") {
       elsewhere = T.songs.filter((s) => !s.p[yi] && words.every((w) => s.find.includes(w))).slice(0, 20)
         .map((s) => ({ ...t2kFacts(s.id), plays: m && m.idTo.get(s.id) ? m.idTo.get(s.id).plays : 0 }));
     }
     return {
       years: T.years, year: T.years[yi], cmp: ci >= 0 ? T.years[ci] : null, total: ids.length, page, pages, size: SIZE,
-      focus, items: ids.slice(page * SIZE, page * SIZE + SIZE).map(row), elsewhere,
+      focus, view, artist: q.get("artist") || null, items: ids.slice(page * SIZE, page * SIZE + SIZE).map(row), elsewhere, stats: t2kStats(yi, ci),
       matched: m ? [...T.byYear[yi]].filter((id) => id >= 0 && m.idTo.has(id)).length : 0,   // songs of this edition you played
     };
   }
+  // Who a Top 2000 song counts for. A duet ("Queen & David Bowie") counts for each artist that also has songs
+  // under their own name; a band name with "&" ("Simon & Garfunkel", "Earth, Wind & Fire") stays one artist.
+  function t2kWho(a) {
+    const T = T2K.data;
+    if (!T.solo) T.solo = new Set(T.songs.map((s) => foldArtist(s.a)));
+    const parts = [...new Set(artistParts(a))].filter((p) => T.solo.has(p));
+    return parts.length >= 2 || (parts.length === 1 && parts[0] === foldArtist(a)) ? parts : [foldArtist(a)];
+  }
+  // Cards above the list: how many songs changed, the highest new entry, the biggest climber (all compared with
+  // the analysis edition) and the artist with the most songs in this edition (duets count for both artists).
+  function t2kStats(yi, ci) {
+    const T = T2K.data, inYear = [...T.byYear[yi]].filter((id) => id >= 0);
+    const brief = (s, extra) => ({ id: s.id, title: s.t, artist: s.a, pos: s.p[yi], ...extra });
+    const out = {};
+    if (ci >= 0 && ci !== yi) {
+      const fresh = inYear.filter((id) => !T.songs[id].p[ci]);      // already in position order
+      out.changed = { in: fresh.length, out: [...T.byYear[ci]].filter((id) => id >= 0 && !T.songs[id].p[yi]).length };
+      if (fresh.length) { const s = T.songs[fresh[0]]; out.entry = brief(s, { type: s.p.slice(0, Math.min(yi, ci)).some(Boolean) && ci < yi ? "back" : "new" }); }
+      let best = null;
+      for (const id of inYear) {
+        const s = T.songs[id], was = s.p[ci];
+        if (was && was - s.p[yi] > 0 && (!best || was - s.p[yi] > best.n)) best = brief(s, { n: was - s.p[yi], was });
+      }
+      out.climber = best;
+    }
+    const who = t2kWho;
+    const count = (yIdx) => {                                   // artist -> { n, names }
+      const c = new Map();
+      for (const id of T.byYear[yIdx]) {
+        if (id < 0) continue;
+        const a = T.songs[id].a;
+        for (const p of who(a)) {
+          let e = c.get(p);
+          if (!e) c.set(p, (e = { n: 0, names: new Map() }));
+          e.n++;
+          if (foldArtist(a) === p) e.names.set(a, (e.names.get(a) || 0) + 1);
+        }
+      }
+      return c;
+    };
+    const now = count(yi);
+    const [key, e] = [...now].sort((a, b) => b[1].n - a[1].n)[0];
+    const name = [...e.names].sort((a, b) => b[1] - a[1])[0]?.[0] || key.replace(/\b\w/g, (ch) => ch.toUpperCase());
+    out.artist = { name, songs: e.n, was: ci >= 0 && ci !== yi ? (count(ci).get(key)?.n || 0) : null };
+    return out;
+  }
+
   // /api/t2k/song?id=<id>: one Top 2000 song with all its positions and your plays.
   async function t2kSong(q) {
     const T = await loadT2k(), m = t2kMatch();

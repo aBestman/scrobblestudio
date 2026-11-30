@@ -503,9 +503,26 @@ label.wide input { flex: 1; }
   display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: center; gap: 10px;
   padding: 7px 4px; border-bottom: 1px solid var(--line); cursor: pointer; user-select: none; border-radius: 4px;
 }
-.t2k-row:hover { background: color-mix(in srgb, var(--accent) 5%, transparent); }
-.t2k-row.mine { box-shadow: inset 3px 0 0 color-mix(in srgb, var(--accent) 55%, transparent); }
-.t2k-row.open { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.t2k-row:hover { filter: brightness(.97); }
+/* Row colour = change vs the analysis edition: green = higher / new, red = lower / out, grey = same */
+.t2k-row.chg-up, .t2k-row.chg-new, .t2k-row.chg-back { background: color-mix(in srgb, #1a9e48 10%, transparent); }
+.t2k-row.chg-down, .t2k-row.chg-out { background: color-mix(in srgb, #d51007 8%, transparent); }
+.t2k-row.chg-same { background: color-mix(in srgb, var(--muted) 10%, transparent); }
+.t2k-row + .t2k-row { margin-top: 2px; }
+.t2k-pos.was { color: var(--muted); font-weight: 600; }
+.t2k-cards { margin-bottom: 12px; }
+.t2k-stat[data-focus], .t2k-stat[data-q], .stat.link { cursor: pointer; }
+.t2k-stat[data-focus]:hover, .t2k-stat[data-q]:hover, .stat.link:hover { border-color: var(--accent); }
+.t2k-stat .l b { color: var(--text); }
+.t2k-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.t2k-links button { font: inherit; font-size: 12px; font-weight: 700; border: 0; cursor: pointer; padding: 4px 10px; }
+.t2k-viewbar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.t2k-song-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.t2k-song-head h2 { font-size: 22px; }
+.t2k-song .stats { margin-bottom: 12px; }
+.t2k-chart-box { position: relative; height: 300px; }
+a.btn { text-decoration: none; display: inline-block; }
+.t2k-row.open { outline: 2px solid color-mix(in srgb, var(--text) 35%, transparent); outline-offset: -2px; }
 .t2k-row.flash { animation: t2kFlash 1.6s ease-out; }
 @keyframes t2kFlash { 0%, 40% { background: color-mix(in srgb, var(--accent) 22%, transparent); } 100% { background: transparent; } }
 .t2k-pos { font-weight: 700; font-size: 17px; text-align: right; font-variant-numeric: tabular-nums; }
@@ -520,7 +537,6 @@ label.wide input { flex: 1; }
 .mv.out { color: var(--muted); border: 1px solid var(--line); }
 .t2k-list li.none { padding: 12px 4px; color: var(--muted); }
 .t2k-sub { margin: 18px 0 4px; font-size: 14px; color: var(--muted); }
-.t2k-foot { margin-top: 12px; }
 .t2k-detail { padding: 8px 4px 12px 56px; border-bottom: 1px solid var(--line); }
 .t2k-hist { width: 100%; max-width: 560px; height: auto; display: block; }
 .t2k-hist path { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }

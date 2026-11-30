@@ -8,9 +8,9 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=29">
+  <link rel="stylesheet" href="style.css?v=30">
   <!-- Chart.js 4.4.1 (official npm release), stored in this repository so no outside code runs in the app -->
-  <script src="js/chart.umd.min.js?v=29"></script>
+  <script src="js/chart.umd.min.js?v=30"></script>
 </head>
 <body>
   <div class="sticky-top">
@@ -338,7 +338,9 @@
   <!-- ============================================================ Top 2000 (NPO Radio 2), list explorer -->
   <div class="page" data-page="top2000" hidden>
     <main class="page-main">
-      <section class="card t2k-card">
+      <section class="stats t2k-cards" id="t2kCards"></section>
+      <section class="card t2k-card" id="t2kListCard">
+        <div class="t2k-viewbar" id="t2kViewBar" hidden></div>
         <div class="t2k-pager">
           <button type="button" class="btn grey t2k-step" id="t2kPrev" aria-label="Previous 100">‹</button>
           <select id="t2kPage" aria-label="Go to positions"></select>
@@ -349,9 +351,19 @@
           <ol class="t2k-list" id="t2kList"></ol>
           <div id="t2kElsewhere"></div>
         </div>
-        <p class="hint t2k-foot">Swipe left/right for the next or previous 100. Tap a song for its history, hold it for its Deep Dive.
-          Source: <a href="https://nl.wikipedia.org/wiki/Lijst_van_Radio_2-Top_2000%27s" target="_blank" rel="noopener">Wikipedia, Lijst van Radio 2-Top 2000's</a>.</p>
       </section>
+      <!-- One Top 2000 song: its numbers and its course over the editions -->
+      <div id="t2kSong" class="t2k-song" hidden>
+        <div class="t2k-song-head">
+          <button type="button" class="btn grey t2k-step" id="t2kBack" aria-label="Back to the list">‹</button>
+          <div class="song-head-text"><h2 id="t2kSongTitle"></h2><span class="hint" id="t2kSongSub"></span></div>
+        </div>
+        <section class="stats" id="t2kSongStats"></section>
+        <section class="card">
+          <div class="card-head"><h2>Position per edition</h2></div>
+          <div class="t2k-chart-box"><canvas id="t2kSongChart" aria-label="Position in each Top 2000 edition"></canvas></div>
+        </section>
+      </div>
     </main>
   </div>
 
@@ -449,12 +461,12 @@
   </div>
 
   <div id="toast" class="toast" hidden></div>
-  <script src="js/engine.js?v=29"></script>
-  <script src="js/nav.js?v=29"></script>
-  <script src="js/app.js?v=29"></script>
-  <script src="js/race.js?v=29"></script>
-  <script src="js/song.js?v=29"></script>
-  <script src="js/top2000.js?v=29"></script>
-  <script src="js/songlab.js?v=29"></script>
+  <script src="js/engine.js?v=30"></script>
+  <script src="js/nav.js?v=30"></script>
+  <script src="js/app.js?v=30"></script>
+  <script src="js/race.js?v=30"></script>
+  <script src="js/song.js?v=30"></script>
+  <script src="js/top2000.js?v=30"></script>
+  <script src="js/songlab.js?v=30"></script>
 </body>
 </html>

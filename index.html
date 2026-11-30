@@ -8,9 +8,9 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=28">
+  <link rel="stylesheet" href="style.css?v=29">
   <!-- Chart.js 4.4.1 (official npm release), stored in this repository so no outside code runs in the app -->
-  <script src="js/chart.umd.min.js?v=28"></script>
+  <script src="js/chart.umd.min.js?v=29"></script>
 </head>
 <body>
   <div class="sticky-top">
@@ -49,6 +49,22 @@
           </label>
         </div>
       </div>
+    </section>
+
+    <!-- Top 2000 page: which edition (backdrop), compared with which (analysis), and search -->
+    <section class="filters t2k-filters" data-page="top2000" hidden>
+      <div class="compare">
+        <label class="view-group" title="The edition you're looking at">
+          <span class="view-label">Backdrop</span>
+          <select id="t2kYear"></select>
+        </label>
+        <span class="compare-arrow" aria-hidden="true">vs</span>
+        <label class="view-group" title="The edition the arrows compare with">
+          <span class="view-label">Analysis</span>
+          <select id="t2kCmp"></select>
+        </label>
+      </div>
+      <input type="search" id="t2kQuery" class="t2k-query" placeholder="Search song or artist" autocomplete="off" aria-label="Search song or artist">
     </section>
   </div>
 
@@ -319,6 +335,26 @@
     </main>
   </div>
 
+  <!-- ============================================================ Top 2000 (NPO Radio 2), list explorer -->
+  <div class="page" data-page="top2000" hidden>
+    <main class="page-main">
+      <section class="card t2k-card">
+        <div class="t2k-pager">
+          <button type="button" class="btn grey t2k-step" id="t2kPrev" aria-label="Previous 100">‹</button>
+          <select id="t2kPage" aria-label="Go to positions"></select>
+          <button type="button" class="btn grey t2k-step" id="t2kNext" aria-label="Next 100">›</button>
+          <span class="hint" id="t2kInfo"></span>
+        </div>
+        <div class="t2k-swipe" id="t2kSwipe">
+          <ol class="t2k-list" id="t2kList"></ol>
+          <div id="t2kElsewhere"></div>
+        </div>
+        <p class="hint t2k-foot">Swipe left/right for the next or previous 100. Tap a song for its history, hold it for its Deep Dive.
+          Source: <a href="https://nl.wikipedia.org/wiki/Lijst_van_Radio_2-Top_2000%27s" target="_blank" rel="noopener">Wikipedia, Lijst van Radio 2-Top 2000's</a>.</p>
+      </section>
+    </main>
+  </div>
+
   <!-- ============================================================ Deep Dive (artist ‹ song › album) -->
   <div class="page" data-page="song" hidden>
     <main class="page-main">
@@ -413,11 +449,12 @@
   </div>
 
   <div id="toast" class="toast" hidden></div>
-  <script src="js/engine.js?v=28"></script>
-  <script src="js/nav.js?v=28"></script>
-  <script src="js/app.js?v=28"></script>
-  <script src="js/race.js?v=28"></script>
-  <script src="js/song.js?v=28"></script>
-  <script src="js/songlab.js?v=28"></script>
+  <script src="js/engine.js?v=29"></script>
+  <script src="js/nav.js?v=29"></script>
+  <script src="js/app.js?v=29"></script>
+  <script src="js/race.js?v=29"></script>
+  <script src="js/song.js?v=29"></script>
+  <script src="js/top2000.js?v=29"></script>
+  <script src="js/songlab.js?v=29"></script>
 </body>
 </html>

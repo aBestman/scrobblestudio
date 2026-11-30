@@ -198,13 +198,22 @@ $("#songBody").addEventListener("touchend", () => {
 }, { passive: true });
 $("#songBody").addEventListener("touchcancel", () => { if (swipe) { swipe = null; moveTo(0, 200, "ease-out"); } }, { passive: true });
 
+// Top 2000 link in the header: a song's position (opens it on the Top 2000 page), or an artist's number of
+// Top 2000 songs (opens the Top 2000 page searching for that artist).
+function t2kHead(t, kind, name) {
+  if (!t) return "";
+  if (kind === "song") return t2kChip(t);
+  const tip = `${t.songs} of their songs you've played were in the Top 2000 at some point, ${t.inLatest} of them in ${t.latestYear}. Tap to see them.`;
+  return ` <a class="t2k-chip" href="#top2000=q:${encodeURIComponent(name)}" title="${esc(tip)}">T2K ×${t.songs}</a>`;
+}
 function renderSongInfo() {
   const s = sd.info, kind = sd.kind;
   $("#songTitle").textContent = s.name;
   $("#songSub").textContent = kind === "song" ? `${s.artist}${s.album ? " · " + s.album : ""}`
     : kind === "album" ? `${s.artist} · ${fmt(s.songs)} different songs` : `${fmt(s.songs)} different songs`;
   $("#songHeadNums").innerHTML = `<span><b>${fmt(s.scrobbles)}</b> scrobbles</span>`
-    + `<span title="Position among all your ${NOUNS[kind]}, all time"><b>#${fmt(s.rank_all)}</b> of ${fmt(s.songs_total)}</span>`;
+    + `<span title="Position among all your ${NOUNS[kind]}, all time"><b>#${fmt(s.rank_all)}</b> of ${fmt(s.songs_total)}</span>`
+    + t2kHead(s.t2k, kind, s.name);
   $("#songSkyTitle").textContent = `Skyline: position among all your ${NOUNS[kind]}`;
   $("#songTogetherHint").textContent = `For every play: the 3 ${NOUNS[kind]} you played most within 2 days before or after. These 5 made that top 3 most often.`;
   const g = s.gap;

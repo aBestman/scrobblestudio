@@ -213,6 +213,20 @@ function moveBadge(i) {
   return "";
 }
 
+// Small "T2K #12" chip on songs that are in the Top 2000 (position in the latest edition, or "T2K" if only in
+// earlier ones). Tapping it opens that song on the Top 2000 page.
+function t2kChip(f) {
+  if (!f) return "";
+  const tip = `Top 2000: ${f.latest ? `#${f.latest} in ${f.latestYear}, ` : ""}best #${f.best} (${f.bestYear}), in ${f.editions} edition${f.editions === 1 ? "" : "s"}. Tap to open it on the Top 2000 page.`;
+  return ` <button type="button" class="t2k-chip${f.latest ? "" : " old"}" data-t2k="${f.id}" title="${esc(tip)}">T2K${f.latest ? ` #${f.latest}` : ""}</button>`;
+}
+// Any T2K chip anywhere: go to the Top 2000 page (before the list's own tap = filter).
+document.addEventListener("click", (e) => {
+  const chip = e.target.closest(".t2k-chip[data-t2k]");
+  if (!chip) return;
+  e.preventDefault(); e.stopPropagation();
+  location.hash = "#top2000=" + chip.dataset.t2k;
+}, true);
 function renderMovers(listEl, droppedEl, d, kind, title, sub) {
   const A = d.insight;
   let items = d.items.slice();
@@ -230,7 +244,7 @@ function renderMovers(listEl, droppedEl, d, kind, title, sub) {
     return `<li value="${i.rank}" class="${picked ? "picked" : ""}" data-id="${esc(i.id)}" data-label="${esc(LABEL_OF[kind](i))}"
       style="--w:${((100 * i.plays) / max).toFixed(1)}%;--g:${i.plays ? ((100 * i.added) / i.plays).toFixed(1) : 0}%" title="${esc(tip)}">
       <span class="p"><b>${fmt(i.plays)}</b>${i.added ? `<span class="plus">+${fmt(i.added)}</span>` : ""}${moveBadge(i)}</span>
-      <span class="t">${esc(title(i))}</span><span class="a">${esc(subtitle)}</span></li>`;
+      <span class="t">${esc(title(i))}${t2kChip(i.t2k)}</span><span class="a">${esc(subtitle)}</span></li>`;
   }).join("") || "<li>No plays in this period.</li>";
   renderListSize(listEl);
   droppedEl.innerHTML = d.dropped.length
@@ -465,7 +479,7 @@ async function loadRecent() {
       lastDay = day;
     }
     html += `<li class="link" data-key="${esc(songKey(i.artist, i.track))}" data-label="${esc(`${i.track} (${i.artist})`)}" title="${esc(i.album)} · click to filter on this song, hold for its Deep Dive"><span class="w" style="float:right">${esc(i.time.slice(11))}</span>
-      <span class="t">${esc(i.track)}</span><span class="a">${esc(i.artist)}</span></li>`;
+      <span class="t">${esc(i.track)}${t2kChip(i.t2k)}</span><span class="a">${esc(i.artist)}</span></li>`;
   }
   $("#recentList").innerHTML = html || "<li>No scrobbles yet.</li>";
   // (clicks are handled once on the list, further down: tap = filter on the song, hold = Deep Dive)
@@ -738,7 +752,7 @@ async function loadPlaylistsPage() {
 }
 
 // ---------------------------------------------------------------- pages (#scrobbles, #trends, #playlists)
-const PAGES = { scrobbles: "", song: "· Deep Dive", lab: "· Song visual test", race: "· Bar race", playlists: "· Playlist Studio" };
+const PAGES = { scrobbles: "", song: "· Deep Dive", top2000: "· Top 2000", lab: "· Song visual test", race: "· Bar race", playlists: "· Playlist Studio" };
 let currentPage = null;
 
 function pageFromHash() {
@@ -753,6 +767,7 @@ async function refreshPage() {
   if (currentPage === "race") return window.loadRace?.();
   if (currentPage === "song") return window.loadSong?.();
   if (currentPage === "lab") return window.loadLab?.();
+  if (currentPage === "top2000") return window.loadTop2000?.();
   if (currentPage === "playlists") return loadPlaylistsPage();
 }
 function showPage() {

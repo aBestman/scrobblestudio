@@ -1,20 +1,18 @@
 // Top 2000 page: browse any edition of NPO Radio 2's Top 2000, 100 at a time, compared with another edition.
 // Backdrop = the edition you look at; Analysis = the edition it's compared with (row colour + arrows).
 // Cards on top: songs that changed, highest new entry, biggest climber, biggest artist.
-// Tap a song for its history (and its song deep dive), hold it for its Deep Dive in your scrobbles.
-// Address: #top2000 · #top2000=<id> (show that song in the list) · #top2000=q:<text> (search)
-//          · #top2000=s:<id> (that song's own page: first / highest / average position and a chart).
+// Tap a song to fold out its numbers (first / highest / average / lowest / latest position, your scrobbles)
+// and a chart of its position per edition; hold it for its Deep Dive in your scrobbles.
+// Address: #top2000 · #top2000=<id> (show that song in the list, folded out) · #top2000=q:<text> (search).
 // Uses helpers from app.js ($, $$, esc, fmt, css, toast, onHold, openDive).
 
-const tk = { year: null, cmp: null, page: 0, q: "", view: "all", artist: null, focus: null, open: null, song: null, data: null, years: null, busy: false, chart: null };
+const tk = { year: null, cmp: null, page: 0, q: "", view: "all", artist: null, focus: null, open: null, data: null, years: null, busy: false, chart: null };
 
 async function loadTop2000() {
-  const arg = decodeURIComponent((location.hash.split("=")[1] || ""));
-  if (arg.startsWith("s:")) return showSong(Number(arg.slice(2)));
-  if (tk.song !== null) { tk.focus = tk.song; tk.song = null; }   // back from a song: show it in the list
-  showList();
+  let arg = decodeURIComponent((location.hash.split("=")[1] || ""));
   if (arg.startsWith("q:")) { tk.q = arg.slice(2); tk.focus = null; tk.page = 0; tk.view = "all"; tk.artist = null; }
-  else if (arg !== "" && !Number.isNaN(Number(arg))) { tk.focus = Number(arg); tk.q = ""; tk.open = tk.focus; tk.view = "all"; tk.artist = null; }
+  else if (arg !== "" && !Number.isNaN(Number(arg.replace(/^s:/, "")))) {     // (s:<id> = old song-page links)
+    arg = arg.replace(/^s:/, ""); tk.focus = Number(arg); tk.q = ""; tk.open = tk.focus; tk.view = "all"; tk.artist = null; }
   if (arg !== "") history.replaceState(null, "", "#top2000");     // used once; refreshing won't jump back to it
   $("#t2kQuery").value = tk.q;
   try {
@@ -31,7 +29,6 @@ async function loadTop2000() {
 }
 window.loadTop2000 = loadTop2000;
 const prevYear = (years, y) => years[Math.max(0, years.indexOf(y) - 1)];
-function showList() { $("#t2kSong").hidden = true; $("#t2kCards").hidden = false; $("#t2kListCard").hidden = false; }
 
 async function t2kFetch() {
   const p = { page: tk.page, q: tk.q, view: tk.view };
@@ -158,103 +155,76 @@ async function openDetail(li) {
   const s = await api("/api/t2k/song?id=" + id);
   const box = document.createElement("li");
   box.className = "t2k-detail t2k-detail-of-" + id;
-  box.innerHTML = `${historySvg(s)}
-    <div class="t2k-facts">
-      <span>Best <b>#${s.best}</b> (${s.bestYear})</span>
-      <span>In <b>${s.editions}</b> of ${s.years.length} editions</span>
-      <span>${s.plays ? `You played it <b>${fmt(s.plays)}</b>×` : "Not in your scrobbles"}</span>
-    </div>
-    <div class="t2k-facts">
-      <a class="btn t2k-open" href="#top2000=s:${s.id}">Song deep dive</a>
-      ${s.key ? `<button type="button" class="btn ghost t2k-dive" data-key="${esc(s.key)}">Your scrobbles</button>` : ""}
-    </div>`;
+  box.innerHTML = `<div class="stats t2k-dstats">${songTiles(s)}</div>
+    <div class="t2k-dchart"><canvas aria-label="Position in each Top 2000 edition"></canvas></div>`;
   li.classList.add("open");
   li.after(box);
+  drawSongChart(s, box.querySelector("canvas"));
 }
-// Position per edition as a small line (#1 at the top, log scale so the top 100 gets room); gaps = not in that
-// year. The backdrop edition is the filled dot, the analysis edition the open one.
-function historySvg(s) {
-  const W = 320, H = 92, L = 30, R = 16, T = 8, B = 18, n = s.years.length;
-  const x = (i) => L + (i * (W - L - R)) / Math.max(1, n - 1);
-  const y = (p) => T + (Math.log(p) / Math.log(2000)) * (H - T - B);
-  let path = "", pen = false;
-  s.positions.forEach((p, i) => { if (!p) { pen = false; return; } path += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(p).toFixed(1)}`; pen = true; });
-  const dots = s.positions.map((p, i) => {
-    if (!p) return "";
-    const yr = s.years[i], main = yr === tk.year, cmp = yr === tk.cmp && !main;
-    return `<circle cx="${x(i).toFixed(1)}" cy="${y(p).toFixed(1)}" r="${main || cmp ? 4 : 2}" class="${main ? "on" : cmp ? "cmp" : ""}"><title>${yr}: #${p}</title></circle>`;
-  }).join("");
-  const grid = [1, 10, 100, 1000].map((p) => `<line x1="${L}" x2="${W - R}" y1="${y(p)}" y2="${y(p)}"/><text x="${L - 4}" y="${y(p) + 3}" text-anchor="end">#${p}</text>`).join("");
-  const labels = [0, Math.round((n - 1) / 2), n - 1].map((i) => `<text x="${x(i)}" y="${H - 4}" text-anchor="middle">${s.years[i]}</text>`).join("");
-  return `<svg class="t2k-hist" viewBox="0 0 ${W} ${H}" role="img" aria-label="Position in each edition"><g class="grid">${grid}</g><path d="${path}"/>${dots}<g class="axis">${labels}</g></svg>`;
-}
-
-// ---------------------------------------------------------------- song deep dive (#top2000=s:<id>)
-async function showSong(id) {
-  tk.song = id;
-  $("#t2kCards").hidden = true; $("#t2kListCard").hidden = true; $("#t2kSong").hidden = false;
-  let s;
-  try { s = await api("/api/t2k/song?id=" + id); }
-  catch (e) { $("#t2kSongTitle").textContent = ""; $("#t2kSongSub").textContent = e.message; return; }
-  if (!tk.years) fillYears(s.years);
-  if (tk.year === null) { tk.year = s.latestYear; tk.cmp = prevYear(s.years, s.latestYear); $("#t2kYear").value = String(tk.year); $("#t2kCmp").value = String(tk.cmp); }
-  $("#t2kSongTitle").textContent = s.title;
-  $("#t2kSongSub").textContent = `${s.artist}${s.released ? " · " + s.released : ""}`;
+// The song's numbers: first, highest (and how often), average, lowest, latest position, and your scrobbles.
+function songTiles(s) {
   const pos = s.positions.map((p, i) => [p, s.years[i]]).filter(([p]) => p);
   const avg = Math.round(pos.reduce((n, [p]) => n + p, 0) / pos.length);
   const timesBest = pos.filter(([p]) => p === s.best).length;
   const lowest = pos.reduce((a, b) => (b[0] > a[0] ? b : a));
   const latest = s.positions[s.years.length - 1];
   const tile = (v, l, attrs = "") => `<div class="stat"${attrs}><div class="v">${v}</div><div class="l">${l}</div></div>`;
-  $("#t2kSongStats").innerHTML = [
+  return [
     tile(`#${fmt(pos[0][0])}`, `first entry · ${pos[0][1]}`),
-    tile(`#${fmt(s.best)}`, `highest · ${s.bestYear}${timesBest > 1 ? ` (${timesBest}× in total)` : ""}`),
-    tile(`#${fmt(avg)}`, `average · over ${s.editions} of ${s.years.length} editions`),
+    tile(`#${fmt(s.best)}`, `highest · ${s.bestYear}${timesBest > 1 ? ` (${timesBest}×)` : ""}`),
+    tile(`#${fmt(avg)}`, `average · ${s.editions} of ${s.years.length} editions`),
     tile(`#${fmt(lowest[0])}`, `lowest · ${lowest[1]}`),
-    tile(latest ? `#${fmt(latest)}` : "–", latest ? `latest · ${s.latestYear}` : `not in ${s.latestYear} · last in ${s.last}`),
-    tile(s.plays ? fmt(s.plays) : "0", s.key ? "your scrobbles · open its Deep Dive ›" : "your scrobbles", s.key ? ` class="stat link" data-key="${esc(s.key)}"` : ""),
+    tile(latest ? `#${fmt(latest)}` : "–", latest ? `latest · ${s.latestYear}` : `not in ${s.latestYear} · last ${s.last}`),
+    tile(s.plays ? fmt(s.plays) : "0", s.key ? "your scrobbles · Deep Dive ›" : "your scrobbles", s.key ? ` class="stat link t2k-dive" data-key="${esc(s.key)}" title="Open its Deep Dive"` : ""),
   ].join("");
-  drawSongChart(s);
 }
-function drawSongChart(s) {
+// Position per edition (#1 at the top, log scale so the top 100 gets room); gaps = not in that year.
+// Hover (or tap) for the exact position. The backdrop edition is the big filled dot, the analysis edition
+// the open one.
+function drawSongChart(s, canvas) {
   if (tk.chart) tk.chart.destroy();
   const accent = css("--accent"), muted = css("--muted"), line = css("--line"), card = css("--card");
   const mark = (yr) => (yr === tk.year ? "on" : yr === tk.cmp ? "cmp" : "");
-  tk.chart = new Chart($("#t2kSongChart"), {
+  tk.chart = new Chart(canvas, {
     type: "line",
     data: {
       labels: s.years,
       datasets: [{
         data: s.positions.map((p) => p || null), spanGaps: false, borderColor: accent, borderWidth: 2, tension: 0.15,
-        pointRadius: s.years.map((y) => (mark(y) ? 5 : 3)),
+        pointRadius: s.years.map((y) => (mark(y) ? 5 : 3)), pointHoverRadius: 6, pointHitRadius: 12,
         pointBackgroundColor: s.years.map((y) => (mark(y) === "cmp" ? card : accent)),
         pointBorderColor: accent, pointBorderWidth: s.years.map((y) => (mark(y) === "cmp" ? 2 : 1)),
       }],
     },
     options: {
       maintainAspectRatio: false,
+      interaction: { mode: "index", intersect: false },          // hover anywhere above a year
       plugins: {
         legend: { display: false },
-        tooltip: { callbacks: { label: (c) => (c.raw ? ` #${c.raw}` : " not in the list") } },
+        tooltip: {
+          displayColors: false,
+          callbacks: {
+            title: (items) => String(items[0].label),
+            label: (c) => {
+              const i = c.dataIndex, p = s.positions[i], prev = i > 0 ? s.positions[i - 1] : 0;
+              if (!p) return "not in the list";
+              const chg = !prev ? (i > 0 ? " (new / back)" : "") : prev > p ? ` (▲${prev - p})` : prev < p ? ` (▼${p - prev})` : "";
+              return `#${p}${chg}`;
+            },
+          },
+        },
       },
       scales: {
         y: {
           type: "logarithmic", reverse: true, min: 1, max: 2000, grid: { color: line },
-          ticks: { color: muted, autoSkip: false, callback: (v) => ([1, 10, 100, 1000, 2000].includes(v) ? "#" + v : "") },
-          afterBuildTicks: (ax) => { ax.ticks = [1, 10, 100, 1000, 2000].map((value) => ({ value })); },
+          ticks: { color: muted, autoSkip: false, callback: (v) => "#" + v },
+          afterBuildTicks: (ax) => { ax.ticks = [1, 10, 100, 1000].map((value) => ({ value })); },
         },
-        x: { grid: { display: false }, ticks: { color: muted, maxTicksLimit: 14 } },
+        x: { grid: { display: false }, ticks: { color: muted, maxRotation: 0, autoSkipPadding: 8 } },
       },
     },
   });
 }
-$("#t2kBack").addEventListener("click", () => {
-  if (history.length > 1 && tk.cameIn) history.back(); else location.hash = "#top2000";
-});
-$("#t2kSongStats").addEventListener("click", (e) => { const t = e.target.closest("[data-key]"); if (t) openDive("song", t.dataset.key); });
-// Did we open the song page from the list (so "back" can go back in history)?
-document.addEventListener("click", (e) => { if (e.target.closest(".t2k-open")) tk.cameIn = true; }, true);
-window.addEventListener("hashchange", () => { if (!location.hash.startsWith("#top2000=s:")) tk.cameIn = false; });
 
 // ---------------------------------------------------------------- controls
 function goPage(p) {
@@ -269,20 +239,20 @@ $("#t2kYear").addEventListener("change", (e) => {
   const y = Number(e.target.value);
   // Keep the comparison one edition back, unless you picked one yourself.
   if (tk.cmp === prevYear(tk.years, tk.year)) tk.cmp = prevYear(tk.years, y);
-  tk.year = y; tk.page = 0; tk.open = null;
+  tk.year = y; tk.page = 0; tk.focus = tk.open;           // an open song stays open (if it's in that edition)
   $("#t2kCmp").value = String(tk.cmp);
-  if (tk.song !== null) showSong(tk.song); else t2kFetch();
+  t2kFetch();
 });
 $("#t2kCmp").addEventListener("change", (e) => {
-  tk.cmp = e.target.value === "none" ? "none" : Number(e.target.value); tk.open = null; tk.page = 0;
-  if (tk.song !== null) showSong(tk.song); else t2kFetch();
+  tk.cmp = e.target.value === "none" ? "none" : Number(e.target.value); tk.focus = tk.open;
+  t2kFetch();
 });
 let t2kTimer;
 $("#t2kQuery").addEventListener("input", () => {
   clearTimeout(t2kTimer);
   t2kTimer = setTimeout(() => {
     tk.q = $("#t2kQuery").value.trim(); tk.artist = null; tk.page = 0; tk.open = null;
-    if (tk.song !== null) { tk.song = null; location.hash = "#top2000"; } else t2kFetch();
+    t2kFetch();
   }, 200);
 });
 document.addEventListener("keydown", (e) => {
@@ -291,12 +261,11 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "ArrowLeft") slidePage(-1);
 });
 
-// Tap = history; hold = Deep Dive (songs you've played). Rows under "Not in …" jump to their last edition.
+// Tap = fold out its numbers and chart; hold = Deep Dive (songs you've played). Rows under "Not in …" jump to their last edition.
 ["#t2kList", "#t2kElsewhere"].forEach((sel) => {
   $(sel).addEventListener("click", (e) => {
     const dive = e.target.closest(".t2k-dive");
     if (dive) { openDive("song", dive.dataset.key); return; }
-    if (e.target.closest(".t2k-open")) return;                    // the link does it
     const li = e.target.closest("li.t2k-row");
     if (!li) return;
     if (li.dataset.year) { tk.year = Number(li.dataset.year); tk.cmp = prevYear(tk.years, tk.year); tk.focus = tk.open = Number(li.dataset.id); tk.page = 0; t2kFetch(); return; }
@@ -329,7 +298,8 @@ async function slidePage(step) {
 }
 const swipeEl = $("#t2kSwipe");
 swipeEl.addEventListener("touchstart", (e) => {
-  t2kSw = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: performance.now(), axis: null, dx: 0 } : null;
+  // (not on a chart: sliding a finger over it shows the positions)
+  t2kSw = e.touches.length === 1 && !e.target.closest(".t2k-dchart") ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: performance.now(), axis: null, dx: 0 } : null;
 }, { passive: true });
 swipeEl.addEventListener("touchmove", (e) => {
   if (!t2kSw || tk.busy) return;

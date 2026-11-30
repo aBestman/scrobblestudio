@@ -517,10 +517,6 @@ label.wide input { flex: 1; }
 .t2k-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .t2k-links button { font: inherit; font-size: 12px; font-weight: 700; border: 0; cursor: pointer; padding: 4px 10px; }
 .t2k-viewbar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
-.t2k-song-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
-.t2k-song-head h2 { font-size: 22px; }
-.t2k-song .stats { margin-bottom: 12px; }
-.t2k-chart-box { position: relative; height: 300px; }
 a.btn { text-decoration: none; display: inline-block; }
 .t2k-row.open { outline: 2px solid color-mix(in srgb, var(--text) 35%, transparent); outline-offset: -2px; }
 .t2k-row.flash { animation: t2kFlash 1.6s ease-out; }
@@ -537,21 +533,17 @@ a.btn { text-decoration: none; display: inline-block; }
 .mv.out { color: var(--muted); border: 1px solid var(--line); }
 .t2k-list li.none { padding: 12px 4px; color: var(--muted); }
 .t2k-sub { margin: 18px 0 4px; font-size: 14px; color: var(--muted); }
-.t2k-detail { padding: 8px 4px 12px 56px; border-bottom: 1px solid var(--line); }
-.t2k-hist { width: 100%; max-width: 560px; height: auto; display: block; }
-.t2k-hist path { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
-.t2k-hist circle { fill: var(--accent); }
-.t2k-hist circle.on { fill: var(--accent); stroke: var(--card); stroke-width: 1.5; }
-.t2k-hist circle.cmp { fill: var(--card); stroke: var(--accent); stroke-width: 2; }
-.t2k-hist .grid line { stroke: var(--line); stroke-width: 1; }
-.t2k-hist text { fill: var(--muted); font-size: 9px; font-family: inherit; }
-.t2k-facts { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; font-size: 13px; color: var(--muted); margin-top: 6px; }
-.t2k-facts b { color: var(--text); }
-.t2k-facts .btn { padding: 4px 12px; font-size: 13px; }
+/* A song folded out: its numbers as small cards over the full width, then its chart */
+.t2k-detail { padding: 10px 2px 14px; border-bottom: 1px solid var(--line); }
+.t2k-dstats { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.t2k-dstats .stat { padding: 10px 12px; }
+.t2k-dstats .stat .v { font-size: 21px; }
+.t2k-dstats .stat .l { font-size: 12px; }
+.t2k-dchart { position: relative; height: 240px; margin-top: 10px; }
+@media (max-width: 600px) { .t2k-dstats { grid-template-columns: repeat(3, minmax(0, 1fr)); } .t2k-dchart { height: 200px; } }
 @media (max-width: 600px) {
   .t2k-row { grid-template-columns: 38px minmax(0, 1fr) auto; gap: 8px; }
   .t2k-pos { font-size: 15px; }
-  .t2k-detail { padding-left: 4px; }
   .t2k-query { min-width: 0; max-width: none; flex-basis: 100%; }
 }
 /* "T2K #12" chip on songs in the scrobble lists */

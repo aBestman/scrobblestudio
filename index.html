@@ -8,9 +8,9 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=31">
+  <link rel="stylesheet" href="style.css?v=32">
   <!-- Chart.js 4.4.1 (official npm release), stored in this repository so no outside code runs in the app -->
-  <script src="js/chart.umd.min.js?v=31"></script>
+  <script src="js/chart.umd.min.js?v=32"></script>
 </head>
 <body>
   <div class="sticky-top">
@@ -64,7 +64,10 @@
           <select id="t2kCmp"></select>
         </label>
       </div>
-      <input type="search" id="t2kQuery" class="t2k-query" placeholder="Search song or artist" autocomplete="off" aria-label="Search song or artist">
+      <div class="search-wrap t2k-query">
+        <input type="search" id="t2kQuery" placeholder="Search song or artist" autocomplete="off" aria-label="Search song or artist">
+        <ul id="t2kSuggest" class="suggest" hidden></ul>
+      </div>
     </section>
   </div>
 
@@ -449,12 +452,12 @@
   </div>
 
   <div id="toast" class="toast" hidden></div>
-  <script src="js/engine.js?v=31"></script>
-  <script src="js/nav.js?v=31"></script>
-  <script src="js/app.js?v=31"></script>
-  <script src="js/race.js?v=31"></script>
-  <script src="js/song.js?v=31"></script>
-  <script src="js/top2000.js?v=31"></script>
-  <script src="js/songlab.js?v=31"></script>
+  <script src="js/engine.js?v=32"></script>
+  <script src="js/nav.js?v=32"></script>
+  <script src="js/app.js?v=32"></script>
+  <script src="js/race.js?v=32"></script>
+  <script src="js/song.js?v=32"></script>
+  <script src="js/top2000.js?v=32"></script>
+  <script src="js/songlab.js?v=32"></script>
 </body>
 </html>

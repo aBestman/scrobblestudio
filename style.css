@@ -516,6 +516,26 @@ label.wide input { flex: 1; }
 .t2k-stat .l b { color: var(--text); }
 .t2k-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .t2k-links button { font: inherit; font-size: 12px; font-weight: 700; border: 0; cursor: pointer; padding: 4px 10px; }
+/* Labels: small icon badges after the title (several can apply), and the filter row under the cards */
+.t2k-badges { margin-left: 4px; font-weight: 400; letter-spacing: 1px; }
+.t2k-badge { cursor: help; font-size: 14px; }
+.mv.icon { background: none; font-size: 16px; min-width: 0; padding: 0 4px; }
+.t2k-filterrow { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+.t2k-chipf {
+  font: inherit; font-size: 13px; cursor: pointer; border: 1px solid var(--line); background: var(--card); color: var(--text);
+  border-radius: 999px; padding: 4px 10px; display: inline-flex; gap: 5px; align-items: center;
+}
+.t2k-chipf b { color: var(--muted); font-weight: 600; }
+.t2k-chipf.on { border-color: var(--text); background: var(--text); color: var(--card); }
+.t2k-chipf.on b { color: var(--card); }
+@media (max-width: 600px) { .t2k-chipf span { display: none; } }   /* phones: icon + count only */
+.t2k-dlabels { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 0 0 8px; font-size: 13px; }
+.t2k-lab { background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; cursor: help; }
+.suggest li.head { cursor: default; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding-top: 8px; }
+.suggest li.head:hover { background: none; }
+.t2k-query { position: relative; }
+.t2k-query input { width: 100%; }
+.t2k-query .suggest { top: calc(100% + 4px); left: 0; right: 0; z-index: 20; max-height: 60vh; overflow: auto; }
 .t2k-viewbar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 a.btn { text-decoration: none; display: inline-block; }
 .t2k-row.open { outline: 2px solid color-mix(in srgb, var(--text) 35%, transparent); outline-offset: -2px; }

@@ -8,9 +8,9 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=33">
+  <link rel="stylesheet" href="style.css?v=34">
   <!-- Chart.js 4.4.1 (official npm release), stored in this repository so no outside code runs in the app -->
-  <script src="js/chart.umd.min.js?v=33"></script>
+  <script src="js/chart.umd.min.js?v=34"></script>
 </head>
 <body>
   <div class="sticky-top">
@@ -47,6 +47,9 @@
               <option value="year">This year</option><option value="365d">Last 365 days</option>
             </select>
           </label>
+          <label class="t2k-toggle" title="Show the T2K labels on songs that are in the Top 2000">
+            <input type="checkbox" id="showT2kChips" checked> T2K labels
+          </label>
         </div>
       </div>
     </section>
@@ -62,6 +65,9 @@
         <label class="view-group" title="The edition the arrows compare with">
           <span class="view-label">Analysis</span>
           <select id="t2kCmp"></select>
+        </label>
+        <label class="t2k-toggle" title="Show how often you played each song (♪)">
+          <input type="checkbox" id="t2kShowMine" checked> ♪ My plays
         </label>
       </div>
       <div class="search-wrap t2k-query">
@@ -452,13 +458,13 @@
   </div>
 
   <div id="toast" class="toast" hidden></div>
-  <script src="js/engine.js?v=33"></script>
-  <script src="js/engine-top2000.js?v=33"></script>
-  <script src="js/nav.js?v=33"></script>
-  <script src="js/app.js?v=33"></script>
-  <script src="js/race.js?v=33"></script>
-  <script src="js/song.js?v=33"></script>
-  <script src="js/top2000.js?v=33"></script>
-  <script src="js/songlab.js?v=33"></script>
+  <script src="js/engine.js?v=34"></script>
+  <script src="js/engine-top2000.js?v=34"></script>
+  <script src="js/nav.js?v=34"></script>
+  <script src="js/app.js?v=34"></script>
+  <script src="js/race.js?v=34"></script>
+  <script src="js/song.js?v=34"></script>
+  <script src="js/top2000.js?v=34"></script>
+  <script src="js/songlab.js?v=34"></script>
 </body>
 </html>

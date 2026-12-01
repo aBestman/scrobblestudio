@@ -27,6 +27,20 @@ function onScrubRelease(el, fn) {
   for (const ev of ["change", "pointerup", "pointercancel", "touchend", "touchcancel", "blur"]) el.addEventListener(ev, fn, { passive: true });
 }
 
+// A show/hide switch: a checkbox that sets a class on <body> (the CSS does the hiding), remembered on this device.
+function bindToggle(input, storageKey, hideClass) {
+  let on = true;
+  try { const v = localStorage.getItem(storageKey); if (v !== null) on = v === "1"; } catch {}
+  input.checked = on;
+  document.body.classList.toggle(hideClass, !on);
+  input.addEventListener("change", () => {
+    document.body.classList.toggle(hideClass, !input.checked);
+    try { localStorage.setItem(storageKey, input.checked ? "1" : "0"); } catch {}
+  });
+}
+bindToggle($("#showT2kChips"), "ss-show-t2k", "hide-t2k");     // Scrobbles page: T2K labels on songs
+bindToggle($("#t2kShowMine"), "ss-t2k-mine", "hide-mine");     // Top 2000 page: your ♪ plays
+
 function toast(text, ms = 4000) {
   const t = $("#toast");
   t.textContent = text;

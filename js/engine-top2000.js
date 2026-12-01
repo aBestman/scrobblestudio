@@ -137,7 +137,9 @@
     const T = await loadT2k(), m = t2kMatch();
     const yearIdx = (v, def) => { const i = T.years.indexOf(Number(v)); return i >= 0 ? i : def; };
     const yi = yearIdx(q.get("year"), T.years.length - 1);
-    const ci = q.get("cmp") === "none" ? -1 : yearIdx(q.get("cmp"), Math.max(0, yi - 1));
+    // Analysis edition: always one before the backdrop (default: the one right before; -1 = none).
+    let ci = q.get("cmp") === "none" ? -1 : yearIdx(q.get("cmp"), yi - 1);
+    if (ci >= yi) ci = yi - 1;
     const words = fold(q.get("q") || "").split(" ").filter(Boolean);
     // view=new: songs in this edition that aren't in the analysis edition (by position);
     // view=out: songs in the analysis edition that aren't in this one (by their position there).

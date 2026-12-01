@@ -54,6 +54,12 @@ export async function run() {
   if (window.Engine && window.Engine.library) {
     await check("library status", "/api/library/status", (d) => ["artist", "album", "song"].every((k) => d.kinds[k] && d.kinds[k].done <= d.kinds[k].total) || "bad counts");
     await check("library item", "/api/library/item?kind=song&key=" + encodeURIComponent(top.id), (d) => d.kind === "song" && "fetched" in d || "bad shape");
+    const g = await api("/api/tags");
+    await check("genres", "/api/tags", (d) => Array.isArray(d.tags) && d.coverage >= 0 && d.coverage <= 100 || "bad shape");
+    if (g.tags.length) {                                       // only when the library has genres
+      const t = g.tags[0].name;
+      await check("genre playlist", `/api/playlist?kind=genre&tags=${encodeURIComponent(t)}&limit=10`, (d) => d.tracks.length > 0 && d.tracks.every((x) => x.tags.includes(t)) || "song without that genre");
+    }
   }
   const failed = results.filter((r) => !r.ok);
   console.table(results);

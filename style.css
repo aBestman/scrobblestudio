@@ -486,6 +486,14 @@ label.wide input { flex: 1; }
 .len-field input { flex: 1; min-width: 60px; accent-color: var(--muted); height: 18px; cursor: pointer; }
 .len-field b { color: var(--text); font-size: 13px; min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
 
+/* Playlist Studio: genre buttons and the genres on each previewed song */
+.genre-group { flex-direction: column; align-items: stretch !important; }
+.genre-pick { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-end; }
+.genre-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.genre-chip { font-size: 13px; }
+.genre-chip .n { font-size: 11px; opacity: .65; margin-left: 2px; }
+.pl-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.pl-tags span { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 7px; }
 /* Settings: data library progress */
 .lib-status { margin: 10px 0 4px; }
 .lib-row { display: grid; grid-template-columns: 70px minmax(60px, 1fr) auto; gap: 10px; align-items: center; margin: 6px 0; font-size: 14px; }

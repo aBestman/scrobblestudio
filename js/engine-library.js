@@ -15,7 +15,7 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // ------------------------------------------------------------------ storage: { artist: {key: rec}, album: {…}, song: {…} }
-  let lib = null, dirty = false, lastSave = 0;
+  let lib = null, dirty = false, lastSave = 0, version = 0;      // version: +1 for every new record
   async function load() {
     if (!lib) {
       const saved = await Engine.db.get("library");
@@ -123,7 +123,7 @@
         lastStart = Date.now();
         try {
           lib[kind][it.key] = await fetchOne(kind, it);
-          dirty = true; state.doneThisRun++; fails = 0;
+          dirty = true; version++; state.doneThisRun++; fails = 0;
           await save(false);
         } catch (e) {
           if (e.stop) { state.error = e.message; break; }
@@ -176,7 +176,25 @@
     return out;
   }
 
-  Engine.library = { item: (kind, key) => item(kind, key), imageUrl };
+  // Tags of every song you played at once (Map song key -> tags), with the same album -> artist fallback.
+  // Rebuilt only when the library or your scrobbles changed, so playlists can use it freely.
+  let tagIndex = { ver: -1, rows: null, map: null };
+  function songTags() {
+    if (!lib) return new Map();
+    if (tagIndex.ver === version && tagIndex.rows === Engine.E.rows) return tagIndex.map;
+    const map = new Map();
+    for (const it of Engine.items("song")) {
+      const own = lib.song[it.key]?.tags;
+      const alb = it.album ? lib.album[it.artist + "\x1f" + it.album]?.tags : null;
+      const art = lib.artist[it.artist]?.tags;
+      const tags = own && own.length ? own : alb && alb.length ? alb : art && art.length ? art : null;
+      if (tags) map.set(it.key, tags);
+    }
+    tagIndex = { ver: version, rows: Engine.E.rows, map };
+    return map;
+  }
+
+  Engine.library = { item: (kind, key) => item(kind, key), imageUrl, songTags, ready: () => load() };
   Engine.route("library/status", async () => { await load(); return status(); });
   Engine.route("library/start", async () => {
     state.paused = false; try { localStorage.setItem("ss-lib-paused", "0"); } catch {}

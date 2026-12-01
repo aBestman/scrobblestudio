@@ -8,9 +8,9 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=36">
+  <link rel="stylesheet" href="style.css?v=37">
   <!-- Chart.js 4.4.1 (official npm release), stored in this repository so no outside code runs in the app -->
-  <script src="js/chart.umd.min.js?v=36"></script>
+  <script src="js/chart.umd.min.js?v=37"></script>
 </head>
 <body>
   <div class="sticky-top">
@@ -195,7 +195,7 @@
         </label>
         <label>From <input type="date" id="plStart"></label>
         <label>To <input type="date" id="plEnd"></label>
-        <span class="hint">Used by Top tracks, Weather and Obsession finder.</span>
+        <span class="hint">Used by Top tracks, Genre, Weather and Obsession finder.</span>
       </div>
       <div class="tabs" id="tabs">
         <button class="tab active" data-kind="top">Top tracks</button>
@@ -221,13 +221,18 @@
           </label>
           <datalist id="artistOptions"></datalist>
         </div>
-        <div class="param-group" data-for="genre" hidden>
-          <label class="wide">Genre
-            <input type="text" id="tagInput" list="tagOptions" placeholder="e.g. indie rock">
-          </label>
-          <datalist id="tagOptions"></datalist>
-          <button class="btn ghost" id="loadTags">Suggest genres from my artists</button>
-          <p class="hint">The first time, this looks up genres for your top 200 artists on Last.fm. That takes about a minute, then it's saved.</p>
+        <div class="param-group genre-group" data-for="genre" hidden>
+          <div class="genre-pick">
+            <label class="wide">Add a genre
+              <input type="text" id="tagInput" list="tagOptions" placeholder="type to search, e.g. dream pop" autocomplete="off">
+            </label>
+            <datalist id="tagOptions"></datalist>
+            <div class="seg seg-neutral" id="tagMatch" role="group" aria-label="Match">
+              <button type="button" data-match="any" class="active">Any of these</button><button type="button" data-match="all">All of these</button>
+            </div>
+          </div>
+          <div class="genre-chips" id="tagChips"></div>
+          <p class="hint" id="tagHint">Your genres in the period above, most played first. Tap to pick one or more.</p>
         </div>
         <div class="param-group" data-for="onthisday" hidden>
           <label>Within <input type="number" id="window" value="3" min="0" max="30"> days of today, in earlier years</label>
@@ -459,14 +464,14 @@
   </div>
 
   <div id="toast" class="toast" hidden></div>
-  <script src="js/engine.js?v=36"></script>
-  <script src="js/engine-top2000.js?v=36"></script>
-  <script src="js/engine-library.js?v=36"></script>
-  <script src="js/nav.js?v=36"></script>
-  <script src="js/app.js?v=36"></script>
-  <script src="js/race.js?v=36"></script>
-  <script src="js/song.js?v=36"></script>
-  <script src="js/top2000.js?v=36"></script>
-  <script src="js/songlab.js?v=36"></script>
+  <script src="js/engine.js?v=37"></script>
+  <script src="js/engine-top2000.js?v=37"></script>
+  <script src="js/engine-library.js?v=37"></script>
+  <script src="js/nav.js?v=37"></script>
+  <script src="js/app.js?v=37"></script>
+  <script src="js/race.js?v=37"></script>
+  <script src="js/song.js?v=37"></script>
+  <script src="js/top2000.js?v=37"></script>
+  <script src="js/songlab.js?v=37"></script>
 </body>
 </html>

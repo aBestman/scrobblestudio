@@ -75,7 +75,7 @@
 
   // ------------------------------------------------------------------ scrobbles in memory
   // Stored as compact rows: [uts, artist, album, track, artist_mbid, album_mbid, track_mbid]
-  const E = { raw: null, rows: null, locations: null, weather: null, wIndex: null, daily: null, joined: false, tagCache: null };
+  const E = { raw: null, rows: null, locations: null, weather: null, wIndex: null, daily: null, joined: false };
 
   function toRow(r) {
     const d = new Date(r[0] * 1000);
@@ -104,7 +104,6 @@
     E.raw = (await dbGet("scrobbles")) || [];
     E.locations = (await dbGet("locations")) || [];
     E.weather = (await dbGet("weather")) || {};
-    E.tagCache = (await dbGet("tagCache")) || {};
     buildRows();
     buildWeatherIndex();
   }
@@ -714,43 +713,35 @@
     const g = new Map();
     for (const r of rows) {
       let e = g.get(r.key);
-      if (!e) g.set(r.key, (e = { artist: r.artist, track: r.track, plays: 0, last: 0, ly: 0, lm: 0 }));
+      if (!e) g.set(r.key, (e = { key: r.key, artist: r.artist, track: r.track, plays: 0, last: 0, ly: 0, lm: 0 }));
       e.plays++;
       if (r.uts > e.last) { e.last = r.uts; e.ly = r.y; e.lm = r.m; }
     }
     return [...g.values()].sort((a, b) => b.plays - a.plays || b.last - a.last).slice(0, limit)
-      .map((e) => ({ artist: e.artist, track: e.track, plays: e.plays, note: `last played ${MON[e.lm - 1]} ${e.ly}` }));
+      .map((e) => ({ key: e.key, artist: e.artist, track: e.track, plays: e.plays, note: `last played ${MON[e.lm - 1]} ${e.ly}` }));
   }
-  const topArtistNames = (n = 200) => [...countBy(E.rows, (r) => r.artist)].sort((a, b) => b[1] - a[1]).slice(0, n).map((e) => e[0]);
+  // Genres come from the data library (engine-library.js): every song's tags, with album -> artist fallback.
+  const songTags = () => Engine.library?.songTags() || new Map();
+  const trackKey = (t) => t.key || t.artist.trim().toLowerCase() + "\x1f" + t.track.trim().toLowerCase();
+  const withTags = (tracks) => { const m = songTags(); return tracks.map((t) => ({ ...t, tags: (m.get(trackKey(t)) || []).slice(0, 3) })); };
 
-  async function artistTags(artists) {
-    const { lastfm_api_key } = lastfmCreds();
-    let changed = false;
-    for (const name of artists) {
-      if (E.tagCache[name]) continue;
-      try {
-        const p = new URLSearchParams({ method: "artist.gettoptags", artist: name, autocorrect: 1, api_key: lastfm_api_key, format: "json" });
-        const body = await (await fetch("https://ws.audioscrobbler.com/2.0/?" + p)).json();
-        let tags = body?.toptags?.tag || [];
-        if (!Array.isArray(tags)) tags = [tags];
-        E.tagCache[name] = tags.slice(0, 6).filter((t) => Number(t.count || 0) >= 10).map((t) => t.name.trim().toLowerCase());
-        changed = true;
-      } catch (e) { console.warn("No tags for", name, e); }
-      await sleep(100);
+  // Your genres in a period (?start&end): every tag weighted by how often you played songs with it.
+  function tags(q) {
+    const rows = filtered(q), m = songTags(), w = new Map();
+    let tagged = 0;
+    for (const r of rows) {
+      const tg = m.get(r.key);
+      if (!tg) continue;
+      tagged++;
+      for (const t of tg) { let e = w.get(t); if (!e) w.set(t, (e = { name: t, plays: 0, songs: new Set() })); e.plays++; e.songs.add(r.key); }
     }
-    if (changed) await dbSet("tagCache", E.tagCache);
-    return Object.fromEntries(artists.map((a) => [a, E.tagCache[a] || []]));
+    const all = Engine.items("song").length;
+    return {
+      tags: [...w.values()].sort((a, b) => b.plays - a.plays).slice(0, 400).map((e) => ({ name: e.name, plays: e.plays, songs: e.songs.size })),
+      coverage: rows.length ? Math.round((100 * tagged) / rows.length) : 0,       // % of your plays in the period with tags
+      library: all ? Math.round((100 * m.size) / all) : 0,                          // % of your songs with tags so far
+    };
   }
-
-  async function tags() {
-    const plays = countBy(E.rows, (r) => r.artist);
-    const weights = new Map();
-    for (const [artist, list] of Object.entries(await artistTags(topArtistNames()))) {
-      for (const t of list) weights.set(t, (weights.get(t) || 0) + (plays.get(artist) || 0));
-    }
-    return { tags: [...weights].sort((a, b) => b[1] - a[1]).slice(0, 60).map((e) => e[0]) };
-  }
-
   async function playlist(q) {
     const kind = q.get("kind") || "top";
     const limit = intArg(q.get("limit"), 50, 1, 200);
@@ -788,15 +779,20 @@
       return { name: `Deep dive: ${pretty}`, description: `My most played songs by ${pretty}.`, tracks: topTracks(sub, limit) };
     }
     if (kind === "genre") {
-      const tag = (q.get("tag") || "").trim().toLowerCase();
-      if (!tag) fail("Pick or type a genre first.");
-      const map = await artistTags(topArtistNames());
-      const match = new Set(Object.keys(map).filter((a) => map[a].includes(tag)));
-      if (!match.size) fail(`None of your top 200 artists are tagged '${tag}' on Last.fm.`);
-      const title = tag.replace(/\b\w/g, (c) => c.toUpperCase());
-      return { name: `My ${title}`, description: `My most played ${tag} tracks, via Last.fm tags.`, tracks: topTracks(rows.filter((r) => match.has(r.artist)), limit) };
-    }
-    if (kind === "onthisday") {
+      // ?tags=a,b&match=any|all, in the period (start/end): songs whose tags include them, most played first.
+      const want = [...new Set((q.get("tags") || "").split(",").map((t) => t.trim().toLowerCase()).filter(Boolean))];
+      if (!want.length) fail("Pick one or more genres first.");
+      const m = songTags();
+      if (!m.size) fail("No genres yet: the data library is still empty (Settings → Data library, needs your Last.fm key).");
+      const all = q.get("match") === "all";
+      const ok = (key) => { const tg = m.get(key); return !!tg && (all ? want.every((t) => tg.includes(t)) : want.some((t) => tg.includes(t))); };
+      const sub = filtered(q).filter((r) => ok(r.key));
+      if (!sub.length) fail(`No songs tagged ${want.join(all ? " and " : " or ")} in this period.`);
+      const title = want.map((t) => t.replace(/\b\w/g, (c) => c.toUpperCase())).join(all ? " × " : " + ");
+      const start = q.get("start"), end = q.get("end");
+      const span = start || end ? ` (${start || "the beginning"} to ${end || "today"})` : "";
+      return { name: `My ${title}`, description: `My most played ${want.join(all ? " + " : " / ")} songs${span}, via Last.fm tags.`, tracks: topTracks(sub, limit) };
+    }    if (kind === "onthisday") {
       const win = intArg(q.get("window"), 3, 0, 30);
       const t = { y: now.getFullYear(), doy: Math.round((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(now.getFullYear(), 0, 0)) / 86400000) };
       const sub = rows.filter((r) => {
@@ -1427,6 +1423,7 @@
     const route = u.pathname.replace(/^.*\/api\//, "");
     await ensureData();
     if (NEEDS_T2K.has(route)) await Engine.t2k?.ready();   // loads the lists the first time (only pages that use them)
+    if (route === "playlist" || route === "tags") await Engine.library?.ready();   // genres from the data library
 
     switch (route) {
       case "timeline": return timeline(q);
@@ -1442,8 +1439,8 @@
       case "songladder": return songLadder(q);
       case "songrings": return songRings(q);
       case "recent": return recent(q);
-      case "playlist": return playlist(q);
-      case "tags": return tags();
+      case "playlist": { const d = await playlist(q); d.tracks = withTags(d.tracks); return d; }
+      case "tags": return tags(q);
 
       case "refresh":
         if (!refresh.running) {

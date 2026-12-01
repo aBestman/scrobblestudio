@@ -651,29 +651,61 @@ $$(".tab").forEach((tab) =>
     kind = tab.dataset.kind;
     $$(".tab").forEach((t) => t.classList.toggle("active", t === tab));
     $$(".param-group").forEach((g) => (g.hidden = g.dataset.for !== kind));
+    if (kind === "genre") loadGenres();
   })
 );
 
-$("#loadTags").addEventListener("click", async () => {
-  const btn = $("#loadTags");
-  btn.disabled = true;
-  btn.textContent = "Looking up genres…";
+// ---- Genre tab: your genres in the period (from the data library) as buttons; pick one or more.
+const pickedTags = new Set();
+let tagMatch = "any", genreTags = [];
+const periodParams = () => {
+  const p = {};
+  if ($("#plStart").value) p.start = $("#plStart").value;
+  if ($("#plEnd").value) p.end = $("#plEnd").value;
+  return p;
+};
+async function loadGenres() {
   try {
-    const { tags } = await api("/api/tags");
-    $("#tagOptions").innerHTML = tags.map((t) => `<option value="${esc(t)}">`).join("");
-    toast(`Found ${tags.length} genres. Click the Genre box to pick one.`);
-  } catch (e) {
-    toast("Could not load genres: " + e.message, 8000);
-  } finally {
-    btn.disabled = false;
-    btn.textContent = "Suggest genres from my artists";
-  }
+    const d = await api("/api/tags?" + new URLSearchParams(periodParams()));
+    genreTags = d.tags;
+    $("#tagOptions").innerHTML = d.tags.map((t) => `<option value="${esc(t.name)}">`).join("");
+    $("#tagHint").textContent = !d.library
+      ? "No genres yet: the data library fills itself in the background while the app is open (Settings → Data library, needs your Last.fm key)."
+      : `Your genres in the period above, most played first. Known for ${d.coverage}% of your plays in this period`
+        + (d.library < 100 ? ` (the data library has ${d.library}% of your songs so far).` : ".");
+  } catch (e) { $("#tagHint").textContent = e.message; }
+  renderGenreChips();
+}
+function renderGenreChips() {
+  const shown = genreTags.slice(0, 30);
+  for (const t of pickedTags) if (!shown.some((s) => s.name === t)) shown.unshift({ name: t, plays: null });   // picked ones stay visible
+  $("#tagChips").innerHTML = shown.map((t) =>
+    `<button type="button" class="chip genre-chip${pickedTags.has(t.name) ? " active" : ""}" data-tag="${esc(t.name)}"${t.plays ? ` title="${fmt(t.plays)} plays · ${fmt(t.songs)} songs"` : ""}>${esc(t.name)}${t.plays ? ` <span class="n">${fmt(t.plays)}</span>` : ""}</button>`).join("");
+}
+function addTypedTag() {
+  const v = $("#tagInput").value.trim().toLowerCase();
+  if (v) { pickedTags.add(v); $("#tagInput").value = ""; renderGenreChips(); }
+}
+$("#tagChips").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-tag]");
+  if (!b) return;
+  const t = b.dataset.tag;
+  if (pickedTags.has(t)) pickedTags.delete(t); else pickedTags.add(t);
+  renderGenreChips();
 });
+$("#tagInput").addEventListener("change", addTypedTag);       // picked from the list
+$("#tagInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addTypedTag(); } });
+$$("#tagMatch button").forEach((b) => b.addEventListener("click", () => {
+  tagMatch = b.dataset.match;
+  $$("#tagMatch button").forEach((x) => x.classList.toggle("active", x === b));
+}));
 
+// Preview rows: plays (or % for the obsession finder), title, artist, note, and the song's genres.
 function renderPlaylist() {
   $("#plList").innerHTML = playlist
     .map((t, i) => `<li><button class="x" title="Remove" data-i="${i}">×</button><span class="p">${t.pct != null ? `${t.pct}%` : `${fmt(t.plays)} plays`}</span>
-      <span class="t">${esc(t.track)}</span><br><span class="a">${esc(t.artist)}</span>${t.note ? ` <span class="n">· ${esc(t.note)}</span>` : ""}</li>`)
+      <span class="t">${esc(t.track)}</span><br><span class="a">${esc(t.artist)}</span>${t.note ? ` <span class="n">· ${esc(t.note)}</span>` : ""}
+      ${t.tags && t.tags.length ? `<span class="pl-tags">${t.tags.map((g) => `<span>${esc(g)}</span>`).join("")}</span>` : ""}</li>`)
     .join("") || "<li>No songs matched. Try different settings.</li>";
 }
 $("#plList").addEventListener("click", (e) => {
@@ -686,7 +718,7 @@ $("#previewBtn").addEventListener("click", async () => {
   const params = { kind, limit: $("#limit").value };
   if (kind === "forgotten") Object.assign(params, { min_plays: $("#minPlays").value, months: $("#months").value });
   if (kind === "artists") params.artists = $("#artistInput").value;
-  if (kind === "genre") params.tag = $("#tagInput").value;
+  if (kind === "genre") { addTypedTag(); Object.assign(params, { tags: [...pickedTags].join(","), match: tagMatch }); }
   if (kind === "onthisday") params.window = $("#window").value;
   if (kind === "obsession") Object.assign(params, { days: $("#obDays").value, pct: $("#obPct").value, min_plays: $("#obMin").value });
   if (kind === "weather") {
@@ -696,16 +728,13 @@ $("#previewBtn").addEventListener("click", async () => {
       months: [...document.querySelectorAll("#wMonths input:checked")].map((c) => c.value).join(","),
     });
   }
-  // Top tracks, Weather and Obsession finder use Playlist Studio's own period (not the Scrobbles page filters).
-  if (kind === "top" || kind === "weather" || kind === "obsession") {
-    if ($("#plStart").value) params.start = $("#plStart").value;
-    if ($("#plEnd").value) params.end = $("#plEnd").value;
-  }
+  // Top tracks, Genre, Weather and Obsession finder use Playlist Studio's own period (not the Scrobbles page filters).
+  if (["top", "genre", "weather", "obsession"].includes(kind)) Object.assign(params, periodParams());
   const query = new URLSearchParams(params).toString();
 
   const btn = $("#previewBtn");
   btn.disabled = true;
-  btn.textContent = kind === "genre" ? "Working (can take a minute the first time)…" : "Working…";
+  btn.textContent = "Working…";
   try {
     const d = await api("/api/playlist?" + query);
     playlist = d.tracks;
@@ -754,8 +783,9 @@ $("#plRange").addEventListener("change", () => {
   if (r === "custom") return;
   $("#plStart").value = rangeStart(r);
   $("#plEnd").value = "";
+  if (kind === "genre") loadGenres();                         // genre buttons follow the period
 });
-["#plStart", "#plEnd"].forEach((s) => $(s).addEventListener("change", () => ($("#plRange").value = "custom")));
+["#plStart", "#plEnd"].forEach((s) => $(s).addEventListener("change", () => { $("#plRange").value = "custom"; if (kind === "genre") loadGenres(); }));
 
 async function loadPlaylistsPage() {
   // Suggestions for the "Artist deep-dive" box: your top 100 artists of all time.

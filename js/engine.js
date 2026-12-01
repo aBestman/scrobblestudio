@@ -159,16 +159,6 @@
     if (row.length) rows.push(row);
     return rows;
   }
-  const csvCell = (v) => {
-    const s = v === null || v === undefined ? "" : String(v);
-    return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
-  };
-  const toCSV = (header, rows) => [header.join(","), ...rows.map((r) => r.map(csvCell).join(","))].join("\n") + "\n";
-  function lastfmTimeText(uts) {   // "08 May 2026, 18:07" (UTC), same as Last.fm / the old CSV
-    const d = new Date(uts * 1000);
-    return `${pad(d.getUTCDate())} ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
-  }
-
   async function importCSV(text) {
     await ensureData();
     const rows = parseCSV(text);
@@ -189,12 +179,6 @@
     await saveScrobbles(out, false);
     try { await navigator.storage?.persist?.(); } catch {}   // ask the browser not to clear our data
     return { read: incoming.length, added, total: E.rows.length };
-  }
-
-  function exportScrobblesCSV() {
-    const sorted = E.raw.slice().sort((a, b) => b[0] - a[0]);
-    return toCSV(["uts", "utc_time", "artist", "artist_mbid", "album", "album_mbid", "track", "track_mbid"],
-      sorted.map((r) => [r[0], lastfmTimeText(r[0]), r[1], r[4], r[2], r[5], r[3], r[6]]));
   }
 
   // ------------------------------------------------------------------ filters
@@ -1414,28 +1398,6 @@
     };
   }
 
-  // Power BI files (same layout as the old app's CSVs)
-  function exportFiles() {
-    joinWeather();
-    const files = { "Scrobbles.csv": exportScrobblesCSV() };
-    files["locations.csv"] = toCSV(["location_key", "place", "admin", "country", "latitude", "longitude", "start_date", "end_date"],
-      E.locations.map((p) => [p.location_key, p.place, p.admin, p.country, p.latitude, p.longitude, p.start_date, p.end_date]));
-    files["weather_codes.csv"] = toCSV(["weather_code", "description", "weather_group", "is_wet"],
-      WEATHER_CODES.map(([c, d, g]) => [c, d, g, ["Drizzle", "Rain", "Storm", "Snow"].includes(g) ? "True" : "False"]));
-    const wRows = [];
-    for (const [loc, w] of Object.entries(E.weather)) {
-      w.h.forEach((h, i) => {
-        const d = new Date(h * 1000);
-        wRows.push([loc, h, new Date(h * 1000).toISOString().slice(0, 16).replace("T", " "),
-          `${ymdLocal(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`, ...COLS.map((c) => w[c][i] ?? ""), w.src[i]]);
-      });
-    }
-    files["weather_hourly.csv"] = toCSV(["location_key", "hour_utc", "time_utc", "time_local", ...COLS, "source"], wRows);
-    files["scrobble_keys.csv"] = toCSV(["uts", "location_key", "hour_utc", "date_local"],
-      E.rows.map((r) => [r.uts, r.loc || "", Math.floor(r.uts / 3600) * 3600, r.ymd]));
-    return files;
-  }
-
   // ------------------------------------------------------------------ add-ons
   // Bigger, separate features live in their own engine file (e.g. js/engine-top2000.js, loaded after this one).
   // They get the internals they need here and add their own /api routes with Engine.route(name, fn).
@@ -1517,7 +1479,7 @@
 
   // Things the settings page needs directly.
   window.Studio = {
-    api, settings, saveSettings, importCSV, exportFiles, spotifyLogin, spotifyCallback, redirectUri,
+    api, settings, saveSettings, importCSV, spotifyLogin, spotifyCallback, redirectUri,
     async clearAll() { await dbClear(); Object.assign(E, { raw: null, rows: null }); localStorage.removeItem("ss-lastload"); },
     async storageEstimate() { try { return await navigator.storage.estimate(); } catch { return null; } },
   };

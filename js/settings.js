@@ -1,4 +1,4 @@
-// Settings page: Last.fm details, import, Spotify, export, start over.
+// Settings page: Last.fm details, import, Spotify, experimental pages, start over.
 
 const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -12,7 +12,7 @@ function toast(text, ms = 4000) {
   toast._timer = setTimeout(() => (t.hidden = true), ms);
 }
 
-// ---------------------------------------------------------------- 5 · Experimental pages (menu rebuilds on reload)
+// ---------------------------------------------------------------- 4 · Experimental pages (menu rebuilds on reload)
 $("#showLab").checked = !!window.showLab;
 $("#showLab").addEventListener("change", (e) => {
   try { localStorage.setItem("ss-show-lab", e.target.checked ? "1" : "0"); } catch {}
@@ -104,22 +104,6 @@ $("#spConnect").addEventListener("click", () => {
 $("#spDisconnect").addEventListener("click", () => {
   localStorage.removeItem("ss-spotify-token");
   showSpotify();
-});
-
-// ---------------------------------------------------------------- 4 · export
-$("#exportBtn").addEventListener("click", async () => {
-  await api("/api/data/info");                       // makes sure data is loaded
-  const files = Studio.exportFiles();
-  for (const [name, text] of Object.entries(files)) {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
-    a.download = name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    await new Promise((r) => setTimeout(r, 400));    // browsers block many downloads at once
-  }
-  toast("CSV files downloaded (check your Downloads folder).", 6000);
 });
 
 // ---------------------------------------------------------------- 5 · start over

@@ -8,7 +8,7 @@ Each person's data and keys stay in their own browser (IndexedDB + localStorage)
 
 ```
 index.html            the app: all pages, switched by the address (#scrobbles, #song=…, #top2000, …)
-settings.html         Last.fm / Spotify details, import, export, experimental pages switch
+settings.html         Last.fm / Spotify details, import, experimental pages switch
 locations.html        weather locations
 sw.js                 service worker: offline copy of the app files (list + version number)
 style.css             all styling (colours as variables, phone rules in @media blocks)

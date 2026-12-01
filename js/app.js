@@ -1,5 +1,5 @@
 // Scrobble Studio - the pages. Asks engine.js (window.api) for data and draws it.
-// (The h-index UI and the old Trends page are archived in /archive; the engine still has the logic.)
+// (The old h-index screens and Trends page live on in git tag archive/h-index-and-trends.)
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
@@ -244,7 +244,7 @@ function renderMovers(listEl, droppedEl, d, kind, title, sub) {
     return `<li value="${i.rank}" class="${picked ? "picked" : ""}" data-id="${esc(i.id)}" data-label="${esc(LABEL_OF[kind](i))}"
       style="--w:${((100 * i.plays) / max).toFixed(1)}%;--g:${i.plays ? ((100 * i.added) / i.plays).toFixed(1) : 0}%" title="${esc(tip)}">
       <span class="p"><b>${fmt(i.plays)}</b>${i.added ? `<span class="plus">+${fmt(i.added)}</span>` : ""}${moveBadge(i)}</span>
-      <span class="t">${esc(title(i))}${t2kChip(i.t2k)}</span><span class="a">${esc(subtitle)}</span></li>`;
+      <span class="t"><span class="tt">${esc(title(i))}</span>${t2kChip(i.t2k)}</span><span class="a">${esc(subtitle)}</span></li>`;
   }).join("") || "<li>No plays in this period.</li>";
   renderListSize(listEl);
   droppedEl.innerHTML = d.dropped.length
@@ -479,7 +479,7 @@ async function loadRecent() {
       lastDay = day;
     }
     html += `<li class="link" data-key="${esc(songKey(i.artist, i.track))}" data-label="${esc(`${i.track} (${i.artist})`)}" title="${esc(i.album)} · click to filter on this song, hold for its Deep Dive"><span class="w" style="float:right">${esc(i.time.slice(11))}</span>
-      <span class="t">${esc(i.track)}${t2kChip(i.t2k)}</span><span class="a">${esc(i.artist)}</span></li>`;
+      <span class="t"><span class="tt">${esc(i.track)}</span>${t2kChip(i.t2k)}</span><span class="a">${esc(i.artist)}</span></li>`;
   }
   $("#recentList").innerHTML = html || "<li>No scrobbles yet.</li>";
   // (clicks are handled once on the list, further down: tap = filter on the song, hold = Deep Dive)

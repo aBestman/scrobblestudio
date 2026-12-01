@@ -231,7 +231,7 @@ $("#raceScrub").addEventListener("input", (e) => {
   drawRace(Infinity);
 });
 onScrubRelease($("#raceScrub"), () => { race.dragging = false; setPlayButton(); });
-window.addEventListener("resize", () => drawRace(Infinity));
+window.addEventListener("resize", () => { if (location.hash === "#race") drawRace(Infinity); });
 window.addEventListener("hashchange", () => { if (location.hash !== "#race") pauseRace(); });
 
 // ---------------------------------------------------------------- record as video

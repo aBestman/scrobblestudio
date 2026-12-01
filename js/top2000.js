@@ -142,11 +142,11 @@ function moveTag(m, labels) {
   return `<span class="mv icon" title="Out: in ${outView ? (d.label === "out" ? d.prevYear : d.cmp) : d.year}, not in ${outView ? d.year : d.cmp}">❌</span>`;
 }
 function rowHtml(i) {
-  const mine = i.plays ? ` · <span class="t2k-mine" title="Your scrobbles of this song">♪ ${fmt(i.plays)}</span>` : "";
+  const mine = i.plays ? `<span class="t2k-mine" title="Your scrobbles of this song">&nbsp;· ♪ ${fmt(i.plays)}</span>` : "";
   const chg = i.move ? " chg-" + i.move.type : "";
   return `<li class="t2k-row${chg}${i.plays ? " mine" : ""}" data-id="${i.id}"${i.key ? ` data-key="${esc(i.key)}"` : ""}>
     <span class="t2k-pos${i.out ? " was" : ""}"${i.out ? ` title="Position in ${i.outYear}"` : ""}>${i.pos}</span>
-    <span class="t2k-text"><span class="t">${esc(i.title)}${i.labels && i.labels.length ? ` <span class="t2k-badges">${badges(i.labels)}</span>` : ""}</span><span class="a">${esc(i.artist)}${i.released ? ` · ${i.released}` : ""}${mine}</span></span>
+    <span class="t2k-text"><span class="t"><span class="tt">${esc(i.title)}</span>${i.labels && i.labels.length ? `<span class="t2k-badges">${badges(i.labels)}</span>` : ""}</span><span class="a"><span class="tt">${esc(i.artist)}${i.released ? ` · ${i.released}` : ""}</span>${mine}</span></span>
     <span class="t2k-mv">${moveTag(i.move, i.labels)}</span></li>`;
 }
 function renderT2k() {
@@ -199,6 +199,7 @@ async function openDetail(li) {
   const id = Number(li.dataset.id);
   const next = li.nextElementSibling;
   $$(".t2k-detail").forEach((el) => el.remove());
+  if (tk.chart) { tk.chart.destroy(); tk.chart = null; }      // the chart of the song that was open
   $$(".t2k-row.open").forEach((el) => el.classList.remove("open"));
   if (next && next.classList.contains("t2k-detail-of-" + id)) { tk.open = null; return; }   // tapped again: close
   tk.open = id;

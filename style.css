@@ -572,4 +572,9 @@ a.btn { text-decoration: none; display: inline-block; }
   border: 0; border-radius: 999px; padding: 1px 6px; margin-left: 4px; cursor: pointer;
   color: #fff; background: #e8a317;
 }
+/* A title with a chip / badges after it: the title gets the "…", the chip and badges always stay visible */
+.t:has(> .tt), .a:has(> .tt) { display: flex !important; align-items: center; gap: 4px; min-width: 0; }
+.a:has(> .tt) { gap: 0; }
+.t > .tt, .a > .tt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t > .t2k-chip, .t > .t2k-badges, .a > .t2k-mine { flex-shrink: 0; margin-left: 2px; }
 .t2k-chip.old { background: transparent; color: #b97f0a; border: 1px solid #e8a317; }

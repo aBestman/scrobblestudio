@@ -1,0 +1,281 @@
+// Scrobble Studio engine add-on: NPO Radio 2's Top 2000, every edition, linked to your scrobbles.
+// Loaded after engine.js; uses its internals through window.Engine and adds the /api/t2k/* routes:
+//   t2k/list    ?year&cmp&page&view=new|out&label=<label>&artist=<name>&focus=<id>  (100 per page + cards)
+//   t2k/song    ?id                       one song: positions and labels per edition, your plays
+//   t2k/suggest ?q                        artists and songs for the search box
+// It also tells the engine which of your songs are in the Top 2000 (Engine.t2k), for the chips on other pages.
+(() => {
+  const { E, intArg, fail } = window.Engine;
+  const songs = window.Engine.songs;
+  // data/top2000.json: every song that was ever in the list, with its position in each edition (0 = not in it).
+  // Source: nl.wikipedia.org "Lijst van Radio 2-Top 2000's" (imported with tools/top2000_import.py).
+  // Each Top 2000 song gets an id (its index); songs in your scrobbles are linked to it by artist + title.
+  const T2K = { data: null, loading: null, match: null };
+  function loadT2k() {
+    if (T2K.data) return Promise.resolve(T2K.data);
+    if (!T2K.loading) {
+      T2K.loading = fetch(new URL("data/top2000.json", location.href.replace(/[#?].*$/, "")))
+        .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+        .then((d) => {
+          const songs = d.songs.map(([a, t, y, p], id) => ({ id, a, t, y, p, find: fold(t + " " + a) }));
+          const byYear = d.years.map((_, yi) => {             // per edition: position-1 -> song id
+            const list = new Int32Array(2000).fill(-1);
+            for (const s of songs) if (s.p[yi]) list[s.p[yi] - 1] = s.id;
+            return list;
+          });
+          return (T2K.data = { years: d.years, songs, byYear });
+        })
+        .catch((e) => { T2K.loading = null; throw new Error("Couldn't load the Top 2000 lists (" + e.message + ")."); });
+    }
+    return T2K.loading;
+  }
+  // Matching: lower case, no accents, "&" = "and", no punctuation, no leading "the".
+  function fold(s) {
+    return String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/&/g, " and ")
+      .replace(/['’‘`´]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  }
+  const foldArtist = (a) => fold(a).replace(/^the /, "");
+  // "Queen & David Bowie", "Santana feat. Rob Thomas" -> its separate artists (for duets and features).
+  const artistParts = (a) => String(a).toLowerCase().split(/\s*(?:&|,|\/|\+|\band\b|\bfeat\.?|\bft\.?|\bfeaturing\b|\bwith\b|\bmet\b|\bvs\.?|\ben\b|\bx\b)\s*/)
+    .map(foldArtist).filter((p) => p.length >= 2);
+  // Ways to write a title for matching: without " - 2011 Remaster", without or with what's in (…) / […], and
+  // without a leading "The" / "De" / "Het" / "A" ("De Dodenrit" = "Dodenrit", "Someone Somewhere (In Summertime)").
+  const noArticle = (s) => s.replace(/^(the|de|het|a|an|een) (?=\S)/, "");
+  function titleKeys(t) {
+    const cut = String(t).replace(/\s+-\s+.*$/, "");
+    const keys = [fold(cut.replace(/\([^)]*\)|\[[^\]]*\]/g, " ")), fold(cut), fold(t)].filter(Boolean).map(noArticle);
+    return [...new Set(keys)];
+  }
+  function t2kMatch() {
+    const T = T2K.data;
+    if (!T) return null;
+    if (T2K.match && T2K.match.rows === E.rows) return T2K.match;
+    const byBase = new Map();
+    for (const s of T.songs) {
+      for (const k of titleKeys(s.t)) {
+        if (!byBase.has(k)) byBase.set(k, []);
+        if (!byBase.get(k).includes(s)) byBase.get(k).push(s);
+      }
+      s.fa = foldArtist(s.a); s.parts = artistParts(s.a); s.ft = fold(s.t);
+    }
+    const keyToId = new Map(), idTo = new Map();               // song key -> t2k id; t2k id -> { keys, plays, top }
+    const artistIds = new Map();                              // scrobble artist -> Set of t2k ids
+    for (const sg of songs()) {
+      const cands = [...new Set(titleKeys(sg.track).flatMap((k) => byBase.get(k) || []))];
+      if (!cands.length) continue;
+      const fa = foldArtist(sg.artist), parts = artistParts(sg.artist), ft = fold(sg.track);
+      const ok = cands.filter((c) => c.fa === fa || c.parts.some((p) => p === fa || parts.includes(p)));
+      if (!ok.length) continue;
+      const hit = ok.find((c) => c.ft === ft && c.fa === fa) || ok.find((c) => c.ft === ft) || ok.find((c) => c.fa === fa) || ok[0];
+      keyToId.set(sg.key, hit.id);
+      let e = idTo.get(hit.id);
+      if (!e) idTo.set(hit.id, (e = { keys: [], plays: 0, top: sg.key, topPlays: 0 }));
+      e.keys.push(sg.key); e.plays += sg.plays;
+      if (sg.plays > e.topPlays) { e.top = sg.key; e.topPlays = sg.plays; }
+      if (!artistIds.has(sg.artist)) artistIds.set(sg.artist, new Set());
+      artistIds.get(sg.artist).add(hit.id);
+    }
+    return (T2K.match = { rows: E.rows, keyToId, idTo, artistIds });
+  }
+  // Short facts about one Top 2000 song: where it is in the latest edition, its best, how many editions.
+  function t2kFacts(id) {
+    const T = T2K.data, s = T.songs[id], last = T.years.length - 1;
+    let best = 0, bestYear = null, n = 0, first = null, lastIn = null;
+    s.p.forEach((p, i) => { if (!p) return; n++; if (first === null) first = T.years[i]; lastIn = T.years[i]; if (!best || p < best) { best = p; bestYear = T.years[i]; } });
+    return { id, artist: s.a, title: s.t, released: s.y, latestYear: T.years[last], latest: s.p[last] || null, best, bestYear, editions: n, first, last: lastIn };
+  }
+  function t2kOfSong(key) { const m = t2kMatch(); const id = m && m.keyToId.get(key); return id === undefined || id === null ? null : t2kFacts(id); }
+  function t2kOfArtist(artist) {
+    const m = t2kMatch(), ids = m && m.artistIds.get(artist);
+    if (!ids || !ids.size) return null;
+    const facts = [...ids].map(t2kFacts).sort((a, b) => (a.latest || 1e9) - (b.latest || 1e9) || a.best - b.best);
+    return { songs: facts.length, inLatest: facts.filter((f) => f.latest).length, latestYear: facts[0].latestYear, top: facts[0] };
+  }
+
+  // Labels per song per edition, always compared with the edition before it (so they mean the same thing
+  // whatever you compare with). A song can have several. Not given in the first edition (1999).
+  const T2K_LABELS = ["new", "back", "comeback", "out", "record", "top10", "top100", "climber", "crash", "rising", "falling", "evergreen", "fresh"];
+  function t2kLabels(s, yi) {
+    if (yi <= 0) return [];
+    const p = s.p, now = p[yi], was = p[yi - 1], year = T2K.data.years[yi], L = [];
+    if (!now) return was ? ["out"] : [];
+    const before = p.slice(0, yi).filter(Boolean);
+    if (!before.length) L.push("new");
+    else if (!was) {
+      let last = yi - 1; while (!p[last]) last--;
+      L.push(yi - last - 1 >= 5 ? "comeback" : "back");          // away 5+ editions = comeback, else "back"
+    }
+    if (before.length && now < Math.min(...before)) L.push("record");
+    if (now <= 10 && !before.some((x) => x <= 10)) L.push("top10");
+    else if (now <= 100 && !before.some((x) => x <= 100)) L.push("top100");
+    if (was && was - now >= 250) L.push("climber");
+    if (was && now - was >= 250) L.push("crash");
+    const r = yi >= 3 ? p.slice(yi - 3, yi + 1) : [];
+    if (r.length === 4 && r.every(Boolean)) {
+      if (r[0] > r[1] && r[1] > r[2] && r[2] > r[3]) L.push("rising");
+      if (r[0] < r[1] && r[1] < r[2] && r[2] < r[3]) L.push("falling");
+    }
+    if (p.slice(0, yi + 1).every(Boolean)) L.push("evergreen");
+    if (s.y && s.y >= year - 1) L.push("fresh");
+    return L;
+  }
+  // Cards and label counts depend only on the editions (the lists never change while the app runs): keep them.
+  const memo = new Map();
+  const remember = (key, make) => { if (!memo.has(key)) memo.set(key, make()); return memo.get(key); };
+  function t2kLabelCounts(yi) { return remember("labels|" + yi, () => countLabels(yi)); }
+  function countLabels(yi) {
+    const T = T2K.data, c = Object.fromEntries(T2K_LABELS.map((k) => [k, 0]));
+    for (const id of T.byYear[yi]) if (id >= 0) for (const l of t2kLabels(T.songs[id], yi)) c[l]++;
+    if (yi > 0) c.out = [...T.byYear[yi - 1]].filter((id) => id >= 0 && !T.songs[id].p[yi]).length;
+    return c;
+  }
+
+  // /api/t2k/list?year=2025&cmp=2024&page=0&q=...&focus=<id>
+  // 100 per page from the "backdrop" edition (year), each with its change compared to the "analysis" edition (cmp).
+  // q filters on title and artist; focus jumps to the page holding that song.
+  async function t2kList(q) {
+    const T = await loadT2k(), m = t2kMatch();
+    const yearIdx = (v, def) => { const i = T.years.indexOf(Number(v)); return i >= 0 ? i : def; };
+    const yi = yearIdx(q.get("year"), T.years.length - 1);
+    const ci = q.get("cmp") === "none" ? -1 : yearIdx(q.get("cmp"), Math.max(0, yi - 1));
+    const words = fold(q.get("q") || "").split(" ").filter(Boolean);
+    // view=new: songs in this edition that aren't in the analysis edition (by position);
+    // view=out: songs in the analysis edition that aren't in this one (by their position there).
+    const compare = ci >= 0 && ci !== yi;
+    let view = compare && ["new", "out"].includes(q.get("view")) ? q.get("view") : "all";
+    // label=<one of T2K_LABELS>: only songs with that label ("out" = left after the edition before).
+    const label = T2K_LABELS.includes(q.get("label")) && yi > 0 ? q.get("label") : null;
+    const outFrom = label === "out" ? yi - 1 : view === "out" ? ci : null;     // listing songs that left
+    let ids = [...T.byYear[outFrom !== null ? outFrom : yi]].filter((id) => id >= 0);
+    if (view === "new") ids = ids.filter((id) => !T.songs[id].p[ci]);
+    if (outFrom !== null) ids = ids.filter((id) => !T.songs[id].p[yi]);
+    else if (label) ids = ids.filter((id) => t2kLabels(T.songs[id], yi).includes(label));
+    if (words.length) ids = ids.filter((id) => words.every((w) => T.songs[id].find.includes(w)));
+    const artist = q.get("artist") ? foldArtist(q.get("artist")) : null;       // exactly this artist's songs (incl. duets)
+    if (artist) ids = ids.filter((id) => t2kWho(T.songs[id].a).includes(artist));
+    const SIZE = 100, pages = Math.max(1, Math.ceil(ids.length / SIZE));
+    let page = intArg(q.get("page"), 0, 0, pages - 1);
+    const focus = q.get("focus") !== null && q.get("focus") !== "" ? Number(q.get("focus")) : null;
+    if (focus !== null && ids.includes(focus)) page = Math.floor(ids.indexOf(focus) / SIZE);
+    const row = (id) => {
+      const s = T.songs[id], pos = s.p[yi], was = ci >= 0 ? s.p[ci] : null;
+      const mine = m && m.idTo.get(id), labels = t2kLabels(s, yi);
+      if (outFrom !== null) {                                 // not in this edition: show where it was in the other
+        return { id, pos: s.p[outFrom], out: true, outYear: T.years[outFrom], artist: s.a, title: s.t, released: s.y,
+          move: { type: "out" }, labels, plays: mine ? mine.plays : 0, key: mine ? mine.top : null };
+      }
+      let move = null;
+      if (ci >= 0 && ci !== yi) {
+        if (was) move = { type: was > pos ? "up" : was < pos ? "down" : "same", n: Math.abs(was - pos), was };
+        else if (ci < yi) move = { type: s.p.slice(0, ci).some(Boolean) ? "back" : "new" };   // not in the older edition
+        else move = { type: "out" };                                                           // gone in the newer edition
+      }
+      return { id, pos, artist: s.a, title: s.t, released: s.y, move, labels, plays: mine ? mine.plays : 0, key: mine ? mine.top : null };
+    };
+    // Searching / one artist: also mention their songs that aren't in this edition (they're in other years).
+    let elsewhere = [];
+    if ((words.length || artist) && view === "all" && !label) {
+      elsewhere = T.songs.filter((s) => !s.p[yi] && words.every((w) => s.find.includes(w)) && (!artist || t2kWho(s.a).includes(artist)))
+        .sort((a, b) => Math.min(...a.p.filter(Boolean)) - Math.min(...b.p.filter(Boolean))).slice(0, 30)
+        .map((s) => ({ ...t2kFacts(s.id), plays: m && m.idTo.get(s.id) ? m.idTo.get(s.id).plays : 0 }));
+    }
+    return {
+      years: T.years, year: T.years[yi], cmp: ci >= 0 ? T.years[ci] : null, total: ids.length, page, pages, size: SIZE,
+      focus, view, label, artist: q.get("artist") || null, items: ids.slice(page * SIZE, page * SIZE + SIZE).map(row), elsewhere,
+      stats: t2kStats(yi, ci), labelCounts: yi > 0 ? t2kLabelCounts(yi) : null, prevYear: yi > 0 ? T.years[yi - 1] : null,
+      matched: m ? [...T.byYear[yi]].filter((id) => id >= 0 && m.idTo.has(id)).length : 0,   // songs of this edition you played
+    };
+  }
+  // Who a Top 2000 song counts for. A duet ("Queen & David Bowie") counts for each artist that also has songs
+  // under their own name; a band name with "&" ("Simon & Garfunkel", "Earth, Wind & Fire") stays one artist.
+  function t2kWho(a) {
+    const T = T2K.data;
+    if (!T.solo) T.solo = new Set(T.songs.map((s) => foldArtist(s.a)));
+    const parts = [...new Set(artistParts(a))].filter((p) => T.solo.has(p));
+    return parts.length >= 2 || (parts.length === 1 && parts[0] === foldArtist(a)) ? parts : [foldArtist(a)];
+  }
+  // Cards above the list: how many songs changed, the highest new entry, the biggest climber (all compared with
+  // the analysis edition) and the artist with the most songs in this edition (duets count for both artists).
+  function t2kStats(yi, ci) { return remember(`stats|${yi}|${ci}`, () => makeStats(yi, ci)); }
+  function makeStats(yi, ci) {
+    const T = T2K.data, inYear = [...T.byYear[yi]].filter((id) => id >= 0);
+    const brief = (s, extra) => ({ id: s.id, title: s.t, artist: s.a, pos: s.p[yi], ...extra });
+    const out = {};
+    if (ci >= 0 && ci !== yi) {
+      const fresh = inYear.filter((id) => !T.songs[id].p[ci]);      // already in position order
+      out.changed = { in: fresh.length, out: [...T.byYear[ci]].filter((id) => id >= 0 && !T.songs[id].p[yi]).length };
+      if (fresh.length) { const s = T.songs[fresh[0]]; out.entry = brief(s, { type: s.p.slice(0, Math.min(yi, ci)).some(Boolean) && ci < yi ? "back" : "new" }); }
+      let best = null;
+      for (const id of inYear) {
+        const s = T.songs[id], was = s.p[ci];
+        if (was && was - s.p[yi] > 0 && (!best || was - s.p[yi] > best.n)) best = brief(s, { n: was - s.p[yi], was });
+      }
+      out.climber = best;
+    }
+    const who = t2kWho;
+    const count = (yIdx) => {                                   // artist -> { n, names }
+      const c = new Map();
+      for (const id of T.byYear[yIdx]) {
+        if (id < 0) continue;
+        const a = T.songs[id].a;
+        for (const p of who(a)) {
+          let e = c.get(p);
+          if (!e) c.set(p, (e = { n: 0, names: new Map() }));
+          e.n++;
+          if (foldArtist(a) === p) e.names.set(a, (e.names.get(a) || 0) + 1);
+        }
+      }
+      return c;
+    };
+    const now = count(yi);
+    const [key, e] = [...now].sort((a, b) => b[1].n - a[1].n)[0];
+    const name = [...e.names].sort((a, b) => b[1] - a[1])[0]?.[0] || key.replace(/\b\w/g, (ch) => ch.toUpperCase());
+    out.artist = { name, songs: e.n, was: ci >= 0 && ci !== yi ? (count(ci).get(key)?.n || 0) : null };
+    return out;
+  }
+
+  // /api/t2k/song?id=<id>: one Top 2000 song with all its positions and your plays.
+  async function t2kSong(q) {
+    const T = await loadT2k(), m = t2kMatch();
+    const id = Number(q.get("id"));
+    if (!T.songs[id]) fail("That song isn't in the Top 2000 lists.");
+    const mine = m && m.idTo.get(id);
+    return { ...t2kFacts(id), years: T.years, positions: T.songs[id].p, labels: T.years.map((_, i) => t2kLabels(T.songs[id], i)),
+      plays: mine ? mine.plays : 0, key: mine ? mine.top : null };
+  }
+  // /api/t2k/suggest?q=...: artists and songs (over all editions) for the search box. Artists: every word in
+  // the name, names starting with it first, then most Top 2000 songs. Songs: every word in title + artist.
+  async function t2kSuggest(q) {
+    const T = await loadT2k();
+    const words = fold(q.get("q") || "").split(" ").filter(Boolean);
+    if (!words.length) return { artists: [], songs: [] };
+    if (!T.artists) {                                          // artist -> { name, songs }
+      T.artists = new Map();
+      for (const s of T.songs) for (const k of t2kWho(s.a)) {
+        let e = T.artists.get(k);
+        if (!e) T.artists.set(k, (e = { key: k, songs: 0, names: new Map() }));
+        e.songs++;
+        if (foldArtist(s.a) === k) e.names.set(s.a, (e.names.get(s.a) || 0) + 1);
+      }
+      for (const e of T.artists.values()) e.name = [...e.names].sort((a, b) => b[1] - a[1])[0]?.[0] || e.key.replace(/\b\w/g, (c) => c.toUpperCase());
+    }
+    const qs = words.join(" ");
+    const artists = [...T.artists.values()].filter((e) => words.every((w) => e.key.includes(w)))
+      .sort((a, b) => (b.key.startsWith(qs) - a.key.startsWith(qs)) || b.songs - a.songs).slice(0, 6)
+      .map((e) => ({ name: e.name, songs: e.songs }));
+    const best = (s) => Math.min(...s.p.filter(Boolean));
+    const songs = T.songs.filter((s) => words.every((w) => s.find.includes(w)))
+      .sort((a, b) => (fold(b.t).startsWith(qs) - fold(a.t).startsWith(qs)) || best(a) - best(b)).slice(0, 8)
+      .map((s) => ({ id: s.id, title: s.t, artist: s.a, best: best(s) }));
+    return { artists, songs };
+  }
+
+  window.Engine.t2k = {
+    ready: () => loadT2k().catch((e) => { console.warn(e.message); return null; }),   // fine without the lists
+    ofSong: (key) => { const m = t2kMatch(); const id = m && m.keyToId.get(key); return id === undefined ? null : t2kFacts(id); },
+    ofArtist: (artist) => (T2K.data ? t2kOfArtist(artist) : null),
+  };
+  window.Engine.route("t2k/list", t2kList);
+  window.Engine.route("t2k/song", t2kSong);
+  window.Engine.route("t2k/suggest", t2kSuggest);
+})();

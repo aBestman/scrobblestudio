@@ -124,6 +124,7 @@ window.loadSong = async () => {
     try { localStorage.setItem("ss-dive", diveHash(trio, kind).slice(1)); } catch {}
     markDiveTabs();
     renderSongInfo();
+    loadAbout(kind, key);                                  // data library facts (no wait: it's local)
     await Promise.all([loadRings(), loadSongRank()]);
     slideIn(from < 0 ? 0 : Math.sign(DIVE_ORDER.indexOf(kind) - from));
   } catch (e) {
@@ -206,6 +207,42 @@ function t2kHead(t, kind, name) {
   const tip = `${t.songs} of their songs you've played were in the Top 2000 at some point, ${t.inLatest} of them in ${t.latestYear}. Tap to see them.`;
   return ` <a class="t2k-chip" href="#top2000=q:${encodeURIComponent(name)}" title="${esc(tip)}">T2K ×${t.songs}</a>`;
 }
+// "About" card from the data library (Settings → Data library): cover, tags, Last.fm numbers, bio, similar
+// artists. Hidden until the library has this artist / album / song.
+async function loadAbout(kind, key) {
+  const box = $("#songAbout");
+  let d = null;
+  try { d = await api("/api/library/item?" + new URLSearchParams({ kind, key })); } catch {}
+  if (sd.kind !== kind || sd.key !== key) return;            // you moved on meanwhile
+  if (!d || (!d.found && !(d.tags && d.tags.length))) { box.hidden = true; return; }
+  const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  const from = d.tagsFrom && d.tagsFrom !== kind ? ` <span class="hint">(from the ${d.tagsFrom})</span>` : "";
+  const facts = [
+    d.dur ? `<span>Length <b>${mmss(d.dur)}</b></span>` : "",
+    kind === "album" && d.tracks ? `<span><b>${d.tracks}</b> tracks</span>` : "",
+    d.listeners ? `<span><b>${fmt(d.listeners)}</b> listeners on Last.fm</span>` : "",
+    d.plays ? `<span><b>${fmt(d.plays)}</b> plays on Last.fm</span>` : "",
+    kind === "song" && d.album ? `<span>Album on Last.fm: <b>${esc(d.album)}</b></span>` : "",
+  ].filter(Boolean).join("");
+  box.classList.toggle("no-cover", !d.cover);
+  box.innerHTML = `${d.cover ? `<a href="${esc(d.coverBig)}" target="_blank" rel="noopener" title="Open the full-size cover"><img src="${esc(d.cover)}" alt="Cover" loading="lazy"></a>` : ""}
+    <div>
+      <div class="card-head"><h2>About</h2></div>
+      ${d.tags && d.tags.length ? `<div class="tags">${d.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join("")}${from}</div>` : ""}
+      ${facts ? `<div class="facts">${facts}</div>` : ""}
+      ${d.bio ? `<p class="bio">${esc(d.bio)}</p>` : ""}
+      ${d.similar && d.similar.length ? `<div class="similar"><span class="hint">Similar:</span> ${d.similar.map((n) => `<a href="#" data-artist="${esc(n)}">${esc(n)}</a>`).join("")}</div>` : ""}
+      ${d.url ? `<div class="facts" style="margin-top:8px"><a href="${esc(d.url)}" target="_blank" rel="noopener">On Last.fm ↗</a></div>` : ""}
+    </div>`;
+  box.hidden = false;
+}
+// Similar artists: open their Deep Dive if they're in your scrobbles, otherwise say so.
+$("#songAbout").addEventListener("click", (e) => {
+  const a = e.target.closest("a[data-artist]");
+  if (!a) return;
+  e.preventDefault();
+  openDive("artist", a.dataset.artist).catch(() => {});
+});
 function renderSongInfo() {
   const s = sd.info, kind = sd.kind;
   $("#songTitle").textContent = s.name;

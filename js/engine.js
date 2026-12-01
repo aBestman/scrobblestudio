@@ -1406,6 +1406,11 @@
     E, intArg, fail, ymdUTC,
     songs: () => songs(),                                   // every song you played: { key, track, artist, plays }
     songByKey: (key) => { songs(); return songIndex.byKey.get(key) || null; },
+    items: (kind) => dive(kind).list,                       // every artist / song / album you played, most played first
+    db: { get: dbGet, set: dbSet },                         // IndexedDB (key -> value)
+    lastfmCreds: () => lastfmCreds(),                       // { lastfm_user, lastfm_api_key } or an error
+    hasLastfm: () => { const s = settings(); return !!(s.lastfm_user && s.lastfm_api_key); },
+    ensureData: () => ensureData(),
     route: (name, fn) => { ROUTES[name] = fn; },
     t2k: null,                                              // set by engine-top2000.js: { ready, ofSong, ofArtist }
   });

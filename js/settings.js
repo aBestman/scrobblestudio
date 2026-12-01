@@ -12,7 +12,35 @@ function toast(text, ms = 4000) {
   toast._timer = setTimeout(() => (t.hidden = true), ms);
 }
 
-// ---------------------------------------------------------------- 4 · Experimental pages (menu rebuilds on reload)
+// ---------------------------------------------------------------- 4 · Data library (progress, pause / resume)
+const LIB_NAMES = { artist: "Artists", album: "Albums", song: "Songs" };
+async function showLibrary() {
+  let s;
+  try { s = await api("/api/library/status"); } catch (e) { $("#libStatus").textContent = e.message; return; }
+  const rows = Object.entries(s.kinds).map(([k, v]) => {
+    const pct = v.total ? Math.floor((100 * v.done) / v.total) : 0;
+    return `<div class="lib-row"><span class="lib-name">${LIB_NAMES[k]}</span>
+      <span class="lib-bar"><span style="width:${pct}%"></span></span>
+      <span class="lib-num">${fmt(v.done)} / ${fmt(v.total)} <span class="hint">· ${fmt(v.found)} found</span></span></div>`;
+  }).join("");
+  const what = !s.hasKey ? "Fill in your Last.fm details above first."
+    : s.paused ? "Paused."
+    : s.running ? `Working${s.current ? ` on ${esc(s.current.name)}${s.current.kind !== "artist" ? " · " + esc(s.current.artist) : ""}` : ""}… about ${fmt(s.etaMinutes)} min to go (only while the app is open).`
+    : s.left === 0 ? "Complete. New songs are added automatically."
+    : "Waiting (starts by itself a few seconds after the app opens).";
+  $("#libStatus").innerHTML = rows + `<p class="hint">${what}${s.error ? ` <span class="err">Last problem: ${esc(s.error)}</span>` : ""}</p>`;
+  $("#libToggle").textContent = s.paused ? "Resume" : "Pause";
+  $("#libToggle").disabled = !s.hasKey;
+}
+$("#libToggle").addEventListener("click", async () => {
+  const paused = $("#libToggle").textContent === "Resume";
+  await api(paused ? "/api/library/start" : "/api/library/pause");
+  showLibrary();
+});
+showLibrary();
+setInterval(showLibrary, 2000);
+
+// ---------------------------------------------------------------- 5 · Experimental pages (menu rebuilds on reload)
 $("#showLab").checked = !!window.showLab;
 $("#showLab").addEventListener("change", (e) => {
   try { localStorage.setItem("ss-show-lab", e.target.checked ? "1" : "0"); } catch {}
@@ -106,7 +134,7 @@ $("#spDisconnect").addEventListener("click", () => {
   showSpotify();
 });
 
-// ---------------------------------------------------------------- 5 · start over
+// ---------------------------------------------------------------- 6 · start over
 $("#wipeBtn").addEventListener("click", async () => {
   if (!confirm("Delete all scrobbles, weather and locations on this device? This can't be undone (you can re-import Scrobbles.csv).")) return;
   await Studio.clearAll();

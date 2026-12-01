@@ -50,6 +50,11 @@ export async function run() {
     await check("t2k song", "/api/t2k/song?id=0", (d) => d.positions.length === d.years.length || "length mismatch");
     await check("t2k suggest", "/api/t2k/suggest?q=queen", (d) => d.artists[0]?.name === "Queen" || "Queen not first");
   }
+  // Data library (only reads what's stored; doesn't fetch anything)
+  if (window.Engine && window.Engine.library) {
+    await check("library status", "/api/library/status", (d) => ["artist", "album", "song"].every((k) => d.kinds[k] && d.kinds[k].done <= d.kinds[k].total) || "bad counts");
+    await check("library item", "/api/library/item?kind=song&key=" + encodeURIComponent(top.id), (d) => d.kind === "song" && "fetched" in d || "bad shape");
+  }
   const failed = results.filter((r) => !r.ok);
   console.table(results);
   console.log(failed.length ? `❌ ${failed.length} of ${results.length} failed` : `✅ all ${results.length} passed`);

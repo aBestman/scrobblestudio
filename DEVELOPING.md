@@ -17,6 +17,8 @@ data/top2000.json     every Top 2000 edition (built by tools/top2000_import.py)
 js/engine.js          the "server": data in IndexedDB, Last.fm/Spotify/weather fetching, and every
                       answer the pages need, asked as  await api("/api/<route>?…")
 js/engine-top2000.js  engine add-on: Top 2000 lists, matching with your scrobbles, /api/t2k/* routes
+js/engine-library.js  engine add-on: data library (Last.fm tags, covers, durations, bios per artist/album/song),
+                      filled in the background; /api/library/* routes, Engine.library.item(kind, key)
 js/nav.js             the side menu (same on every page)
 js/app.js             Scrobbles page, Playlist Studio, page switching, shared helpers ($, esc, fmt, toast, …)
 js/song.js            Deep Dive page (artist ‹ song › album, skyline, year rings)
@@ -40,6 +42,11 @@ Bigger features can live in their own engine file, loaded after `engine.js`. It 
 - Top 2000: song id = its index in `data/top2000.json`; positions per edition (0 = not in it).
   Linked to your songs by artist + title (ignores remaster/live/edit suffixes, brackets, "The", "&" vs "and",
   features and duets).
+- Data library (IndexedDB key "library"): `{ artist: {name: rec}, album: {"artist\x1falbum": rec}, song: {key: rec} }`.
+  Each rec has `t` (fetched at), `ok` (found on Last.fm), `tags`, `img` (Last.fm image code: any size via
+  `https://lastfm.freetls.fastly.net/i/u/<64s|174s|300x300|ar0>/<code>`), and per kind: song `dur listeners plays
+  album`, album `tracks listeners plays`, artist `bio similar listeners plays`. Last.fm gives no release dates and
+  no artist photos (only a placeholder, which is dropped).
 - Top 2000 labels (new, returned, comeback, out, record, top 10/100, climber, crash, streaks, evergreen,
   fresh release) always compare an edition with the one before it. Icons and texts: `T2K_LABEL` in js/top2000.js.
 

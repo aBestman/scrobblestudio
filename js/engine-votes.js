@@ -1,0 +1,150 @@
+// Scrobble Studio engine add-on: Top 2000 vote lists ("stemlijsten") of you and your friends.
+// People, and per person per edition the link to their NPO vote list. The songs (artist + title, and whether it
+// was a free choice) are read on the NPO page itself by the "Read vote list" bookmark (NPO doesn't let other
+// websites read the page), or from pasted page source, and stored on this device (IndexedDB "votes").
+// Each song is linked to the Top 2000 lists and your scrobbles (Engine.t2k.pair).
+// Routes: votes/state · votes/person (add/rename/delete) · votes/link (add/delete) · votes/import · votes/bookmarks
+(() => {
+  const Engine = window.Engine;
+  const { fail } = Engine;
+
+  // ------------------------------------------------------------------ storage
+  // { v: 1, people: [{ id, name }], lists: { <npo id>: { id, person, year, url, npoName, tracks: [[artist, title, free]], read } } }
+  let db = null;
+  async function load() {
+    if (!db) { const s = await Engine.db.get("votes"); db = s && s.v === 1 ? s : { v: 1, people: [], lists: {} }; }
+    return db;
+  }
+  const save = () => Engine.db.set("votes", db);
+  const newId = () => Math.random().toString(36).slice(2, 10);
+  const personOf = (id) => db.people.find((p) => p.id === id) || fail("That person doesn't exist (any more).");
+
+  // ------------------------------------------------------------------ links
+  // https://npo.nl/luister/stem/npo-radio-2-top-2000-2026/inzending/<id>: the edition year and the list's id.
+  function parseLink(url) {
+    const m = String(url || "").trim().match(/^https?:\/\/(?:www\.)?npo\.nl\/luister\/stem\/([^/?#]+)\/inzending\/([A-Za-z0-9-]+)/);
+    if (!m) return null;
+    const year = (m[1].match(/(\d{4})(?!.*\d{4})/) || [])[1];      // the last 4 digits: "top-2000-2026" -> 2026
+    return { url: `https://npo.nl/luister/stem/${m[1]}/inzending/${m[2]}`, id: m[2], year: year ? Number(year) : null, round: m[1] };
+  }
+
+  // ------------------------------------------------------------------ reading a list
+  // From the page's own data: the "tracks" list, the voter's NPO name and the list's id. Works on the live page
+  // (the bookmark sends exactly this) and on pasted page source.
+  function readSource(text) {
+    const s = String(text).replace(/\\"/g, '"').replace(/\\\\/g, "\\");
+    const a = s.indexOf('"tracks":[');
+    if (a < 0) fail("No vote list found in this text. Copy the whole page source (Ctrl+A, Ctrl+C on the view-source: page).");
+    let i = a + 9, d = 0;
+    for (; i < s.length; i++) { if (s[i] === "[") d++; else if (s[i] === "]" && !--d) break; }
+    let tracks;
+    try { tracks = JSON.parse(s.slice(a + 9, i + 1)); } catch { fail("The vote list in this text is incomplete. Copy the whole page source."); }
+    const og = (s.match(/property="og:url" content="([^"]+)"/) || [])[1] || "";
+    const link = parseLink(og) || (s.match(/"submissionUuid":"([^"]+)"/) ? { id: s.match(/"submissionUuid":"([^"]+)"/)[1], url: "", year: null } : null);
+    return {
+      id: link?.id || null, url: link?.url || "", year: link?.year || null,
+      who: (s.match(/"userName":"([^"]*)"/) || [])[1] || "",
+      tracks: tracks.map((t) => [String(t.artist || ""), String(t.title || ""), t.freeChoice ? 1 : 0]),
+    };
+  }
+  // What the bookmark hands over: { id, url, year, who, tracks: [[artist, title, free]] }
+  function cleanPayload(p) {
+    if (!p || !Array.isArray(p.tracks) || !p.tracks.length) fail("This vote list is empty.");
+    const link = parseLink(p.url);
+    return {
+      id: String(p.id || link?.id || ""), url: link?.url || "", year: Number(p.year) || link?.year || null, who: String(p.who || ""),
+      tracks: p.tracks.slice(0, 100).map((t) => [String(t[0] || "").slice(0, 200), String(t[1] || "").slice(0, 200), t[2] ? 1 : 0]),
+    };
+  }
+  // File a read list: under the link you added for it; else under the person with the same name; else ask.
+  function file(p, personId, year) {
+    if (!p.id) fail("This list has no NPO id; open it from its link and use the bookmark.");
+    const known = db.lists[p.id];
+    const person = personId || known?.person || db.people.find((x) => x.name.toLowerCase() === p.who.toLowerCase())?.id;
+    if (!person) return { status: "choose", list: p };
+    personOf(person);
+    const y = Number(year) || known?.year || p.year;
+    if (!y) return { status: "choose", list: p };
+    db.lists[p.id] = { id: p.id, person, year: y, url: p.url || known?.url || "", npoName: p.who, tracks: p.tracks, read: Date.now() };
+    return { status: "filed", person: personOf(person).name, year: y, songs: p.tracks.length };
+  }
+
+  // ------------------------------------------------------------------ answers
+  function state() {
+    const pair = Engine.t2k?.pair;
+    return {
+      people: db.people.map((p) => ({
+        ...p,
+        lists: Object.values(db.lists).filter((l) => l.person === p.id).sort((a, b) => b.year - a.year).map((l) => {
+          const m = l.tracks.map(([a, t]) => (pair ? pair(a, t) : { t2k: null, key: null }));
+          return {
+            id: l.id, year: l.year, url: l.url, npoName: l.npoName, read: l.read, songs: l.tracks.length,
+            free: l.tracks.filter((t) => t[2]).length,
+            inT2k: m.filter((x) => x.t2k).length, inScrobbles: m.filter((x) => x.key).length,
+            tracks: l.tracks.map(([artist, title, free], i) => ({ artist, title, free: !!free, t2k: m[i].t2k?.id ?? null, key: m[i].key, plays: m[i].plays || 0 })),
+          };
+        }),
+      })),
+    };
+  }
+  async function answer(fn) { await load(); await Engine.t2k?.ready(); const out = await fn(); return out; }
+
+  Engine.route("votes/state", () => answer(state));
+  Engine.route("votes/person", (q) => answer(async () => {
+    const act = q.get("do"), name = (q.get("name") || "").trim();
+    if (act === "add") {
+      if (!name) fail("Type a name first.");
+      if (db.people.some((p) => p.name.toLowerCase() === name.toLowerCase())) fail(`"${name}" already exists.`);
+      db.people.push({ id: newId(), name });
+    } else if (act === "rename") {
+      if (!name) fail("Type a name first.");
+      personOf(q.get("id")).name = name;
+    } else if (act === "delete") {
+      personOf(q.get("id"));
+      db.people = db.people.filter((p) => p.id !== q.get("id"));
+      for (const [k, l] of Object.entries(db.lists)) if (l.person === q.get("id")) delete db.lists[k];
+    }
+    await save(); return state();
+  }));
+  // do=add&person&url[&year]: a list to read later (year comes from the link; fill it in if the link has none).
+  Engine.route("votes/link", (q) => answer(async () => {
+    if (q.get("do") === "delete") { delete db.lists[q.get("id")]; await save(); return state(); }
+    personOf(q.get("person"));
+    const link = parseLink(q.get("url")) || fail("That isn't an NPO vote list link (npo.nl/luister/stem/…/inzending/…).");
+    const year = Number(q.get("year")) || link.year || fail("Which edition (year) is this list for?");
+    const was = db.lists[link.id];
+    db.lists[link.id] = { id: link.id, person: q.get("person"), year, url: link.url, npoName: was?.npoName || "", tracks: was?.tracks || [], read: was?.read || null };
+    await save(); return state();
+  }));
+  // body { payload } from the bookmark, or { source } (pasted page source); optional person + year to file it.
+  Engine.route("votes/import", (q, { body }) => answer(async () => {
+    const list = body?.source ? readSource(body.source) : cleanPayload(body?.payload);
+    let person = body?.person || null;
+    if (!person && body?.newName) {
+      const name = String(body.newName).trim() || fail("Type a name first.");
+      const same = db.people.find((p) => p.name.toLowerCase() === name.toLowerCase());
+      person = same ? same.id : (db.people.push({ id: newId(), name }), db.people[db.people.length - 1].id);
+    }
+    const r = file(list, person, body?.year);
+    if (r.status === "filed") await save();
+    return { ...r, ...state() };
+  }));
+  // body { html }: a bookmarks file exported from the browser. Folder name = person, NPO links inside = lists.
+  Engine.route("votes/bookmarks", (q, { body }) => answer(async () => {
+    const doc = new DOMParser().parseFromString(String(body?.html || ""), "text/html");
+    let people = 0, links = 0;
+    for (const a of doc.querySelectorAll("a[href]")) {
+      const link = parseLink(a.getAttribute("href"));
+      if (!link || !link.year) continue;
+      // the folder it's in: <DT><H3>Name</H3><DL> … <A> … </DL>
+      const folder = a.closest("dl")?.previousElementSibling?.matches?.("h3") ? a.closest("dl").previousElementSibling.textContent.trim() : "";
+      const name = folder || a.textContent.trim() || "Unknown";
+      let p = db.people.find((x) => x.name.toLowerCase() === name.toLowerCase());
+      if (!p) { p = { id: newId(), name }; db.people.push(p); people++; }
+      if (!db.lists[link.id]) { db.lists[link.id] = { id: link.id, person: p.id, year: link.year, url: link.url, npoName: "", tracks: [], read: null }; links++; }
+    }
+    if (!links && !people) fail("No NPO vote list links found in this file.");
+    await save();
+    return { added: { people, links }, ...state() };
+  }));
+})();

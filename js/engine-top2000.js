@@ -29,9 +29,10 @@
     }
     return T2K.loading;
   }
-  // Matching: lower case, no accents, "&" = "and", no punctuation, no leading "the".
+  // Matching: lower case, no accents, "&" = "and" (also Axwell Λ Ingrosso's "Λ" and "/\"), no punctuation, no
+  // leading "the".
   function fold(s) {
-    return String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/&/g, " and ")
+    return String(s).replace(/\s*(?:Λ|\/\\|∧)\s*/g, " & ").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/&/g, " and ")
       .replace(/['’‘`´]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
   }
   const foldArtist = (a) => fold(a).replace(/^the /, "");
@@ -46,27 +47,49 @@
     const keys = [fold(cut.replace(/\([^)]*\)|\[[^\]]*\]/g, " ")), fold(cut), fold(t)].filter(Boolean).map(noArticle);
     return [...new Set(keys)];
   }
+  // An index for matching: every way to write each title -> the items with that title. Each item gets fa (artist
+  // folded), parts (its separate artists) and ft (title folded).
+  function titleIndex(items, artistOf, titleOf) {
+    const byBase = new Map();
+    for (const it of items) {
+      for (const k of titleKeys(titleOf(it))) {
+        if (!byBase.has(k)) byBase.set(k, []);
+        if (!byBase.get(k).includes(it)) byBase.get(k).push(it);
+      }
+      it.fa = foldArtist(artistOf(it)); it.parts = artistParts(artistOf(it)); it.ft = fold(titleOf(it));
+    }
+    return byBase;
+  }
+  // The item in the index for this artist + title: same title (in any of its forms) and the same artist, or one
+  // of the artists of a duet / feature. Exact title + artist wins.
+  function findIn(byBase, artist, title) {
+    const cands = [...new Set(titleKeys(title).flatMap((k) => byBase.get(k) || []))];
+    if (!cands.length) return null;
+    const fa = foldArtist(artist), parts = artistParts(artist), ft = fold(title);
+    const ok = cands.filter((c) => c.fa === fa || c.parts.some((p) => p === fa || parts.includes(p)));
+    return ok.find((c) => c.ft === ft && c.fa === fa) || ok.find((c) => c.ft === ft) || ok.find((c) => c.fa === fa) || ok[0] || null;
+  }
+  const t2kIndex = () => T2K.byBase || (T2K.byBase = titleIndex(T2K.data.songs, (s) => s.a, (s) => s.t));
+  let mineIndex = { rows: null, byBase: null };                // the same for your scrobbled songs
+  const myIndex = () => (mineIndex.rows === E.rows ? mineIndex.byBase
+    : (mineIndex = { rows: E.rows, byBase: titleIndex(songs().map((s) => ({ ...s })), (s) => s.artist, (s) => s.track) }).byBase);
+  // Any artist + title (e.g. from a vote list): its Top 2000 song and your scrobbled song, when found.
+  function pair(artist, title) {
+    const t = T2K.data ? findIn(t2kIndex(), artist, title) : null;
+    const mine = findIn(myIndex(), artist, title);
+    return { t2k: t ? t2kFacts(t.id) : null, key: mine ? mine.key : null, plays: mine ? mine.plays : 0 };
+  }
+
   function t2kMatch() {
     const T = T2K.data;
     if (!T) return null;
     if (T2K.match && T2K.match.rows === E.rows) return T2K.match;
-    const byBase = new Map();
-    for (const s of T.songs) {
-      for (const k of titleKeys(s.t)) {
-        if (!byBase.has(k)) byBase.set(k, []);
-        if (!byBase.get(k).includes(s)) byBase.get(k).push(s);
-      }
-      s.fa = foldArtist(s.a); s.parts = artistParts(s.a); s.ft = fold(s.t);
-    }
+    const byBase = t2kIndex();
     const keyToId = new Map(), idTo = new Map();               // song key -> t2k id; t2k id -> { keys, plays, top }
     const artistIds = new Map();                              // scrobble artist -> Set of t2k ids
     for (const sg of songs()) {
-      const cands = [...new Set(titleKeys(sg.track).flatMap((k) => byBase.get(k) || []))];
-      if (!cands.length) continue;
-      const fa = foldArtist(sg.artist), parts = artistParts(sg.artist), ft = fold(sg.track);
-      const ok = cands.filter((c) => c.fa === fa || c.parts.some((p) => p === fa || parts.includes(p)));
-      if (!ok.length) continue;
-      const hit = ok.find((c) => c.ft === ft && c.fa === fa) || ok.find((c) => c.ft === ft) || ok.find((c) => c.fa === fa) || ok[0];
+      const hit = findIn(byBase, sg.artist, sg.track);
+      if (!hit) continue;
       keyToId.set(sg.key, hit.id);
       let e = idTo.get(hit.id);
       if (!e) idTo.set(hit.id, (e = { keys: [], plays: 0, top: sg.key, topPlays: 0 }));
@@ -276,6 +299,7 @@
     ready: () => loadT2k().catch((e) => { console.warn(e.message); return null; }),   // fine without the lists
     ofSong: (key) => { const m = t2kMatch(); const id = m && m.keyToId.get(key); return id === undefined ? null : t2kFacts(id); },
     ofArtist: (artist) => (T2K.data ? t2kOfArtist(artist) : null),
+    pair,                                                      // (artist, title) -> { t2k, key, plays }
   };
   window.Engine.route("t2k/list", t2kList);
   window.Engine.route("t2k/song", t2kSong);

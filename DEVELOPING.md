@@ -19,6 +19,10 @@ js/engine.js          the "server": data in IndexedDB, Last.fm/Spotify/weather f
 js/engine-top2000.js  engine add-on: Top 2000 lists, matching with your scrobbles, /api/t2k/* routes
 js/engine-library.js  engine add-on: data library (Last.fm tags, covers, durations, bios per artist/album/song),
                       filled in the background; /api/library/* routes, Engine.library.item(kind, key)
+js/engine-votes.js    engine add-on: Top 2000 vote lists per person per edition (Settings → 5). NPO doesn't let
+                      other sites read its pages, so lists come in via the "Read vote list" bookmark (settings.js
+                      readVoteListOnNpo → settings.html#votes=…) or pasted page source; songs linked with
+                      Engine.t2k.pair(artist, title)
 js/nav.js             the side menu (same on every page)
 js/app.js             Scrobbles page, Playlist Studio, page switching, shared helpers ($, esc, fmt, toast, …)
 js/song.js            Deep Dive page (artist ‹ song › album, skyline, year rings)

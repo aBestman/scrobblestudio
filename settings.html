@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#d51007">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=37">
+  <link rel="stylesheet" href="style.css?v=38">
 </head>
 <body>
   <div class="sticky-top">
@@ -67,23 +67,61 @@
       <div class="param-row"><button class="btn ghost" id="libToggle">Pause</button></div>
     </section>
 
+    <section class="card" id="votes">
+      <div class="card-head"><h2>5 · Top 2000 vote lists</h2></div>
+      <p class="hint">Your own and your friends' NPO Top 2000 vote lists, per edition. The songs are stored on this device
+        and linked to the Top 2000 lists and your scrobbles.</p>
+
+      <h3 class="sub">1. The "Read vote list" button (once)</h3>
+      <p class="hint">NPO doesn't let other websites read its pages, so the list is read on the NPO page itself by a
+        bookmark. <b>PC:</b> drag this button to your bookmarks bar.
+        <b>Phone:</b> tap "Copy code", bookmark any page, edit that bookmark and replace its address with the code.</p>
+      <div class="param-row">
+        <a class="btn ghost" id="voteBookmarklet" href="#" title="Drag me to your bookmarks bar">📋 Read vote list</a>
+        <button class="btn ghost" id="voteCopyCode" type="button">Copy code</button>
+      </div>
+
+      <h3 class="sub">2. People and their lists</h3>
+      <div class="param-row">
+        <label class="wide">New person <input type="text" id="votePersonName" placeholder="e.g. Sanne"></label>
+        <button class="btn" id="votePersonAdd" type="button">Add person</button>
+      </div>
+      <div id="votePending" class="vote-pending" hidden></div>
+      <div id="votePeople" class="vote-people"></div>
+      <p class="hint">To read a list: tap <b>Open</b> next to it, then tap your <b>Read vote list</b> bookmark on the NPO
+        page. You come back here with the list filed under the right person and year.</p>
+
+      <details class="vote-more">
+        <summary>Other ways to add lists</summary>
+        <h3 class="sub">Import a bookmarks folder</h3>
+        <p class="hint">Export your browser bookmarks (Chrome: Bookmark manager → ⋮ → Export bookmarks) and pick the file.
+          Each folder becomes a person; the vote list links in it become their lists (still to be read with the button).</p>
+        <input type="file" id="voteBookmarksFile" accept=".html,.htm,text/html">
+        <h3 class="sub">Paste page source</h3>
+        <p class="hint">On a PC: open <code>view-source:</code> followed by the vote list link, press Ctrl+A, Ctrl+C and paste it here.</p>
+        <textarea id="voteSource" rows="3" placeholder="Paste the page source here"></textarea>
+        <div class="param-row"><button class="btn ghost" id="voteSourceRead" type="button">Read pasted list</button></div>
+      </details>
+    </section>
     <section class="card">
-      <div class="card-head"><h2>5 · Experimental</h2></div>
+      <div class="card-head"><h2>6 · Experimental</h2></div>
       <label class="check-row"><input type="checkbox" id="showLab"> Show experimental pages in the menu</label>
       <p class="hint">Test pages for visuals that are still being worked on (e.g. 🧪 Song visual test). Saved on this device.</p>
     </section>
 
     <section class="card">
-      <div class="card-head"><h2>6 · Start over</h2></div>
+      <div class="card-head"><h2>7 · Start over</h2></div>
       <p class="hint">Deletes all scrobbles, weather and locations stored on <b>this device</b>. Your Last.fm account and other devices aren't affected.</p>
       <div class="param-row"><button class="btn" id="wipeBtn">Delete data on this device</button></div>
     </section>
   </main>
 
   <div id="toast" class="toast" hidden></div>
-  <script src="js/engine.js?v=37"></script>
-  <script src="js/engine-library.js?v=37"></script>
-  <script src="js/nav.js?v=37"></script>
-  <script src="js/settings.js?v=37"></script>
+  <script src="js/engine.js?v=38"></script>
+  <script src="js/engine-top2000.js?v=38"></script>
+  <script src="js/engine-library.js?v=38"></script>
+  <script src="js/engine-votes.js?v=38"></script>
+  <script src="js/nav.js?v=38"></script>
+  <script src="js/settings.js?v=38"></script>
 </body>
 </html>

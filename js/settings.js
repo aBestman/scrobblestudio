@@ -40,7 +40,137 @@ $("#libToggle").addEventListener("click", async () => {
 showLibrary();
 setInterval(showLibrary, 2000);
 
-// ---------------------------------------------------------------- 5 · Experimental pages (menu rebuilds on reload)
+// ---------------------------------------------------------------- 5 · Top 2000 vote lists
+// The bookmark: runs on an NPO vote list page, reads the list from the page's own data and comes back here
+// with it in the address (after the #, which never goes to a server). Written as a normal function, turned
+// into a javascript: link below.
+function readVoteListOnNpo() {
+  const s = [...document.scripts].map((x) => x.textContent).join("").replace(/\\"/g, '"').replace(/\\\\/g, "\\");
+  const a = s.indexOf('"tracks":[');
+  if (a < 0) { alert("No Top 2000 vote list on this page. Open a vote list link first."); return; }
+  let i = a + 9, d = 0;
+  for (; i < s.length; i++) { if (s[i] === "[") d++; else if (s[i] === "]" && !--d) break; }
+  const tracks = JSON.parse(s.slice(a + 9, i + 1)).map((t) => [t.artist, t.title, t.freeChoice ? 1 : 0]);
+  const who = (s.match(/"userName":"([^"]*)"/) || [])[1] || "";
+  const data = { id: location.pathname.split("/").pop(), url: location.href.split(/[?#]/)[0], who, tracks };
+  location.href = "__APP__#votes=" + encodeURIComponent(JSON.stringify(data));
+}
+const voteBookmarklet = "javascript:" + encodeURIComponent("(" + readVoteListOnNpo.toString().replace("__APP__", new URL("settings.html", location.href).href) + ")()");
+$("#voteBookmarklet").href = voteBookmarklet;
+$("#voteBookmarklet").addEventListener("click", (e) => { e.preventDefault(); toast("Drag this button to your bookmarks bar (on a phone: use Copy code).", 5000); });
+$("#voteCopyCode").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(voteBookmarklet); toast("Code copied. Paste it as the address of a new bookmark named e.g. \"Read vote list\".", 6000); }
+  catch { prompt("Copy this code:", voteBookmarklet); }
+});
+
+let votePending = null;                                     // a read list that still needs a person / year
+const postVotes = (route, body) => api("/api/votes/" + route, { method: "POST", body: JSON.stringify(body) });
+function showVotes(st) {
+  $("#votePeople").innerHTML = st.people.map((p) => `
+    <div class="vote-person" data-person="${p.id}">
+      <div class="vote-person-head"><b>${esc(p.name)}</b>
+        <button type="button" class="link-btn" data-act="rename">rename</button>
+        <button type="button" class="link-btn" data-act="delete">delete</button></div>
+      ${p.lists.map((l) => `
+        <details class="vote-list">
+          <summary><span class="vote-year">${l.year}</span>
+            ${l.songs ? `<span>${l.songs} songs${l.free ? ` (${l.free} free choice)` : ""} · ${l.inT2k} ever in the Top 2000 · ${l.inScrobbles} in your scrobbles</span>`
+              : `<span class="hint">not read yet</span>`}
+            ${l.url ? `<a class="btn ghost small" href="${esc(l.url)}" target="_blank" rel="noopener">Open</a>` : ""}
+            <button type="button" class="link-btn" data-act="unlink" data-id="${esc(l.id)}">remove</button></summary>
+          ${l.songs ? `<ol class="vote-tracks">${l.tracks.map((t) => `<li>${esc(t.artist)} – ${esc(t.title)}${t.free ? ' <span class="hint">(free choice)</span>' : ""}
+            ${t.t2k !== null ? ' <span class="tag-mini" title="Was in the Top 2000">T2K</span>' : ""}${t.plays ? ` <span class="tag-mini" title="Your plays">♪ ${fmt(t.plays)}</span>` : ""}</li>`).join("")}</ol>` : ""}
+        </details>`).join("")}
+      <div class="param-row vote-add">
+        <input type="url" class="vote-url" placeholder="Paste a vote list link (npo.nl/luister/stem/…)">
+        <input type="number" class="vote-yr" placeholder="Year" min="1999" max="2100" title="Read from the link; fill in if it's missing">
+        <button type="button" class="btn ghost" data-act="link">Add link</button>
+      </div>
+    </div>`).join("") || '<p class="hint">No people yet. Add yourself first.</p>';
+  // the pending list (from the bookmark or paste) that still needs a home
+  const box = $("#votePending");
+  box.hidden = !votePending;
+  if (votePending) {
+    const l = votePending;
+    box.innerHTML = `<b>Vote list${l.who ? ` of ${esc(l.who)}` : ""}</b> (${l.tracks.length} songs). Where does it go?
+      <div class="param-row">
+        <select id="votePendPerson">${st.people.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join("")}<option value="">+ new person…</option></select>
+        <input type="text" id="votePendName" placeholder="New person's name" value="${esc(l.who)}"${st.people.length ? " hidden" : ""}>
+        <input type="number" id="votePendYear" placeholder="Year" value="${l.year || ""}" min="1999" max="2100">
+        <button type="button" class="btn" id="votePendSave">Save</button>
+        <button type="button" class="link-btn" id="votePendCancel">cancel</button>
+      </div>`;
+    if (!st.people.length) $("#votePendPerson").value = "";
+  }
+}
+async function refreshVotes() { try { showVotes(await api("/api/votes/state")); } catch (e) { $("#votePeople").textContent = e.message; } }
+async function importVotes(body) {
+  try {
+    const r = await postVotes("import", body);
+    if (r.status === "filed") { votePending = null; toast(`Saved: ${r.person}'s ${r.year} vote list (${r.songs} songs).`, 6000); }
+    else { votePending = r.list; toast("Which person (and year) is this list for?", 5000); }
+    showVotes(r);
+    $("#votes").scrollIntoView({ block: "start" });
+  } catch (e) { toast(e.message, 8000); }
+}
+$("#votePersonAdd").addEventListener("click", async () => {
+  try { showVotes(await api("/api/votes/person?" + new URLSearchParams({ do: "add", name: $("#votePersonName").value }))); $("#votePersonName").value = ""; }
+  catch (e) { toast(e.message, 6000); }
+});
+$("#votePeople").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-act]");
+  if (!b) return;
+  if (b.closest("summary")) e.preventDefault();             // buttons in a list's header don't fold it open
+  const person = b.closest("[data-person]").dataset.person;
+  try {
+    if (b.dataset.act === "rename") {
+      const name = prompt("New name:", b.parentElement.querySelector("b").textContent);
+      if (name) showVotes(await api("/api/votes/person?" + new URLSearchParams({ do: "rename", id: person, name })));
+    } else if (b.dataset.act === "delete") {
+      if (confirm("Delete this person and their vote lists on this device?")) showVotes(await api("/api/votes/person?" + new URLSearchParams({ do: "delete", id: person })));
+    } else if (b.dataset.act === "unlink") {
+      if (confirm("Remove this vote list?")) showVotes(await api("/api/votes/link?" + new URLSearchParams({ do: "delete", id: b.dataset.id })));
+    } else if (b.dataset.act === "link") {
+      const row = b.closest(".vote-add");
+      showVotes(await api("/api/votes/link?" + new URLSearchParams({ do: "add", person, url: row.querySelector(".vote-url").value, year: row.querySelector(".vote-yr").value })));
+    }
+  } catch (err) { toast(err.message, 7000); }
+});
+// Year: filled in from the link as soon as you paste it (…/npo-radio-2-top-2000-2026/…).
+$("#votePeople").addEventListener("input", (e) => {
+  if (!e.target.matches(".vote-url")) return;
+  const y = (e.target.value.match(/\/[^/]*?(\d{4})\/inzending\//) || [])[1];      // the year at the end of "…top-2000-2026/inzending/"
+  if (y) e.target.closest(".vote-add").querySelector(".vote-yr").value = y;
+});
+$("#votePending").addEventListener("change", (e) => { if (e.target.id === "votePendPerson") $("#votePendName").hidden = e.target.value !== ""; });
+$("#votePending").addEventListener("click", (e) => {
+  if (e.target.id === "votePendCancel") { votePending = null; refreshVotes(); }
+  if (e.target.id === "votePendSave") {
+    const person = $("#votePendPerson").value;
+    importVotes({ payload: votePending, person: person || null, newName: person ? null : $("#votePendName").value, year: $("#votePendYear").value });
+  }
+});
+$("#voteSourceRead").addEventListener("click", () => { importVotes({ source: $("#voteSource").value }); $("#voteSource").value = ""; });
+$("#voteBookmarksFile").addEventListener("change", async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try {
+    const r = await postVotes("bookmarks", { html: await f.text() });
+    const { links, people } = r.added;
+    toast(`Imported ${links} vote list link${links === 1 ? "" : "s"} and ${people} new ${people === 1 ? "person" : "people"}. Read them with Open + your bookmark.`, 7000);
+    showVotes(r);
+  } catch (err) { toast(err.message, 7000); }
+  e.target.value = "";
+});
+// Back from the bookmark: settings.html#votes=<list>
+if (location.hash.startsWith("#votes=")) {
+  let payload = null;
+  try { payload = JSON.parse(decodeURIComponent(location.hash.slice(7))); } catch {}
+  history.replaceState(null, "", location.pathname);
+  if (payload) importVotes({ payload }); else toast("That vote list didn't come through. Try the bookmark again.", 6000);
+} else refreshVotes();
+
+// ---------------------------------------------------------------- 6 · Experimental pages (menu rebuilds on reload)
 $("#showLab").checked = !!window.showLab;
 $("#showLab").addEventListener("change", (e) => {
   try { localStorage.setItem("ss-show-lab", e.target.checked ? "1" : "0"); } catch {}
@@ -134,7 +264,7 @@ $("#spDisconnect").addEventListener("click", () => {
   showSpotify();
 });
 
-// ---------------------------------------------------------------- 6 · start over
+// ---------------------------------------------------------------- 7 · start over
 $("#wipeBtn").addEventListener("click", async () => {
   if (!confirm("Delete all scrobbles, weather and locations on this device? This can't be undone (you can re-import Scrobbles.csv).")) return;
   await Studio.clearAll();

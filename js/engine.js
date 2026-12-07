@@ -90,6 +90,7 @@
   }
   function buildRows() {
     E.rows = E.raw.filter((r) => r[0] > 1e9).sort((a, b) => a[0] - b[0]).map(toRow);
+    Engine.tidy?.apply(E.rows);                              // engine-tidy.js: one name per song / album / artist
     // First day you ever played each song / artist (for the "new songs / new artists" cards).
     E.firstSong = new Map();
     E.firstArtist = new Map();
@@ -1409,6 +1410,7 @@
     ensureData: () => ensureData(),
     route: (name, fn) => { ROUTES[name] = fn; },
     t2k: null,                                              // set by engine-top2000.js: { ready, ofSong, ofArtist }
+    tidy: null,                                             // set by engine-tidy.js: { apply(rows), report }
   });
   // A song's Top 2000 facts for list rows ({ t2k } or nothing), when that add-on is there and loaded.
   const t2kOfSong = (key) => { const f = Engine.t2k?.ofSong(key); return f ? { t2k: f } : {}; };

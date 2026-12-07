@@ -99,6 +99,27 @@ if ("BroadcastChannel" in window) new BroadcastChannel("ss-votes").addEventListe
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refreshVotes(false); });
 refreshVotes(true);
 
+// ---------------------------------------------------------------- 2 · Tidy names (engine-tidy.js)
+async function showTidy() {
+  let r;
+  try { r = await api("/api/tidy/report"); } catch (e) { $("#tidyReport").textContent = e.message; return; }
+  $("#tidyOn").checked = r.on;
+  if (!r.on) { $("#tidyReport").innerHTML = '<p class="hint">Off: songs, albums and artists are shown exactly as Last.fm has them.</p>'; return; }
+  const KINDS = [["songs", "Songs joined", "song versions"], ["albums", "Album names joined", "album names"],
+    ["moved", "Singles and compilations to the album", "songs"], ["artists", "Artists", "credits"]];
+  $("#tidyReport").innerHTML = `<p class="hint">${fmt(r.changed)} of ${fmt(r.rows)} scrobbles are shown tidier.</p>`
+    + KINDS.filter(([k]) => r.counts[k]).map(([k, title, what]) => `
+      <details class="tidy-kind"><summary>${title}: ${fmt(r.counts[k])} ${what}</summary>
+        <table class="tidy-table">${r[k].map((x) => `<tr><td>${esc(x.from)}</td><td>→ ${esc(x.to)}</td><td class="num">${fmt(x.plays)}</td></tr>`).join("")}</table>
+        ${r.counts[k] > r[k].length ? `<p class="hint">The ${r[k].length} most played shown.</p>` : ""}
+      </details>`).join("");
+}
+$("#tidyOn").addEventListener("change", (e) => {
+  try { localStorage.setItem("ss-tidy", e.target.checked ? "1" : "0"); } catch {}
+  location.reload();                                         // the scrobbles are tidied when they load
+});
+showTidy();
+
 // ---------------------------------------------------------------- 6 · Experimental pages (menu rebuilds on reload)
 $("#showLab").checked = !!window.showLab;
 $("#showLab").addEventListener("change", (e) => {

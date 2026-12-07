@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#d51007">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=44">
+  <link rel="stylesheet" href="style.css?v=45">
 </head>
 <body>
   <div class="sticky-top">
@@ -40,6 +40,13 @@
         <button class="btn grey" id="downloadAll">Download from Last.fm</button>
       </div>
       <p class="msg" id="importMsg"></p>
+      <h3 class="sub">Tidy names</h3>
+      <label class="check-row"><input type="checkbox" id="tidyOn"> One name per song, album and artist</label>
+      <p class="hint">Joins what Last.fm keeps apart: "- 2011 Remaster", "Radio Edit", "(feat. …)" and spelling differences
+        become one song; "Deluxe Edition" one album; a single, or a song from a compilation like "14 Jaar Top 2000",
+        goes to the artist's own album; "A, B" and "A feat. B" count for A. Live, acoustic and remix versions stay apart.
+        Only how the app shows them: your stored scrobbles don't change.</p>
+      <div id="tidyReport" class="tidy-report"></div>
     </section>
 
     <section class="card">
@@ -96,11 +103,12 @@
   </main>
 
   <div id="toast" class="toast" hidden></div>
-  <script src="js/engine.js?v=44"></script>
-  <script src="js/engine-top2000.js?v=44"></script>
-  <script src="js/engine-library.js?v=44"></script>
-  <script src="js/engine-votes.js?v=44"></script>
-  <script src="js/nav.js?v=44"></script>
-  <script src="js/settings.js?v=44"></script>
+  <script src="js/engine.js?v=45"></script>
+  <script src="js/engine-tidy.js?v=45"></script>
+  <script src="js/engine-top2000.js?v=45"></script>
+  <script src="js/engine-library.js?v=45"></script>
+  <script src="js/engine-votes.js?v=45"></script>
+  <script src="js/nav.js?v=45"></script>
+  <script src="js/settings.js?v=45"></script>
 </body>
 </html>

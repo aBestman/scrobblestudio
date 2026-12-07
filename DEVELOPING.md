@@ -17,6 +17,9 @@ data/votes.enc.json   vote lists, encrypted (built by tools/votes_builder.py pub
 
 js/engine.js          the "server": data in IndexedDB, Last.fm/Spotify/weather fetching, and every
                       answer the pages need, asked as  await api("/api/<route>?…")
+js/engine-tidy.js     engine add-on: one name per song / album / artist when the scrobbles load (remaster and
+                      radio-edit labels, feat. credits, deluxe editions, singles and compilations to the own
+                      album). Stored scrobbles are untouched; Settings → 2 shows what changed and switches it off
 js/engine-top2000.js  engine add-on: Top 2000 lists, matching with your scrobbles, /api/t2k/* routes
 js/engine-library.js  engine add-on: data library (Last.fm tags, covers, durations, bios per artist/album/song),
                       filled in the background; /api/library/* routes, Engine.library.item(kind, key)
@@ -41,7 +44,7 @@ Bigger features can live in their own engine file, loaded after `engine.js`. It 
 `Engine.route("name", (q) => answer)`. See `js/engine-top2000.js` for the example.
 
 ### The data
-- `E.rows`: every scrobble, oldest first: `{ uts, artist, album, track, key, y, m, ym, ymd, hh, mi, dow, doy }`.
+- `E.rows`: every scrobble, oldest first, with tidy names (engine-tidy.js; `E.raw` is as stored): `{ uts, artist, album, track, key, y, m, ym, ymd, hh, mi, dow, doy }`.
 - Ids: song = `key` (lower case `artist\x1ftrack`), artist = its name, album = `artist\x1falbum`.
 - Top 2000: song id = its index in `data/top2000.json`; positions per edition (0 = not in it).
   Linked to your songs by artist + title (ignores remaster/live/edit suffixes, brackets, "The", "&" vs "and",

@@ -58,7 +58,7 @@
             id: l.id, year: l.year, url: l.url, npoName: l.npoName, songs: l.tracks.length, source: l.source || "npo",
             free: l.tracks.filter((t) => t[2]).length,
             inT2k: m.filter((x) => x.t2k).length, inScrobbles: m.filter((x) => x.key).length,
-            tracks: l.tracks.map(([artist, title, free], i) => ({ artist, title, free: !!free, t2k: m[i].t2k?.id ?? null, key: m[i].key, plays: m[i].plays || 0 })),
+            tracks: l.tracks.map(([artist, title, free], i) => ({ artist, title, free: !!free, t2k: m[i].t2k?.id ?? null, t2kLatest: m[i].t2k?.latest || null, key: m[i].key, plays: m[i].plays || 0 })),
           };
         }),
       })),

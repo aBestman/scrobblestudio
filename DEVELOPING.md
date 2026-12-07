@@ -32,7 +32,8 @@ js/nav.js             the side menu (same on every page)
 js/app.js             Scrobbles page, Playlist Studio, page switching, shared helpers ($, esc, fmt, toast, …)
 js/song.js            Deep Dive page (artist ‹ song › album, skyline, year rings)
 js/top2000.js         Top 2000 page
-js/friends.js         Friends2000 page (groups, list with voter circles, Spotify, per-voter profiles)
+js/friends.js         Friends2000 page (groups, list with voter circles, Spotify, per-voter profiles); almost
+                      everything filters the list when tapped (FILTERS in friends.js)
 js/race.js            Bar race page
 js/songlab.js         Song visual test page (experimental, hidden unless switched on in Settings)
 js/settings.js, js/locations.js   their pages
@@ -47,7 +48,9 @@ Bigger features can live in their own engine file, loaded after `engine.js`. It 
 `Engine.route("name", (q) => answer)`. See `js/engine-top2000.js` for the example.
 
 ### The data
-- `E.rows`: every scrobble, oldest first, with tidy names (engine-tidy.js; `E.raw` is as stored): `{ uts, artist, album, track, key, y, m, ym, ymd, hh, mi, dow, doy }`.
+- `E.rows`: every scrobble, oldest first, with tidy names (engine-tidy.js; `E.raw` is as stored): `{ uts, artist, album, track, key, y, m, ym, ymd, hh, mi, dow, doy }`, plus `artists` (all of them, main first)
+  when a scrobble counts for more than one artist ("A feat. B"). Per-artist counting goes through `artistKey(r)` and
+  `each(k, fn)` in engine.js, so a collab counts for each artist but stays one scrobble.
 - Ids: song = `key` (lower case `artist\x1ftrack`), artist = its name, album = `artist\x1falbum`.
 - Top 2000: song id = its index in `data/top2000.json`; positions per edition (0 = not in it).
   Linked to your songs by artist + title (ignores remaster/live/edit suffixes, brackets, "The", "&" vs "and",
@@ -75,7 +78,7 @@ Bigger features can live in their own engine file, loaded after `engine.js`. It 
    ```js
    await (await import("./tools/smoke.js")).run()
    ```
-   It asks the engine everything the pages ask and checks the answers (≈30 checks, all should pass).
+   It asks the engine everything the pages ask and checks the answers (≈37 checks, all should pass; the Friends2000 ones only run when the vote lists are loaded).
    Also look at the page on a phone-sized window (375 px): nothing may stick out sideways.
 4. **Release**:
    ```powershell
@@ -84,6 +87,13 @@ Bigger features can live in their own engine file, loaded after `engine.js`. It 
    Checks that every file is in the offline list and has the version number, then bumps the version
    everywhere. (`-Check` only checks.) Then commit and push; GitHub Pages is live after about a minute.
    On the phone: **Full reload**.
+
+### Conventions on the pages
+- Top 2000 in text; the small **T2K chip** (`t2kChip(facts)` in app.js) on songs: "T2K #12" (in the latest edition),
+  grey "T2K" (only in earlier ones). Tapping it opens the song on the Top 2000 page, everywhere.
+- Tap = select / filter / open in place; hold (long press) = Deep Dive. Tapping the same thing again clears it.
+- Spotify playlists report with `spotifyReport(r)` (app.js): songs really in the playlist, and bullet lists of
+  songs not found, the same Spotify song as another, and added with a different title. The numbers add up.
 
 ### House rules
 - Every script/style link in the HTML has `?v=<version>`; every app file is listed in `sw.js` FILES.

@@ -1056,39 +1056,77 @@
   ];
   const cleanTitle = (t) => CLEAN.reduce((s, re) => s.replace(re, ""), t).trim();
 
+  // Comparing names with Spotify's: no capitals, accents, punctuation or leading "the"; "&" = "and"; Λ, /\ = &.
+  const spFold = (s) => String(s || "").replace(/\s*(?:Λ|\/\\|∧)\s*/g, " & ").replace(/[øØ]/g, "o").normalize("NFD")
+    .replace(/[̀-ͯ]/g, "").toLowerCase().replace(/&/g, " and ").replace(/['’`´]/g, "").replace(/[^a-z0-9]+/g, " ").replace(/^the /, "").trim();
+  const NOT_WANTED = /karaoke|tribute|made famous|originally performed|in the style of|cover version|8-bit|lullaby/i;
+  // The artist fits when Spotify's artists (any of them, or all together) and ours overlap: "Axwell Λ Ingrosso" =
+  // "Axwell /\ Ingrosso", "Queen & David Bowie" = Queen + David Bowie, "BLØF" = "Bløf".
+  function artistFits(ours, theirs) {
+    const a = spFold(ours), all = spFold(theirs.join(" "));
+    if (!a || !all) return false;
+    const within = (x, y) => (" " + y + " ").includes(" " + x + " ");          // whole words only ("U2" isn't "U")
+    if (within(a, all) || within(all, a)) return true;
+    return theirs.some((n) => { const f = spFold(n); return f.length > 1 && within(f, a); });
+  }
+  // One song on Spotify: { uri, name, artists, exact } (exact = same title), { error } when searching failed,
+  // or null when it isn't there. The artist must fit; a different title is only accepted when one starts with the other.
   async function findOnSpotify(artist, track) {
-    const title = cleanTitle(track);
-    for (const [q, mustMatch] of [[`track:${title} artist:${artist}`, false], [`${artist} ${title}`, true]]) {
-      let items = [];
-      try { items = (await sp("search?" + new URLSearchParams({ q, type: "track", limit: 5 }))).tracks.items; } catch { continue; }
+    const title = cleanTitle(track), ft = spFold(title);
+    let failed = null, near = null;
+    for (const q of [`track:"${title}" artist:"${artist}"`, `${title} ${artist}`, `track:"${title}"`]) {
+      let items;
+      try { items = (await sp("search?" + new URLSearchParams({ q, type: "track", limit: 10 }))).tracks.items || []; }
+      catch (e) { failed = e.message; continue; }
       for (const it of items) {
-        const names = it.artists.map((a) => a.name.toLowerCase()).join(" ");
-        if (!mustMatch || names.includes(artist.toLowerCase()) || artist.toLowerCase().includes(names)) return it.uri;
+        const names = it.artists.map((a) => a.name);
+        if (!artistFits(artist, names) || (NOT_WANTED.test(it.name) && !NOT_WANTED.test(track))) continue;
+        const theirs = spFold(cleanTitle(it.name));
+        const found = { uri: it.uri, name: it.name, artists: names.join(", ") };
+        if (theirs === ft) return { ...found, exact: true };
+        if (!near && ft.length >= 4 && (theirs.startsWith(ft) || ft.startsWith(theirs))) near = { ...found, exact: false };
       }
     }
-    return null;
+    if (near) return near;
+    return failed ? { error: failed } : null;
   }
 
+  // body { name, description, tracks: [{ artist, track }], max }. Reports every song: added, the same Spotify song
+  // as an earlier one (added once), added with a different title (check), or not added (not found / search failed),
+  // and how many songs the playlist really holds afterwards.
   async function spotifyCreate(body) {
     const tracks = (body.tracks || []).slice(0, Math.min(500, Number(body.max) || 200));
     if (!tracks.length) fail("The playlist is empty.");
-    const uris = [], missing = [];
+    const uris = [], firstOf = new Map(), missing = [], duplicates = [], approx = [];
     for (const t of tracks) {
-      const uri = await findOnSpotify(t.artist, t.track);
-      if (uri && !uris.includes(uri)) uris.push(uri);
-      else if (!uri) missing.push(`${t.artist} – ${t.track}`);
+      const label = `${t.artist} – ${t.track}`;
+      const f = await findOnSpotify(t.artist, t.track);
+      if (!f) { missing.push({ song: label, why: "not found on Spotify" }); continue; }
+      if (f.error) { missing.push({ song: label, why: `search failed (${f.error})` }); continue; }
+      if (firstOf.has(f.uri)) { duplicates.push({ song: label, same: firstOf.get(f.uri) }); continue; }
+      firstOf.set(f.uri, label);
+      uris.push(f.uri);
+      if (!f.exact) approx.push({ song: label, found: `${f.artists} – ${f.name}` });
     }
-    if (!uris.length) fail("None of the songs could be found on Spotify.");
+    if (!uris.length) fail(`None of the ${tracks.length} songs could be found on Spotify.`);
     const meta = { name: (body.name || "Scrobble Studio playlist").slice(0, 100), public: false, description: (body.description || "").slice(0, 300) };
     let pl;
     try { pl = await sp("me/playlists", { method: "POST", body: meta }); }
     catch { const me = await sp("me"); pl = await sp(`users/${encodeURIComponent(me.id)}/playlists`, { method: "POST", body: meta }); }
+    let failedAdd = 0;
     for (let i = 0; i < uris.length; i += 100) {
       const batch = uris.slice(i, i + 100);
       try { await sp(`playlists/${pl.id}/items`, { method: "POST", body: { uris: batch } }); }
-      catch { await sp(`playlists/${pl.id}/tracks`, { method: "POST", body: { uris: batch } }); }
+      catch {
+        try { await sp(`playlists/${pl.id}/tracks`, { method: "POST", body: { uris: batch } }); }
+        catch { failedAdd += batch.length; }
+      }
     }
-    return { url: pl.external_urls.spotify, added: uris.length, missing };
+    // What the playlist really holds now (Spotify's own count).
+    let inPlaylist = null;
+    try { inPlaylist = (await sp(`playlists/${pl.id}?fields=tracks.total`)).tracks.total; } catch {}
+    return { url: pl.external_urls.spotify, requested: tracks.length, added: uris.length - failedAdd, failedAdd, inPlaylist,
+      missing, duplicates, approx };
   }
 
   // ------------------------------------------------------------------ weather (Open-Meteo, free, no key)

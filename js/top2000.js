@@ -222,21 +222,40 @@ async function openDetail(li) {
   // Top line: its labels in the edition you're looking at, written out, and the average-line switch.
   const yl = s.labels[s.years.indexOf(tk.year)] || [];
   const named = yl.map((k) => `<span class="t2k-lab" title="${esc(T2K_LABEL[k][2])}">${T2K_LABEL[k][0]} ${T2K_LABEL[k][1]}</span>`).join("");
-  box.innerHTML = `<div class="t2k-dlabels">${named ? `<span class="hint">${tk.year}:</span> ${named}` : ""}
+  const byArtist = tk.artist === s.artist ? "" : `<a class="link-btn" href="#top2000=q:${encodeURIComponent(s.artist)}" title="Show only this artist's Top 2000 songs">All songs by ${esc(s.artist)}</a>`;
+  box.innerHTML = `<div class="t2k-dlabels">${named ? `<span class="hint">${tk.year}:</span> ${named}` : ""} ${byArtist}
       <label class="t2k-toggle t2k-avgtoggle"><input type="checkbox" class="t2k-avg"${t2kAvgLine ? " checked" : ""}> Average line</label></div>
     <div class="stats t2k-dstats">${songTiles(s)}</div>
+    <div class="t2k-friends" hidden></div>
     <div class="t2k-dchart"><canvas aria-label="Position in each Top 2000 edition"></canvas></div>
     <div class="t2k-legend hint"><span class="lg best">▲</span> highest <span class="lg low">◆</span> lowest
       <span class="lg on">●</span> ${tk.year} ${tk.cmp !== "none" ? `<span class="lg cmp">○</span> ${tk.cmp}` : ""}</div>`;
   li.classList.add("open");
   li.after(box);
   drawSongChart(s, box.querySelector("canvas"));
+  showFriendVotes(id, box.querySelector(".t2k-friends"));
   box.querySelector(".t2k-avg").addEventListener("change", (e) => {
     t2kAvgLine = e.target.checked;
     try { localStorage.setItem("ss-t2k-avg", t2kAvgLine ? "1" : "0"); } catch {}
     if (tk.chart) { tk.chart.data.datasets[1].hidden = !t2kAvgLine; tk.chart.update(); }
   });
 }
+// Friends who voted for it (vote lists, Settings → 5): a circle per friend with their years; tap one = their votes
+// on the Friends2000 page.
+async function showFriendVotes(id, el) {
+  let f;
+  try { f = await api("/api/friends/song?t2k=" + id); } catch { return; }
+  if (!f.voters.length) return;
+  el.innerHTML = `<span class="hint">Friends' votes (${f.votes}):</span> ` + f.voters.map((p) =>
+    `<button type="button" class="t2k-friend" data-person="${esc(p.name)}" title="${esc(p.name)}: ${p.years.join(", ")} · tap: their votes on Friends2000">
+      <span class="fr-dot" style="--c:${p.color}">${esc(p.initials)}${p.years.length > 1 ? `<sup>${p.years.length}</sup>` : ""}</span> ${esc(p.name)}</button>`).join("");
+  el.hidden = false;
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest(".t2k-friend[data-person]");
+  if (b) window.openFriendsFor?.(b.dataset.person);
+});
+
 // The song's numbers: first, highest (and how often), average, lowest, latest position, and your listens.
 function songFacts(s) {
   const pos = s.positions.map((p, i) => [p, s.years[i]]).filter(([p]) => p);

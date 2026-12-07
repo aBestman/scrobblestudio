@@ -61,6 +61,24 @@ export async function run() {
       await check("genre playlist", `/api/playlist?kind=genre&tags=${encodeURIComponent(t)}&limit=10`, (d) => d.tracks.length > 0 && d.tracks.every((x) => x.tags.includes(t)) || "song without that genre");
     }
   }
+  // Tidy names (engine-tidy.js): the report adds up, and a scrobble with several artists counts for each of them
+  // while the totals stay the same (one scrobble).
+  if (window.Engine && window.Engine.tidy) {
+    await check("tidy report", "/api/tidy/report", (d) => (!d.on || (d.rows === info.scrobbles && d.changed <= d.rows)) || "bad counts");
+    const shared = window.Engine.E.rows.find((r) => r.artists && r.artists.length > 1);
+    if (shared) {
+      const other = shared.artists[1];
+      await check("collab counts for both", "/api/top?kind=artist&limit=100&sel_artist=" + encodeURIComponent(other),
+        (d) => d.items.some((i) => i.artist === other) || `${other} missing`);
+    }
+  }
+  // Friends2000 (only when the vote lists are loaded on this device)
+  if (window.Engine && (await api("/api/friends/state").catch(() => ({}))).loaded) {
+    await check("friends list", "/api/friends/list", (d) => d.rows.every((r, k) => k === 0 || r.votes <= d.rows[k - 1].votes)
+      && d.rows.reduce((n, r) => n + r.votes, 0) === d.stats.votes || "not sorted / votes don't add up");
+    await check("friends one year", "/api/friends/list?years=2025", (d) => !d.years.length || (d.years.length === 1 && d.single) || "years ignored");
+    await check("friends song", "/api/friends/song?t2k=1", (d) => Array.isArray(d.voters) || "bad shape");
+  }
   const failed = results.filter((r) => !r.ok);
   console.table(results);
   console.log(failed.length ? `❌ ${failed.length} of ${results.length} failed` : `✅ all ${results.length} passed`);

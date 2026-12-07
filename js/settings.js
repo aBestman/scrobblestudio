@@ -67,7 +67,7 @@ function showVotes(st, remote) {
             <span>${l.songs} songs${l.free ? ` (${l.free} free choice)` : ""}${l.source === "table" ? " · from the old table" : ""} · ${l.inT2k} ever in the Top 2000 · ${l.inScrobbles} in your scrobbles</span>
             ${l.url ? `<a class="link-btn" href="${esc(l.url)}" target="_blank" rel="noopener">NPO page</a>` : ""}</summary>
           <ol class="vote-tracks">${l.tracks.map((t) => `<li>${esc(t.artist)} – ${esc(t.title)}${t.free ? ' <span class="hint">(free choice)</span>' : ""}
-            ${t.t2k !== null ? ' <span class="tag-mini" title="Was in the Top 2000">T2K</span>' : ""}${t.plays ? ` <span class="tag-mini" title="Your plays">♪ ${fmt(t.plays)}</span>` : ""}</li>`).join("")}</ol>
+            ${t.t2k !== null ? ` <a class="t2k-chip${t.t2kLatest ? "" : " old"}" href="./#top2000=${t.t2k}" title="Top 2000${t.t2kLatest ? `: #${t.t2kLatest} in the latest edition` : " (earlier editions)"} · open it on the Top 2000 page">T2K${t.t2kLatest ? ` #${t.t2kLatest}` : ""}</a>` : ""}${t.plays ? ` <span class="tag-mini" title="Your plays">♪ ${fmt(t.plays)}</span>` : ""}</li>`).join("")}</ol>
         </details>`).join("")}
     </div>`).join("");
 }

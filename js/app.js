@@ -234,6 +234,31 @@ function t2kChip(f) {
   const tip = `Top 2000: ${f.latest ? `#${f.latest} in ${f.latestYear}, ` : ""}best #${f.best} (${f.bestYear}), in ${f.editions} edition${f.editions === 1 ? "" : "s"}. Tap to open it on the Top 2000 page.`;
   return ` <button type="button" class="t2k-chip${f.latest ? "" : " old"}" data-t2k="${f.id}" title="${esc(tip)}">T2K${f.latest ? ` #${f.latest}` : ""}</button>`;
 }
+// After making a Spotify playlist (Playlist Studio, Friends2000): how many songs it really holds, and every song
+// that isn't in it (or is in it differently), as bullet lists. The numbers always add up to the songs asked for.
+function spotifyReport(r) {
+  const list = (items, line) => `<ul class="sp-list">${items.map((x) => `<li>${line(x)}</li>`).join("")}</ul>`;
+  const total = r.inPlaylist ?? r.added;
+  const parts = [`<b>${fmt(total)} of ${fmt(r.requested)} songs are in the playlist.</b> <a href="${esc(r.url)}" target="_blank" rel="noopener">Open in Spotify</a>`];
+  const sum = [`${fmt(r.added)} added`, r.missing.length && `${r.missing.length} not found`, r.duplicates.length && `${r.duplicates.length} the same song as another`,
+    r.failedAdd && `${r.failedAdd} couldn't be added`].filter(Boolean).join(" + ");
+  parts.push(`<span class="hint">${sum} = ${fmt(r.requested)}${r.inPlaylist !== null && r.inPlaylist !== r.added ? ` · Spotify counts ${fmt(r.inPlaylist)} in the playlist` : ""}</span>`);
+  if (r.missing.length) parts.push(`<div class="sp-group"><b>Not in the playlist (${r.missing.length})</b>
+    <button type="button" class="link-btn sp-copy" data-copy="${esc(r.missing.map((m) => m.song).join("\n"))}">copy list</button>
+    ${list(r.missing, (m) => `${esc(m.song)} <span class="hint">· ${esc(m.why)}</span>`)}</div>`);
+  if (r.failedAdd) parts.push(`<div class="sp-group err"><b>${r.failedAdd} songs were found but Spotify refused to add them.</b> Try again later.</div>`);
+  if (r.duplicates.length) parts.push(`<div class="sp-group"><b>Same Spotify song as another one in the list, so added once (${r.duplicates.length})</b>
+    ${list(r.duplicates, (d) => `${esc(d.song)} <span class="hint">= ${esc(d.same)}</span>`)}</div>`);
+  if (r.approx.length) parts.push(`<div class="sp-group"><b>Added, but the title on Spotify differs: check these (${r.approx.length})</b>
+    ${list(r.approx, (a) => `${esc(a.song)} <span class="hint">→ ${esc(a.found)}</span>`)}</div>`);
+  return parts.join("<br>");
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest(".sp-copy[data-copy]");
+  if (!b) return;
+  try { await navigator.clipboard.writeText(b.dataset.copy); toast("Copied: paste it wherever you keep your to-do list.", 4000); }
+  catch { prompt("Copy this list:", b.dataset.copy); }
+});
 // Any T2K chip anywhere: go to the Top 2000 page (before the list's own tap = filter).
 document.addEventListener("click", (e) => {
   const chip = e.target.closest(".t2k-chip[data-t2k]");
@@ -468,6 +493,15 @@ async function loadYears() {
     options: {
       maintainAspectRatio: false,
       interaction: many ? { mode: "nearest", intersect: false } : { mode: "index", intersect: false },
+      // Tap a line: select that artist (like tapping it in the lists); tap it again to clear.
+      onClick: (e, _, chart) => {
+        const hit = chart.getElementsAtEventForMode(e, "point", { intersect: true }, true)[0]
+          || chart.getElementsAtEventForMode(e, "nearest", { intersect: false }, true)[0];
+        if (!hit) return;
+        const name = chart.data.datasets[hit.datasetIndex].label;
+        select("artist", name, name, false);
+      },
+      onHover: (e, els) => { e.native.target.style.cursor = els.length ? "pointer" : "default"; },
       plugins: {
         legend: { display: !many, position: "bottom" },
         tooltip: { itemSort: (a, b) => b.raw - a.raw, filter: (item) => item.raw > 0 },
@@ -766,8 +800,7 @@ $("#createBtn").addEventListener("click", async () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: $("#plName").value, description: $("#plName").dataset.description || "", tracks: playlist }),
     });
-    msg.innerHTML = `Done! Added ${r.added} songs. <a href="${esc(r.url)}" target="_blank">Open in Spotify</a>` +
-      (r.missing.length ? `<br><span class="hint">Not found on Spotify (${r.missing.length}): ${r.missing.map(esc).join("; ")}</span>` : "");
+    msg.innerHTML = spotifyReport(r);
   } catch (e) {
     msg.className = "msg err";
     msg.textContent = e.message;

@@ -2,6 +2,9 @@
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
+// Which version this window runs (from the ?v= on its scripts): compare with other tabs / the installed app.
+$("#appVersion").textContent = `App version ${(document.querySelector('script[src*="settings.js"]')?.src.match(/v=(\d+)/) || [])[1] || "?"}`
+  + " · after an update, tap Full reload in every open tab and in the installed app.";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt = (n) => Number(n).toLocaleString();
 
@@ -65,7 +68,6 @@ $("#voteCopyCode").addEventListener("click", async () => {
   catch { prompt("Copy this code:", voteBookmarklet); }
 });
 
-let votePending = null;                                     // a read list that still needs a person / year
 const postVotes = (route, body) => api("/api/votes/" + route, { method: "POST", body: JSON.stringify(body) });
 function showVotes(st) {
   $("#votePeople").innerHTML = st.people.map((p) => `
@@ -89,21 +91,22 @@ function showVotes(st) {
         <button type="button" class="btn ghost" data-act="link">Add link</button>
       </div>
     </div>`).join("") || '<p class="hint">No people yet. Add yourself first.</p>';
-  // the pending list (from the bookmark or paste) that still needs a home
+  // Read lists that still need a person (stored, so they wait here until you file or discard them).
   const box = $("#votePending");
-  box.hidden = !votePending;
-  if (votePending) {
-    const l = votePending;
-    box.innerHTML = `<b>Vote list${l.who ? ` of ${esc(l.who)}` : ""}</b> (${l.tracks.length} songs). Where does it go?
+  box.hidden = !st.pending.length;
+  box.innerHTML = st.pending.map((l) => `
+    <div class="vote-pend" data-pend="${esc(l.id)}">
+      <b>To file: vote list${l.who ? ` of ${esc(l.who)}` : " (no NPO name)"}</b>${l.year ? ` · ${l.year}` : ""} · ${l.tracks.length} songs
+      ${l.url ? `<a href="${esc(l.url)}" rel="noopener" class="link-btn">open on NPO</a>` : ""}
+      <div class="hint">${l.tracks.slice(0, 3).map(([a, t]) => `${esc(a)} – ${esc(t)}`).join(" · ")}…</div>
       <div class="param-row">
-        <select id="votePendPerson">${st.people.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join("")}<option value="">+ new person…</option></select>
-        <input type="text" id="votePendName" placeholder="New person's name" value="${esc(l.who)}"${st.people.length ? " hidden" : ""}>
-        <input type="number" id="votePendYear" placeholder="Year" value="${l.year || ""}" min="1999" max="2100">
-        <button type="button" class="btn" id="votePendSave">Save</button>
-        <button type="button" class="link-btn" id="votePendCancel">cancel</button>
-      </div>`;
-    if (!st.people.length) $("#votePendPerson").value = "";
-  }
+        <select class="pend-person"><option value="">— choose a person —</option>${st.people.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join("")}<option value="__new">+ new person…</option></select>
+        <input type="text" class="pend-name" placeholder="New person's name" value="${esc(l.who)}" hidden>
+        <input type="number" class="pend-year" placeholder="Year" value="${l.year || ""}" min="1999" max="2100">
+        <button type="button" class="btn" data-pend-act="save">Save</button>
+        <button type="button" class="link-btn" data-pend-act="discard">discard</button>
+      </div>
+    </div>`).join("");
 }
 // Redraw from storage, keeping anything you were typing in the "add link" fields.
 async function refreshVotes() {
@@ -117,8 +120,8 @@ async function refreshVotes() {
 async function importVotes(body) {
   try {
     const r = await postVotes("import", body);
-    if (r.status === "filed") { votePending = null; toast(`Saved: ${r.person}'s ${r.year} vote list (${r.songs} songs).`, 6000); }
-    else { votePending = r.list; toast("Which person (and year) is this list for?", 5000); }
+    if (r.status === "filed") toast(`Saved: ${r.person}'s ${r.year} vote list (${r.songs} songs).`, 6000);
+    else toast("Read and kept. Which person (and year) is it for? See \"To file\" below.", 6000);
     showVotes(r);
     $("#votes").scrollIntoView({ block: "start" });
   } catch (e) { toast(e.message, 8000); }
@@ -152,13 +155,23 @@ $("#votePeople").addEventListener("input", (e) => {
   const y = (e.target.value.match(/\/[^/]*?(\d{4})\/inzending\//) || [])[1];      // the year at the end of "…top-2000-2026/inzending/"
   if (y) e.target.closest(".vote-add").querySelector(".vote-yr").value = y;
 });
-$("#votePending").addEventListener("change", (e) => { if (e.target.id === "votePendPerson") $("#votePendName").hidden = e.target.value !== ""; });
-$("#votePending").addEventListener("click", (e) => {
-  if (e.target.id === "votePendCancel") { votePending = null; refreshVotes(); }
-  if (e.target.id === "votePendSave") {
-    const person = $("#votePendPerson").value;
-    importVotes({ payload: votePending, person: person || null, newName: person ? null : $("#votePendName").value, year: $("#votePendYear").value });
+$("#votePending").addEventListener("change", (e) => {
+  if (e.target.matches(".pend-person")) e.target.closest(".vote-pend").querySelector(".pend-name").hidden = e.target.value !== "__new";
+});
+$("#votePending").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-pend-act]");
+  if (!b) return;
+  const card = b.closest(".vote-pend"), id = card.dataset.pend;
+  if (b.dataset.pendAct === "discard") {
+    if (confirm("Throw this read list away?")) showVotes(await api("/api/votes/link?" + new URLSearchParams({ do: "discard", id })));
+    return;
   }
+  const person = card.querySelector(".pend-person").value;
+  if (!person) { toast("Choose a person first (or + new person).", 5000); return; }
+  const list = (await api("/api/votes/state")).pending.find((l) => l.id === id);
+  if (!list) { refreshVotes(); return; }
+  importVotes({ payload: list, person: person === "__new" ? null : person, newName: person === "__new" ? card.querySelector(".pend-name").value : null,
+    year: card.querySelector(".pend-year").value });
 });
 $("#voteSourceRead").addEventListener("click", () => { importVotes({ source: $("#voteSource").value }); $("#voteSource").value = ""; });
 $("#voteBookmarksFile").addEventListener("change", async (e) => {

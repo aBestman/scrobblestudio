@@ -509,7 +509,9 @@ h3.sub { font-size: 14px; margin: 16px 0 4px; }
 .vote-add { margin-top: 6px; }
 .vote-add .vote-url { flex: 1; min-width: 200px; }
 .vote-add .vote-yr { width: 80px; }
-.vote-pending { margin-top: 10px; padding: 10px 12px; border: 2px solid var(--accent); border-radius: var(--radius); font-size: 14px; }
+.vote-pending { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.vote-pend { padding: 10px 12px; border: 2px solid var(--accent); border-radius: var(--radius); font-size: 14px; }
+.vote-pend .hint { margin: 4px 0; }
 .vote-more { margin-top: 12px; }
 .vote-more summary { cursor: pointer; font-weight: 600; font-size: 14px; }
 .vote-more textarea { width: 100%; font: inherit; font-size: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; background: var(--bg); color: var(--text); }

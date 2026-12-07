@@ -17,6 +17,7 @@
   async function load() {
     const s = await Engine.db.get("votes");
     db = s && s.v === 1 ? s : { v: 1, people: [], lists: {} };
+    db.pending = db.pending || {};                                  // read lists that still need a person / year
     return db;
   }
   const channel = "BroadcastChannel" in window ? new BroadcastChannel("ss-votes") : null;
@@ -68,12 +69,13 @@
   function file(p, personId, year) {
     if (!p.id) fail("This list has no NPO id; open it from its link and use the bookmark.");
     const known = db.lists[p.id];
-    const person = personId || known?.person || db.people.find((x) => x.name.toLowerCase() === p.who.toLowerCase())?.id;
-    if (!person) return { status: "choose", list: p };
-    personOf(person);
+    const person = personId || known?.person || (p.who && db.people.find((x) => x.name.toLowerCase() === p.who.toLowerCase())?.id);
     const y = Number(year) || known?.year || p.year;
-    if (!y) return { status: "choose", list: p };
+    // Not sure where it goes: keep it as "to file" (stored, so leaving the page doesn't lose it) and ask.
+    if (!person || !y) { db.pending[p.id] = p; return { status: "choose", list: p }; }
+    personOf(person);
     db.lists[p.id] = { id: p.id, person, year: y, url: p.url || known?.url || "", npoName: p.who, tracks: p.tracks, read: Date.now() };
+    delete db.pending[p.id];
     return { status: "filed", person: personOf(person).name, year: y, songs: p.tracks.length };
   }
 
@@ -81,6 +83,7 @@
   function state() {
     const pair = Engine.t2k?.pair;
     return {
+      pending: Object.values(db.pending),
       people: db.people.map((p) => ({
         ...p,
         lists: Object.values(db.lists).filter((l) => l.person === p.id).sort((a, b) => b.year - a.year).map((l) => {
@@ -123,11 +126,20 @@
   // do=add&person&url[&year]: a list to read later (year comes from the link; fill it in if the link has none).
   Engine.route("votes/link", (q) => answer(async () => {
     if (q.get("do") === "delete") { delete db.lists[q.get("id")]; await save(); return state(); }
+    if (q.get("do") === "discard") { delete db.pending[q.get("id")]; await save(); return state(); }   // a "to file" list
     personOf(q.get("person"));
     const link = parseLink(q.get("url")) || fail("That isn't an NPO vote list link (npo.nl/luister/stem/…/inzending/…).");
     const year = Number(q.get("year")) || link.year || fail("Which edition (year) is this list for?");
     const was = db.lists[link.id];
-    db.lists[link.id] = { id: link.id, person: q.get("person"), year, url: link.url, npoName: was?.npoName || "", tracks: was?.tracks || [], read: was?.read || null };
+    // The same link under someone else would silently move their list here: say whose it is instead.
+    if (was && was.person !== q.get("person")) {
+      const owner = db.people.find((p) => p.id === was.person);
+      if (owner) fail(`This link is already ${owner.name}'s ${was.year} list. Remove it there first if it belongs here.`);
+    }
+    const waiting = db.pending[link.id];                                    // already read, waiting to be filed
+    db.lists[link.id] = { id: link.id, person: q.get("person"), year, url: link.url, npoName: was?.npoName || waiting?.who || "",
+      tracks: was?.tracks?.length ? was.tracks : waiting?.tracks || [], read: was?.read || (waiting ? Date.now() : null) };
+    delete db.pending[link.id];
     await save(); return state();
   }));
   // body { payload } from the bookmark, or { source } (pasted page source); optional person + year to file it.
@@ -140,7 +152,7 @@
       person = same ? same.id : (db.people.push({ id: newId(), name }), db.people[db.people.length - 1].id);
     }
     const r = file(list, person, body?.year);
-    if (r.status === "filed") await save();
+    await save();                                                    // filed, or kept as "to file"
     return { ...r, ...state() };
   }));
   // body { html }: a bookmarks file exported from the browser. Folder name = person, NPO links inside = lists.

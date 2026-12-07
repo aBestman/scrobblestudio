@@ -65,9 +65,20 @@
   const add = (m, g, name, n = 1) => { let e = m.get(g); if (!e) m.set(g, (e = new Map())); e.set(name, (e.get(name) || 0) + n); };
   const winners = (m) => new Map([...m].map(([g, e]) => [g, [...e].sort((a, b) => b[1] - a[1])[0][0]]));
 
-  const report = { on: false, rows: 0, changed: 0, artists: [], songs: [], albums: [], moved: [], counts: {} };
+  // Albums from the data library (engine-library.js asks Last.fm about every song): song key -> album.
+  // Read before the scrobbles are built (engine.js ensureData); songs it learns later count from the next start.
+  let lastfm = new Map();
+  async function prepare() {
+    lastfm = new Map();
+    try {
+      const lib = await Engine.db.get("library");
+      for (const [k, rec] of Object.entries(lib?.song || {})) if (rec && rec.ok && rec.album) lastfm.set(k, rec.album);
+    } catch {}
+  }
+
+  const report = { on: false, rows: 0, changed: 0, counts: {} };
   function apply(rows) {
-    Object.assign(report, { on: enabled(), rows: rows.length, changed: 0, artists: [], songs: [], albums: [], moved: [], counts: {} });
+    Object.assign(report, { on: enabled(), rows: rows.length, changed: 0, artists: [], songs: [], albums: [], moved: [], lastfm: [], shared: [], counts: {}, lastfmKnown: lastfm.size });
     if (!report.on || !rows.length) return;
 
     // 0. Text that was saved with the wrong character set somewhere along the way: "HÃ¨ze" -> "Hèze".
@@ -83,21 +94,36 @@
     const credit = new Map();
     for (const r of rows) credit.set(r.artist, (credit.get(r.artist) || 0) + 1);
     const alone = new Set([...credit.keys()].map(fold));
-    const mainArtist = new Map();
+    // Featured names: split at commas; "B & C" / "B and C" only when one of them is an artist you play on their own
+    // ("Chris Stapleton & Bruno Mars"), not a band name ("King Gizzard & the Lizard Wizard", "Mumford & Sons").
+    const names = (s) => s.split(/\s*,\s*/).flatMap((part) => {
+      if (alone.has(fold(part))) return [part.trim()];
+      const bits = part.split(/\s*(?:&|\band\b|\+)\s*/i).map((x) => x.trim()).filter(Boolean);
+      return bits.length > 1 && bits.some((b) => alone.has(fold(b))) ? bits : [part.trim()];
+    }).filter(Boolean);
+    const credits = new Map();                                  // credit as played -> { main, also: [other artists] }
     for (const a of credit.keys()) {
-      let main = a;
-      const ft = a.match(/^(.+?)\s+(?:feat\.?|ft\.?|featuring)\s+.+$/i);
-      if (ft) main = ft[1].trim();
+      let main = a, also = [];
+      const ft = a.match(/^(.+?)\s+(?:feat\.?|ft\.?|featuring)\s+(.+)$/i);
+      if (ft) { main = ft[1].trim(); also = names(ft[2]); }
       else if (a.includes(",")) {
-        const parts = a.split(/\s*,\s*/);
-        if (!parts.some((p) => NOT_A_SPLIT.test(p)) && parts[0] && alone.has(fold(parts[0]))) main = parts[0];
+        const parts = a.split(/\s*,\s*/).filter(Boolean);
+        if (!parts.some((p) => NOT_A_SPLIT.test(p)) && parts.some((p) => alone.has(fold(p)))) { main = parts[0]; also = parts.slice(1); }
       }
-      mainArtist.set(a, main);
+      credits.set(a, { main, also });
     }
     const artistSpell = new Map();
-    for (const [a, n] of credit) add(artistSpell, fold(mainArtist.get(a)), mainArtist.get(a), n);
+    for (const [a, n] of credit) add(artistSpell, fold(credits.get(a).main), credits.get(a).main, n);
     const artistName = winners(artistSpell);
-    const artistOf = (a) => artistName.get(fold(mainArtist.get(a)));
+    const canon = (name) => artistName.get(fold(name)) || name;
+    const artistOf = (a) => artistName.get(fold(credits.get(a).main));
+    // Who else is on the song: from the credit ("A, B", "A feat. B") and the title ("(feat. B)", "(with B)").
+    const FEAT_IN_TITLE = [/[([]\s*(?:feat\.?|ft\.?|featuring|with)\s+(?!strings|orchestra|choir|band)([^)\]]+)[)\]]/i, /\s[-–]\s(?:feat\.?|ft\.?|featuring)\s+(.+)$/i];
+    const featured = (r) => {
+      const out = [...credits.get(r.artist).also];
+      for (const re of FEAT_IN_TITLE) { const m = r.track.match(re); if (m) out.push(...names(m[1])); }
+      return out.map(canon);
+    };
 
     // 2. Songs and album names: one spelling per artist + song / artist + album.
     const songSpell = new Map(), albumSpell = new Map();
@@ -116,7 +142,10 @@
       const artist = artistOf(r.artist), fa = fold(artist);
       const track = songName.get(fa + "\x1f" + fold(sBase(r.track)));
       const album = r.album ? albumName.get(fa + "\x1f" + fold(aBase(r.album))) : "";
-      return { artist, track, album, fa, song: fa + "\x1f" + fold(track), single: /[-–(]\s*single\)?\s*$/i.test(r.album || "") };
+      const all = [artist];
+      for (const x of featured(r)) if (!all.some((y) => fold(y) === fold(x))) all.push(x);
+      return { artist, track, album, fa, artists: all.length > 1 ? all : null,
+        song: fa + "\x1f" + fold(track), single: /[-–(]\s*single\)?\s*$/i.test(r.album || "") };
     };
     const memo = new Map();
     const tidyOf = (r) => { const k = r.artist + "\x1f" + r.album + "\x1f" + r.track; let t = memo.get(k); if (!t) memo.set(k, (t = tidy(r))); return t; };
@@ -140,18 +169,31 @@
       if (!isSingle(t) && !isCompilation(t.album) && !LEAVE.test(t.album)) add(ownAlbums, t.song, t.album);
     }
     const homeAlbum = winners(ownAlbums);
+    // The album Last.fm gives for a song (data library), when it isn't a compilation or live album itself.
+    const lastfmAlbumOf = (t) => {
+      const a = lastfm.get(t.artist.trim().toLowerCase() + "\x1f" + t.track.trim().toLowerCase());
+      if (!a) return null;
+      const name = albumName.get(t.fa + "\x1f" + fold(aBase(a))) || aBase(a);
+      return isCompilation(name) || LEAVE.test(name) ? null : name;
+    };
 
     // 4. Write the tidy names on every scrobble; keep a few examples per kind for Settings.
-    const ex = { artists: new Map(), songs: new Map(), albums: new Map(), moved: new Map() };
+    const ex = { artists: new Map(), songs: new Map(), albums: new Map(), moved: new Map(), lastfm: new Map(), shared: new Map() };
     const note = (m, from, to) => { if (from !== to) add(m, from + "\x1e" + to, from); };
     for (const r of rows) {
       const t = tidyOf(r);
       let album = t.album;
       const home = homeAlbum.get(t.song);
-      if (home && album !== home && !LEAVE.test(album) && (isSingle(t) || isCompilation(album))) {
+      const misplaced = !LEAVE.test(album) && (isSingle(t) || isCompilation(album));
+      const lf = !home && misplaced ? lastfmAlbumOf(t) : null;
+      if (home && album !== home && misplaced) {
         note(ex.moved, `${t.track}: ${r.album || "(no album)"}`, home);
         album = home;
+      } else if (lf && fold(lf) !== fold(album)) {                // only on a compilation: the album Last.fm gives
+        note(ex.lastfm, `${t.artist} – ${t.track}: ${r.album || "(no album)"}`, lf);
+        album = lf;
       } else if (r.album) note(ex.albums, r.album, album);
+      if (t.artists) { note(ex.shared, `${t.artists[0]} – ${t.track}`, t.artists.join(" + ")); r.artists = t.artists; }
       note(ex.artists, r.artist, t.artist);
       if (r.track !== t.track) note(ex.songs, `${t.artist}: ${r.track}`, t.track);
       if (r.artist !== t.artist || r.track !== t.track || r.album !== album) {
@@ -160,13 +202,13 @@
         r.key = t.artist.trim().toLowerCase() + "\x1f" + t.track.trim().toLowerCase();
       }
     }
-    for (const kind of ["artists", "songs", "albums", "moved"]) {
+    for (const kind of ["artists", "songs", "albums", "moved", "lastfm", "shared"]) {
       const list = [...ex[kind]].map(([k, m]) => { const [from, to] = k.split("\x1e"); return { from, to, plays: [...m.values()][0] }; });
       report.counts[kind] = list.length;
       report[kind] = list.sort((a, b) => b.plays - a.plays).slice(0, 200);
     }
   }
 
-  Engine.tidy = { apply, report };
+  Engine.tidy = { apply, prepare, report };
   Engine.route("tidy/report", () => ({ ...report }));
 })();

@@ -96,7 +96,7 @@
     E.firstArtist = new Map();
     for (const r of E.rows) {
       if (!E.firstSong.has(r.key)) E.firstSong.set(r.key, r.ymd);
-      if (!E.firstArtist.has(r.artist)) E.firstArtist.set(r.artist, r.ymd);
+      each(artistKey(r), (a) => { if (!E.firstArtist.has(a)) E.firstArtist.set(a, r.ymd); });
     }
     E.joined = false;
   }
@@ -105,6 +105,7 @@
     E.raw = (await dbGet("scrobbles")) || [];
     E.locations = (await dbGet("locations")) || [];
     E.weather = (await dbGet("weather")) || {};
+    await Engine.tidy?.prepare?.();                         // engine-tidy.js: albums Last.fm knows (data library)
     buildRows();
     buildWeatherIndex();
   }
@@ -189,17 +190,18 @@
     const a = A.length ? new Set(A) : null, t = T.length ? new Set(T) : null, al = AL.length ? new Set(AL) : null;
     return rows.filter((r) =>
       (!start || r.ymd >= start) && (!end || r.ymd <= end) &&
-      (!a || a.has(r.artist)) && (!t || t.has(r.key)) && (!al || al.has(r.artist + "\x1f" + r.album)));
+      (!a || (r.artists || [r.artist]).some((x) => a.has(x))) && (!t || t.has(r.key)) && (!al || al.has(r.artist + "\x1f" + r.album)));
   }
 
   // ------------------------------------------------------------------ counting + h-index
+  // A scrobble can count for more than one artist (engine-tidy.js: "A feat. B" counts for A and B, still one
+  // scrobble): its artist key is then a list. each(k, fn) runs fn for every key; hasKey(k, key) checks one.
+  const each = (k, fn) => { if (k === null || k === undefined) return; if (Array.isArray(k)) k.forEach(fn); else fn(k); };
+  const hasKey = (k, key) => (Array.isArray(k) ? k.includes(key) : k === key);
+  const artistKey = (r) => r.artists || r.artist;              // every artist the scrobble counts for
   function countBy(rows, f) {
     const m = new Map();
-    for (const r of rows) {
-      const k = f(r);
-      if (k === null || k === undefined) continue;
-      m.set(k, (m.get(k) || 0) + 1);
-    }
+    for (const r of rows) each(f(r), (k) => m.set(k, (m.get(k) || 0) + 1));
     return m;
   }
   // h-index: the largest h such that h items have at least h plays each.
@@ -211,7 +213,7 @@
   }
   const albumOf = (r) => (r.album ? r.artist + "\x1f" + r.album : null);
   const hOverall = (rows) => ({
-    h_artist: hIndex(countBy(rows, (r) => r.artist).values()),
+    h_artist: hIndex(countBy(rows, artistKey).values()),
     h_song: hIndex(countBy(rows, (r) => r.key).values()),
     h_album: hIndex(countBy(rows, albumOf).values()),
   });
@@ -249,16 +251,14 @@
     const rows = filtered(q);
     const kind = ["track", "album"].includes(q.get("kind")) ? q.get("kind") : "artist";
     const limit = intArg(q.get("limit"), 15, 1, 100);
-    const id = kind === "track" ? (r) => r.key : kind === "album" ? albumOf : (r) => r.artist;
+    const id = kind === "track" ? (r) => r.key : kind === "album" ? albumOf : artistKey;
     const g = new Map();
-    for (const r of rows) {
-      const k = id(r);
-      if (k === null) continue;
+    for (const r of rows) each(id(r), (k) => {
       let e = g.get(k);
-      if (!e) g.set(k, (e = { artist: r.artist, ...(kind === "track" ? { key: k, track: r.track } : kind === "album" ? { album: r.album } : {}), plays: 0, songs: new Set() }));
+      if (!e) g.set(k, (e = { artist: kind === "artist" ? k : r.artist, ...(kind === "track" ? { key: k, track: r.track } : kind === "album" ? { album: r.album } : {}), plays: 0, songs: new Set() }));
       e.plays++;
       e.songs.add(r.key);
-    }
+    });
     return { items: [...g.values()].sort((a, b) => b.plays - a.plays).slice(0, limit).map(({ songs, ...e }) => ({ ...e, songs: songs.size })) };
   }
   function artistsOverTime(q) {
@@ -266,15 +266,15 @@
     if (!rows.length) return { labels: [], series: [] };
     const by = periodBy(q), P = PERIOD_OF[by];
     const n = intArg(q.get("n"), 8, 1, 25);
-    const topNames = [...countBy(rows, (r) => r.artist)].sort((a, b) => b[1] - a[1]).slice(0, n).map((e) => e[0]);
+    const topNames = [...countBy(rows, artistKey)].sort((a, b) => b[1] - a[1]).slice(0, n).map((e) => e[0]);
     const labels = periodRange(by, P(rows[0]), P(rows[rows.length - 1]));
     const want = new Set(topNames);
     const counts = new Map(topNames.map((a) => [a, new Map()]));
-    for (const r of rows) {
-      if (!want.has(r.artist)) continue;
-      const m = counts.get(r.artist), p = P(r);
+    for (const r of rows) each(artistKey(r), (a) => {
+      if (!want.has(a)) return;
+      const m = counts.get(a), p = P(r);
       m.set(p, (m.get(p) || 0) + 1);
-    }
+    });
     return { labels, series: topNames.map((a) => ({ artist: a, values: labels.map((l) => counts.get(a).get(l) || 0) })) };
   }
 
@@ -330,7 +330,7 @@
 
   function overview(q) {
     const { w, chart, recent, before } = splitRows(q);
-    const uniq = (rs, f) => { const s = new Set(); for (const r of rs) { const k = f(r); if (k !== null) s.add(k); } return s.size; };
+    const uniq = (rs, f) => { const s = new Set(); for (const r of rs) each(f(r), (k) => s.add(k)); return s.size; };
     const count = (f) => { const total = uniq(chart, f); return { total, added: total - uniq(before, f) }; };
     const today = ymdLocal(new Date());
     const firstDay = chart.length ? (chart[0].ymd > w.bStart ? chart[0].ymd : w.bStart) : today;
@@ -345,7 +345,7 @@
       insight: { key: w.aKey, label: PERIOD_NAMES[w.aKey], start: w.aStart },
       first: chart[0]?.ymd || null, last: chart[chart.length - 1]?.ymd || null,
       scrobbles: { total: chart.length, added: recent.length },
-      artists: count((r) => r.artist), songs: count((r) => r.key), albums: count(albumOf),
+      artists: count(artistKey), songs: count((r) => r.key), albums: count(albumOf),
       per_day: perDay,
       per_day_change: perDayWas === null ? null : Math.round((perDay - perDayWas) * 10) / 10,
       insight_per_day: Math.round((recent.length / daysA) * 10) / 10,
@@ -353,7 +353,7 @@
       h_now: hOverall(chart), h_was: hOverall(before),
       // Played for the very first time ever during the insight period
       new_songs: new Set(recent.filter((r) => E.firstSong.get(r.key) >= w.aStart).map((r) => r.key)).size,
-      new_artists: new Set(recent.filter((r) => E.firstArtist.get(r.artist) >= w.aStart).map((r) => r.artist)).size,
+      new_artists: new Set(recent.flatMap((r) => (r.artists || [r.artist]).filter((a) => E.firstArtist.get(a) >= w.aStart))).size,
     };
   }
 
@@ -362,14 +362,12 @@
     const { w, chart, recent, before } = splitRows(q);
     const kind = ["track", "album"].includes(q.get("kind")) ? q.get("kind") : "artist";
     const n = intArg(q.get("n"), 25, 5, 100);
-    const id = kind === "track" ? (r) => r.key : kind === "album" ? albumOf : (r) => r.artist;
+    const id = kind === "track" ? (r) => r.key : kind === "album" ? albumOf : artistKey;
     const info = new Map(), songs = new Map();
-    for (const r of chart) {
-      const k = id(r);
-      if (k === null) continue;
-      if (!info.has(k)) info.set(k, kind === "track" ? { track: r.track, artist: r.artist } : kind === "album" ? { album: r.album, artist: r.artist } : { artist: r.artist });
+    for (const r of chart) each(id(r), (k) => {
+      if (!info.has(k)) info.set(k, kind === "track" ? { track: r.track, artist: r.artist } : kind === "album" ? { album: r.album, artist: r.artist } : { artist: k });
       if (kind !== "track") { let s = songs.get(k); if (!s) songs.set(k, (s = new Set())); s.add(r.key); }
-    }
+    });
     const cChart = countBy(chart, id), cBefore = countBy(before, id), cRecent = countBy(recent, id);
     const now = rankMap(cChart), was = rankMap(cBefore);
     const row = (k) => ({
@@ -421,19 +419,17 @@
   // ?kind=artist|song|album (default song). Keys are the same ids the Scrobbles page lists use:
   // song = "artist\x1ftrack" lowercased, artist = the artist name, album = "artist\x1falbum".
   const DIVE_KINDS = ["artist", "song", "album"];
-  const DIVE_KEY = { song: (r) => r.key, artist: (r) => r.artist, album: albumOf };
+  const DIVE_KEY = { song: (r) => r.key, artist: artistKey, album: albumOf };
   let diveCache = { rows: null };
   function dive(kind) {                                     // { keys (one per scrobble, in E.rows order), list, byKey }
     if (diveCache.rows !== E.rows) diveCache = { rows: E.rows };
     if (diveCache[kind]) return diveCache[kind];
     const keys = E.rows.map(DIVE_KEY[kind]), byKey = new Map();
-    E.rows.forEach((r, i) => {
-      const k = keys[i];
-      if (k === null) return;
+    E.rows.forEach((r, i) => each(keys[i], (k) => {
       let s = byKey.get(k);
-      if (!s) byKey.set(k, (s = { key: k, kind, name: kind === "song" ? r.track : kind === "album" ? r.album : r.artist, artist: r.artist, track: r.track, album: r.album, plays: 0 }));
+      if (!s) byKey.set(k, (s = { key: k, kind, name: kind === "song" ? r.track : kind === "album" ? r.album : k, artist: kind === "artist" ? k : r.artist, track: r.track, album: r.album, plays: 0 }));
       s.plays++;
-    });
+    }));
     const list = [...byKey.values()].sort((a, b) => b.plays - a.plays);
     return (diveCache[kind] = { keys, list, byKey });
   }
@@ -447,7 +443,7 @@
     const { keys, list } = dive(kind);
     const s = itemOf(kind, q.get("key"));
     const idx = [];                                        // positions of its scrobbles in E.rows
-    keys.forEach((k, i) => { if (k === s.key) idx.push(i); });
+    keys.forEach((k, i) => { if (hasKey(k, s.key)) idx.push(i); });
     const plays = idx.map((i) => E.rows[i]);
     const days = [...new Set(plays.map((r) => r.ymd))];   // already in time order
     const today = ymdLocal(new Date());
@@ -466,8 +462,8 @@
     let lo = 0, hi = 0;
     for (const i of idx) {
       const t = E.rows[i].uts;
-      while (hi < E.rows.length && E.rows[hi].uts <= t + W) { const k = keys[hi++]; if (k !== null) win.set(k, (win.get(k) || 0) + 1); }
-      while (E.rows[lo].uts < t - W) { const k = keys[lo++]; if (k === null) continue; const n = win.get(k) - 1; if (n) win.set(k, n); else win.delete(k); }
+      while (hi < E.rows.length && E.rows[hi].uts <= t + W) each(keys[hi++], (k) => win.set(k, (win.get(k) || 0) + 1));
+      while (E.rows[lo].uts < t - W) each(keys[lo++], (k) => { const n = win.get(k) - 1; if (n) win.set(k, n); else win.delete(k); });
       const top3 = [...win].filter(([k]) => k !== s.key).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 3);
       for (const [k, n] of top3) {
         const e = tally.get(k) || { times: 0, plays: 0 };
@@ -513,7 +509,7 @@
     // The timeline covers the whole period: from your very first scrobble (All time) or the 1st of the
     // year/month, up to today. firstIdx = the day of the first play in it (-1 if not played).
     let fp = i0;
-    while (fp < E.rows.length && keys[fp] !== key) fp++;
+    while (fp < E.rows.length && !hasKey(keys[fp], key)) fp++;
     const labels = periodRange("day", range === "all" ? E.rows[i0].ymd : start, today);
     const firstIdx = fp < E.rows.length ? labels.indexOf(E.rows[fp].ymd) : -1;
     const counts = new Map(), freq = new Map();   // freq: how many have exactly n plays
@@ -529,7 +525,7 @@
       counts.set(k, now);
     };
     for (const day of labels) {
-      while (j < E.rows.length && E.rows[j].ymd === day) add(keys[j++]);
+      while (j < E.rows.length && E.rows[j].ymd === day) each(keys[j++], add);
       rank.push(c ? ahead + 1 : null);
       plays.push(c);
       total.push(counts.size);
@@ -539,7 +535,7 @@
     const months = intArg(q.get("months"), 12, 1, 60);
     const windowDays = Math.round((months * 365) / 12);
     const perDay = new Map();
-    E.rows.forEach((r, i) => { if (keys[i] === key) perDay.set(r.ymd, (perDay.get(r.ymd) || 0) + 1); });
+    E.rows.forEach((r, i) => { if (hasKey(keys[i], key)) perDay.set(r.ymd, (perDay.get(r.ymd) || 0) + 1); });
     const days = [...perDay.keys()].sort();
     const rolling = [];
     let sum = 0, inW = 0, outW = 0;                       // window = days (in, out] index pointers over `days`
@@ -560,7 +556,7 @@
     const key = itemOf(kind, q.get("key")).key;
     const half = intArg(q.get("half"), 1, 0, 12);
     const halfDays = Math.round((half * 365) / 12) + 15;          // ± N months, plus half of the day's own month
-    const mine = E.rows.filter((r, i) => keys[i] === key);
+    const mine = E.rows.filter((r, i) => hasKey(keys[i], key));
     const labels = periodRange("day", mine[0].ymd, ymdLocal(new Date()));
     const at = new Map(labels.map((l, i) => [l, i]));
     const prefix = new Array(labels.length + 1).fill(0);
@@ -588,7 +584,7 @@
     // Fixed positions (#1…#100 each, then spread out on a log scale up to the number at the end),
     // so the x-axis never changes during the animation.
     const endKeys = new Set();
-    for (let i = i0; i < E.rows.length; i++) if (keys[i] !== null) endKeys.add(keys[i]);
+    for (let i = i0; i < E.rows.length; i++) each(keys[i], (k) => endKeys.add(k));
     const songsEnd = endKeys.size;
     const at = new Set();
     for (let r = 1; r <= Math.min(100, songsEnd); r++) at.add(r);
@@ -596,7 +592,7 @@
     const distRanks = [...at].sort((a, b) => a - b);
     let j = i0;
     for (const day of sampleDays) {
-      while (j < E.rows.length && E.rows[j].ymd <= day) { const k = keys[j++]; if (k !== null) counts.set(k, (counts.get(k) || 0) + 1); }
+      while (j < E.rows.length && E.rows[j].ymd <= day) each(keys[j++], (k) => counts.set(k, (counts.get(k) || 0) + 1));
       const sorted = [...counts].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
       const dist = distRanks.map((r) => (r <= sorted.length ? sorted[r - 1][1] : 0));
       const me = sorted.findIndex(([k]) => k === key);
@@ -651,17 +647,15 @@
     if (labels.length > 2500) fail(`That's ${labels.length.toLocaleString()} steps. Pick a coarser step (week, month or year).`);
     const at = new Map(labels.map((l, i) => [l, i]));
     const K = RACE_KEY[step];
-    const id = kind === "track" ? (r) => r.key : kind === "album" ? albumOf : (r) => r.artist;
+    const id = kind === "track" ? (r) => r.key : kind === "album" ? albumOf : artistKey;
 
     const info = new Map();
     const perStep = labels.map(() => new Map());
-    for (const r of rows) {
-      const k = id(r);
-      if (k === null) continue;
-      if (!info.has(k)) info.set(k, kind === "artist" ? { name: r.artist, artist: r.artist } : { name: kind === "track" ? r.track : r.album, sub: r.artist, artist: r.artist });
+    for (const r of rows) each(id(r), (k) => {
+      if (!info.has(k)) info.set(k, kind === "artist" ? { name: k, artist: k } : { name: kind === "track" ? r.track : r.album, sub: r.artist, artist: r.artist });
       const m = perStep[at.get(K(r))];
       m.set(k, (m.get(k) || 0) + 1);
-    }
+    });
 
     // Walk through the steps: running total, or the sum of the last `win` steps.
     function walk(onStep) {
@@ -774,7 +768,7 @@
     if (kind === "artists") {
       const names = new Set((q.get("artists") || "").split(",").map((a) => a.trim().toLowerCase()).filter(Boolean));
       if (!names.size) fail("Type at least one artist name.");
-      const sub = rows.filter((r) => names.has(r.artist.toLowerCase()));
+      const sub = rows.filter((r) => (r.artists || [r.artist]).some((a) => names.has(a.toLowerCase())));
       if (!sub.length) fail("None of those artists are in your scrobbles (check the spelling).");
       const pretty = [...countBy(sub, (r) => r.artist)].sort((a, b) => b[1] - a[1]).slice(0, 3).map((e) => e[0]).join(", ");
       return { name: `Deep dive: ${pretty}`, description: `My most played songs by ${pretty}.`, tracks: topTracks(sub, limit) };

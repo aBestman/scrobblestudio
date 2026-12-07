@@ -106,8 +106,12 @@ async function showTidy() {
   $("#tidyOn").checked = r.on;
   if (!r.on) { $("#tidyReport").innerHTML = '<p class="hint">Off: songs, albums and artists are shown exactly as Last.fm has them.</p>'; return; }
   const KINDS = [["songs", "Songs joined", "song versions"], ["albums", "Album names joined", "album names"],
-    ["moved", "Singles and compilations to the album", "songs"], ["artists", "Artists", "credits"]];
-  $("#tidyReport").innerHTML = `<p class="hint">${fmt(r.changed)} of ${fmt(r.rows)} scrobbles are shown tidier.</p>`
+    ["moved", "Singles and compilations to the album", "songs"],
+    ["lastfm", "Only on a compilation: album from Last.fm", "songs"],
+    ["artists", "Artists", "credits"], ["shared", "Songs that count for more than one artist", "songs"]];
+  $("#tidyReport").innerHTML = `<p class="hint">${fmt(r.changed)} of ${fmt(r.rows)} scrobbles are shown tidier.
+      Albums from Last.fm known for ${fmt(r.lastfmKnown || 0)} songs (the data library, section 4, adds more over time;
+      they're used from the next start).</p>`
     + KINDS.filter(([k]) => r.counts[k]).map(([k, title, what]) => `
       <details class="tidy-kind"><summary>${title}: ${fmt(r.counts[k])} ${what}</summary>
         <table class="tidy-table">${r[k].map((x) => `<tr><td>${esc(x.from)}</td><td>→ ${esc(x.to)}</td><td class="num">${fmt(x.plays)}</td></tr>`).join("")}</table>

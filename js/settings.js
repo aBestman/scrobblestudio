@@ -1,6 +1,7 @@
 // Settings page: Last.fm details, import, Spotify, experimental pages, start over.
 
 const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => [...document.querySelectorAll(sel)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt = (n) => Number(n).toLocaleString();
 
@@ -26,6 +27,7 @@ async function showLibrary() {
   const what = !s.hasKey ? "Fill in your Last.fm details above first."
     : s.paused ? "Paused."
     : s.running ? `Working${s.current ? ` on ${esc(s.current.name)}${s.current.kind !== "artist" ? " · " + esc(s.current.artist) : ""}` : ""}… about ${fmt(s.etaMinutes)} min to go (only while the app is open).`
+    : s.elsewhere ? "Being filled in another tab or window of the app."
     : s.left === 0 ? "Complete. New songs are added automatically."
     : "Waiting (starts by itself a few seconds after the app opens).";
   $("#libStatus").innerHTML = rows + `<p class="hint">${what}${s.error ? ` <span class="err">Last problem: ${esc(s.error)}</span>` : ""}</p>`;
@@ -76,7 +78,7 @@ function showVotes(st) {
           <summary><span class="vote-year">${l.year}</span>
             ${l.songs ? `<span>${l.songs} songs${l.free ? ` (${l.free} free choice)` : ""} · ${l.inT2k} ever in the Top 2000 · ${l.inScrobbles} in your scrobbles</span>`
               : `<span class="hint">not read yet</span>`}
-            ${l.url ? `<a class="btn ghost small" href="${esc(l.url)}" target="_blank" rel="noopener">Open</a>` : ""}
+            ${l.url ? `<a class="btn ghost small" href="${esc(l.url)}" rel="noopener" title="Opens the NPO page here; tap your bookmark there to come back with the list">Open</a>` : ""}
             <button type="button" class="link-btn" data-act="unlink" data-id="${esc(l.id)}">remove</button></summary>
           ${l.songs ? `<ol class="vote-tracks">${l.tracks.map((t) => `<li>${esc(t.artist)} – ${esc(t.title)}${t.free ? ' <span class="hint">(free choice)</span>' : ""}
             ${t.t2k !== null ? ' <span class="tag-mini" title="Was in the Top 2000">T2K</span>' : ""}${t.plays ? ` <span class="tag-mini" title="Your plays">♪ ${fmt(t.plays)}</span>` : ""}</li>`).join("")}</ol>` : ""}
@@ -103,7 +105,15 @@ function showVotes(st) {
     if (!st.people.length) $("#votePendPerson").value = "";
   }
 }
-async function refreshVotes() { try { showVotes(await api("/api/votes/state")); } catch (e) { $("#votePeople").textContent = e.message; } }
+// Redraw from storage, keeping anything you were typing in the "add link" fields.
+async function refreshVotes() {
+  const typed = $$("#votePeople .vote-add").map((r) => [r.closest("[data-person]").dataset.person, r.querySelector(".vote-url").value, r.querySelector(".vote-yr").value]);
+  try { showVotes(await api("/api/votes/state")); } catch (e) { $("#votePeople").textContent = e.message; return; }
+  for (const [person, url, yr] of typed) {
+    const row = $(`#votePeople [data-person="${person}"] .vote-add`);
+    if (row && (url || yr)) { row.querySelector(".vote-url").value = url; row.querySelector(".vote-yr").value = yr; }
+  }
+}
 async function importVotes(body) {
   try {
     const r = await postVotes("import", body);
@@ -162,6 +172,9 @@ $("#voteBookmarksFile").addEventListener("change", async (e) => {
   } catch (err) { toast(err.message, 7000); }
   e.target.value = "";
 });
+// Always show the stored state: when another tab saved a list, and when you come back to this tab / the app.
+if ("BroadcastChannel" in window) new BroadcastChannel("ss-votes").addEventListener("message", () => refreshVotes());
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refreshVotes(); });
 // Back from the bookmark: settings.html#votes=<list>
 if (location.hash.startsWith("#votes=")) {
   let payload = null;

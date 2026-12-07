@@ -16,10 +16,14 @@
 
   // ------------------------------------------------------------------ storage: { artist: {key: rec}, album: {…}, song: {…} }
   let lib = null, dirty = false, lastSave = 0, version = 0;      // version: +1 for every new record
-  async function load() {
-    if (!lib) {
+  // A tab that isn't filling the library itself reads it again now and then: another tab (or the installed app)
+  // may be the one filling it. force: read it now.
+  let loadedAt = 0;
+  async function load(force) {
+    if (!lib || force || (!state.running && Date.now() - loadedAt > 15000)) {
       const saved = await Engine.db.get("library");
       lib = saved && saved.v === 1 ? saved : { v: 1, artist: {}, album: {}, song: {} };
+      loadedAt = Date.now(); version++;
     }
     return lib;
   }
@@ -108,14 +112,25 @@
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     return toRecord(kind, it, body);
   }
+  // Only one tab / window fills the library at a time (a browser lock): two at once would go over Last.fm's
+  // limit and overwrite each other's progress. The others just show it.
   async function run() {
     if (state.running || state.paused || !Engine.hasLastfm()) return;
+    if (!navigator.locks) return fill();
+    return navigator.locks.request("ss-library-fill", { ifAvailable: true }, async (lock) => {
+      state.elsewhere = !lock;
+      if (lock) await fill();
+    });
+  }
+  async function fill() {
     state.running = true; state.error = null; state.doneThisRun = 0; state.startedAt = Date.now();
     try {
       await Engine.ensureData();
-      await load();
+      await load(true);                                                     // start from what's stored now
       let jobs = todo(), fails = 0, lastStart = 0;
-      while (!state.paused && jobs.length) {
+      // (Pause in Settings may come from another tab: it's saved, so look there too.)
+      const paused = () => { try { if (localStorage.getItem("ss-lib-paused") === "1") state.paused = true; } catch {} return state.paused; };
+      while (!paused() && jobs.length) {
         const { kind, it } = jobs.shift();
         if (isDone(kind, it.key)) continue;
         state.current = { kind, name: it.name, artist: it.artist };
@@ -140,7 +155,7 @@
     }
   }
   function status() {
-    const out = { running: state.running, paused: state.paused, error: state.error, current: state.current,
+    const out = { running: state.running, paused: state.paused, error: state.error, current: state.current, elsewhere: !!state.elsewhere,
       hasKey: Engine.hasLastfm(), kinds: {} };
     if (!lib || !Engine.E.rows) return out;
     let left = 0;

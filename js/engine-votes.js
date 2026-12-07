@@ -10,12 +10,20 @@
 
   // ------------------------------------------------------------------ storage
   // { v: 1, people: [{ id, name }], lists: { <npo id>: { id, person, year, url, npoName, tracks: [[artist, title, free]], read } } }
+  // Read fresh from storage for every request: another tab (or the installed app next to the browser) may have
+  // saved a list meanwhile, and working on an old copy would overwrite it. After saving, other open tabs are told
+  // (BroadcastChannel "ss-votes") so they can show the new state.
   let db = null;
   async function load() {
-    if (!db) { const s = await Engine.db.get("votes"); db = s && s.v === 1 ? s : { v: 1, people: [], lists: {} }; }
+    const s = await Engine.db.get("votes");
+    db = s && s.v === 1 ? s : { v: 1, people: [], lists: {} };
     return db;
   }
-  const save = () => Engine.db.set("votes", db);
+  const channel = "BroadcastChannel" in window ? new BroadcastChannel("ss-votes") : null;
+  async function save() {
+    await Engine.db.set("votes", db);
+    try { channel?.postMessage("changed"); } catch {}
+  }
   const newId = () => Math.random().toString(36).slice(2, 10);
   const personOf = (id) => db.people.find((p) => p.id === id) || fail("That person doesn't exist (any more).");
 
@@ -87,7 +95,13 @@
       })),
     };
   }
-  async function answer(fn) { await load(); await Engine.t2k?.ready(); const out = await fn(); return out; }
+  // One request at a time (read → change → save), so two requests in this tab can't mix up their copies.
+  let queue = Promise.resolve();
+  function answer(fn) {
+    const job = queue.then(async () => { await load(); await Engine.t2k?.ready(); return fn(); });
+    queue = job.catch(() => {});
+    return job;
+  }
 
   Engine.route("votes/state", () => answer(state));
   Engine.route("votes/person", (q) => answer(async () => {

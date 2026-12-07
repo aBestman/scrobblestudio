@@ -796,7 +796,7 @@ async function loadPlaylistsPage() {
 }
 
 // ---------------------------------------------------------------- pages (#scrobbles, #trends, #playlists)
-const PAGES = { scrobbles: "", song: "· Deep Dive", top2000: "· Top 2000", lab: "· Song visual test", race: "· Bar race", playlists: "· Playlist Studio" };
+const PAGES = { scrobbles: "", song: "· Deep Dive", top2000: "· Top 2000", friends: "· Friends2000", lab: "· Song visual test", race: "· Bar race", playlists: "· Playlist Studio" };
 let currentPage = null;
 
 function pageFromHash() {
@@ -812,6 +812,7 @@ async function refreshPage() {
   if (currentPage === "song") return window.loadSong?.();
   if (currentPage === "lab") return window.loadLab?.();
   if (currentPage === "top2000") return window.loadTop2000?.();
+  if (currentPage === "friends") return window.loadFriends?.();
   if (currentPage === "playlists") return loadPlaylistsPage();
 }
 function showPage() {

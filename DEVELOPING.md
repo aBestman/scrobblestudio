@@ -26,10 +26,13 @@ js/engine-library.js  engine add-on: data library (Last.fm tags, covers, duratio
 js/engine-votes.js    engine add-on: Top 2000 vote lists (Settings → 5), read-only. Decrypts data/votes.enc.json
                       with the password (WebCrypto) and keeps it in IndexedDB "votes"; songs linked with
                       Engine.t2k.pair(artist, title). Built on the PC with tools/votes_builder.py (see below)
+js/engine-friends.js  engine add-on: Friends2000 — groups of friends (IndexedDB "friends"), a list from the ticked
+                      people's votes (ties: the real Top 2000, latest edition), moves vs the round before, stats
 js/nav.js             the side menu (same on every page)
 js/app.js             Scrobbles page, Playlist Studio, page switching, shared helpers ($, esc, fmt, toast, …)
 js/song.js            Deep Dive page (artist ‹ song › album, skyline, year rings)
 js/top2000.js         Top 2000 page
+js/friends.js         Friends2000 page (groups, list with voter circles, Spotify, per-voter profiles)
 js/race.js            Bar race page
 js/songlab.js         Song visual test page (experimental, hidden unless switched on in Settings)
 js/settings.js, js/locations.js   their pages

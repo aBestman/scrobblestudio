@@ -1076,7 +1076,7 @@
   }
 
   async function spotifyCreate(body) {
-    const tracks = (body.tracks || []).slice(0, 200);
+    const tracks = (body.tracks || []).slice(0, Math.min(500, Number(body.max) || 200));
     if (!tracks.length) fail("The playlist is empty.");
     const uris = [], missing = [];
     for (const t of tracks) {

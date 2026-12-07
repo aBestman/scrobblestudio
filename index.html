@@ -8,9 +8,9 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=45">
+  <link rel="stylesheet" href="style.css?v=46">
   <!-- Chart.js 4.4.1 (official npm release), stored in this repository so no outside code runs in the app -->
-  <script src="js/chart.umd.min.js?v=45"></script>
+  <script src="js/chart.umd.min.js?v=46"></script>
 </head>
 <body>
   <div class="sticky-top">
@@ -369,6 +369,37 @@
     </main>
   </div>
 
+  <!-- ============================================================ Friends2000: your own Top 2000 from friends' votes -->
+  <div class="page" data-page="friends" hidden>
+    <main class="page-main">
+      <section class="card fr-groups" id="frGroups"></section>
+      <div id="frBody">
+        <section class="stats fr-cards" id="frCards"></section>
+        <div class="fr-grid">
+          <section class="card fr-listcard">
+            <div class="card-head"><h2 id="frTitle">Your list</h2>
+              <label class="view-group" title="The voting round (edition)"><span class="view-label">Round</span><select id="frYear"></select></label></div>
+            <p class="hint fr-info" id="frInfo"></p>
+            <ol class="t2k-list fr-list" id="frList"></ol>
+            <div id="frDropped"></div>
+          </section>
+          <aside class="fr-side">
+            <section class="card fr-spotify">
+              <h2>Spotify playlist</h2>
+              <p class="hint">The list in this order. Songs are looked up one by one; afterwards you see how many were added.</p>
+              <label class="fr-field">Name <input type="text" id="frPlName"></label>
+              <label class="fr-field">Songs <select id="frPlSize"></select></label>
+              <button type="button" class="btn spotify" id="frPlCreate">Create on Spotify</button>
+              <p class="msg" id="frPlMsg"></p>
+            </section>
+            <section class="card fr-extra" id="frExtra"></section>
+          </aside>
+        </div>
+        <section class="card"><div class="card-head"><h2>Per voter</h2></div><div id="frPeople"></div></section>
+      </div>
+    </main>
+  </div>
+
   <!-- ============================================================ Deep Dive (artist ‹ song › album) -->
   <div class="page" data-page="song" hidden>
     <main class="page-main">
@@ -464,15 +495,17 @@
   </div>
 
   <div id="toast" class="toast" hidden></div>
-  <script src="js/engine.js?v=45"></script>
-  <script src="js/engine-tidy.js?v=45"></script>
-  <script src="js/engine-top2000.js?v=45"></script>
-  <script src="js/engine-library.js?v=45"></script>
-  <script src="js/nav.js?v=45"></script>
-  <script src="js/app.js?v=45"></script>
-  <script src="js/race.js?v=45"></script>
-  <script src="js/song.js?v=45"></script>
-  <script src="js/top2000.js?v=45"></script>
-  <script src="js/songlab.js?v=45"></script>
+  <script src="js/engine.js?v=46"></script>
+  <script src="js/engine-tidy.js?v=46"></script>
+  <script src="js/engine-top2000.js?v=46"></script>
+  <script src="js/engine-library.js?v=46"></script>
+  <script src="js/engine-friends.js?v=46"></script>
+  <script src="js/nav.js?v=46"></script>
+  <script src="js/app.js?v=46"></script>
+  <script src="js/race.js?v=46"></script>
+  <script src="js/song.js?v=46"></script>
+  <script src="js/top2000.js?v=46"></script>
+  <script src="js/friends.js?v=46"></script>
+  <script src="js/songlab.js?v=46"></script>
 </body>
 </html>

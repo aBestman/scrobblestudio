@@ -507,6 +507,51 @@ h3.sub { font-size: 14px; margin: 16px 0 4px; }
 .vote-tracks { margin: 4px 0 8px; padding-left: 26px; font-size: 13px; line-height: 1.6; }
 .vote-pw { flex: 1; min-width: 160px; max-width: 280px; }
 .tag-mini { white-space: nowrap; font-size: 10px; font-weight: 700; border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; color: var(--muted); }
+/* Friends2000 */
+.fr-grouprow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.fr-gactions { margin-left: auto; }
+.fr-peoplehead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 14px 0 6px; font-size: 14px; }
+.fr-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.fr-pill { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--line); border-radius: 999px; padding: 3px 6px 3px 8px; font-size: 13px; background: var(--card); }
+.fr-pill label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.fr-pill input { margin: 0; accent-color: var(--accent); }
+.fr-pill small { color: var(--muted); }
+.fr-pill:not(.on) { opacity: .6; }
+.fr-pills.others .fr-pill { border-style: dashed; }
+.fr-dot { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--c); color: #fff;
+  font-size: 10px; font-weight: 700; letter-spacing: -.2px; flex: none; }
+.fr-dot.free { box-shadow: 0 0 0 2px var(--card), 0 0 0 3px var(--c); }
+.fr-dots { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+.fr-dots .fr-dot { width: 20px; height: 20px; font-size: 9px; }
+.fr-info .fr-dot { width: 18px; height: 18px; font-size: 8px; margin-right: 2px; vertical-align: middle; }
+.fr-row { grid-template-columns: 40px minmax(0, 1fr) 34px 52px; cursor: default; }
+.fr-row[data-key] { cursor: pointer; }
+.fr-votes { font-weight: 700; font-size: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+#frBody { min-width: 0; display: grid; gap: 16px; }
+.fr-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.fr-side { min-width: 0; }
+@media (min-width: 1000px) { .fr-grid { grid-template-columns: minmax(0, 1fr) 360px; align-items: start; } }
+.fr-side { display: grid; gap: 16px; }
+.fr-field { display: grid; gap: 4px; font-size: 13px; color: var(--muted); margin: 8px 0; }
+.fr-field input, .fr-field select { font-size: 15px; }
+.fr-spotify .btn { width: 100%; margin-top: 6px; }
+.fr-dropped { margin-top: 12px; }
+.fr-dropped summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.fr-cards .stat .l { overflow-wrap: anywhere; }
+.fr-tablewrap { overflow-x: auto; }
+.fr-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.fr-table th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; padding: 6px; cursor: help; }
+.fr-table td { padding: 7px 6px; border-top: 1px solid var(--line); white-space: nowrap; }
+.fr-table td .fr-dot { vertical-align: middle; margin-right: 4px; }
+.fr-profile { display: inline-flex; width: 150px; height: 12px; border-radius: 999px; overflow: hidden; vertical-align: middle; background: var(--line); }
+.fr-profile span { display: block; height: 100%; }
+.fr-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; font-size: 12px; }
+.fr-legend span { cursor: help; }
+.fr-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+.fr-twin { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto auto; gap: 4px 8px; align-items: center; font-size: 13px; padding: 4px 0; }
+.fr-twin span:nth-of-type(3) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fr-chart { position: relative; height: 200px; }
+.fr-extra h3.sub:first-child { margin-top: 0; }
 /* Settings: tidy names report */
 .tidy-report { margin-top: 6px; }
 .tidy-kind summary { cursor: pointer; font-size: 14px; padding: 4px 0; }

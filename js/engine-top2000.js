@@ -30,9 +30,10 @@
     return T2K.loading;
   }
   // Matching: lower case, no accents, "&" = "and" (also Axwell Λ Ingrosso's "Λ" and "/\"), no punctuation, no
-  // leading "the".
+  // leading "the". Letters that aren't "a letter + accent" are written out (BLØF = Blof, Æ = ae, ß = ss).
+  const LETTERS = { ø: "o", Ø: "o", æ: "ae", Æ: "ae", œ: "oe", Œ: "oe", ß: "ss", ł: "l", Ł: "l", đ: "d", Đ: "d", ı: "i" };
   function fold(s) {
-    return String(s).replace(/\s*(?:Λ|\/\\|∧)\s*/g, " & ").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/&/g, " and ")
+    return String(s).replace(/\s*(?:Λ|\/\\|∧)\s*/g, " & ").replace(/[øØæÆœŒßłŁđĐı]/g, (c) => LETTERS[c]).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/&/g, " and ")
       .replace(/['’‘`´]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
   }
   const foldArtist = (a) => fold(a).replace(/^the /, "");
@@ -50,14 +51,18 @@
   // An index for matching: every way to write each title -> the items with that title. Each item gets fa (artist
   // folded), parts (its separate artists) and ft (title folded).
   function titleIndex(items, artistOf, titleOf) {
-    const byBase = new Map();
+    const byBase = new Map(), byArtist = new Map();
     for (const it of items) {
       for (const k of titleKeys(titleOf(it))) {
         if (!byBase.has(k)) byBase.set(k, []);
         if (!byBase.get(k).includes(it)) byBase.get(k).push(it);
       }
       it.fa = foldArtist(artistOf(it)); it.parts = artistParts(artistOf(it)); it.ft = fold(titleOf(it));
+      it.tk = titleKeys(titleOf(it))[0] || "";
+      if (!byArtist.has(it.fa)) byArtist.set(it.fa, []);
+      byArtist.get(it.fa).push(it);
     }
+    byBase.byArtist = byArtist;
     return byBase;
   }
   // The item in the index for this artist + title: same title (in any of its forms) and the same artist, or one
@@ -73,10 +78,43 @@
   let mineIndex = { rows: null, byBase: null };                // the same for your scrobbled songs
   const myIndex = () => (mineIndex.rows === E.rows ? mineIndex.byBase
     : (mineIndex = { rows: E.rows, byBase: titleIndex(songs().map((s) => ({ ...s })), (s) => s.artist, (s) => s.track) }).byBase);
+  // Typing slips for hand-typed lists: two names (folded) that differ by at most 1 letter (2 from 12 letters
+  // on, none under 5): "Charlotte Wessel" = "Charlotte Wessels", "London Grammer" = "London Grammar".
+  function near(a, b) {
+    a = a.replace(/ /g, ""); b = b.replace(/ /g, "");
+    if (a === b) return true;
+    const max = Math.min(a.length, b.length) >= 12 ? 2 : Math.min(a.length, b.length) >= 5 ? 1 : 0;
+    if (!max || Math.abs(a.length - b.length) > max) return false;
+    let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {                     // edit distance, row by row; stop once over max
+      const cur = [i];
+      let best = i;
+      for (let j = 1; j <= b.length; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (cur[j] < best) best = cur[j];
+      }
+      if (best > max) return false;
+      prev = cur;
+    }
+    return prev[b.length] <= max;
+  }
+  // Looser than findIn, for vote lists only (your scrobbles keep the strict match): the same title by an artist
+  // with a typing slip, or the same artist with a slip in a longer title. Most played wins.
+  function findLoose(byBase, artist, title) {
+    const fa = foldArtist(artist), parts = artistParts(artist), tk = titleKeys(title)[0] || "";
+    const byPlays = (list) => list.sort((x, y) => (y.plays || 0) - (x.plays || 0))[0] || null;
+    const cands = [...new Set(titleKeys(title).flatMap((k) => byBase.get(k) || []))];
+    const artistSlip = cands.filter((c) => near(fa, c.fa) || c.parts.some((p) => parts.some((q) => q.length >= 5 && near(q, p))));
+    if (artistSlip.length) return byPlays(artistSlip);
+    if (tk.length < 8) return null;
+    return byPlays((byBase.byArtist?.get(fa) || []).filter((c) => near(tk, c.tk)));
+  }
+  // Vote lists are typed by people: exact first, then typing slips, then artist and title the wrong way round.
+  const findTyped = (ix, artist, title) => findIn(ix, artist, title) || findLoose(ix, artist, title) || findIn(ix, title, artist);
   // Any artist + title (e.g. from a vote list): its Top 2000 song and your scrobbled song, when found.
   function pair(artist, title) {
-    const t = T2K.data ? findIn(t2kIndex(), artist, title) : null;
-    const mine = findIn(myIndex(), artist, title);
+    const t = T2K.data ? findTyped(t2kIndex(), artist, title) : null;
+    const mine = findTyped(myIndex(), artist, title);
     return { t2k: t ? t2kFacts(t.id) : null, key: mine ? mine.key : null, plays: mine ? mine.plays : 0 };
   }
 

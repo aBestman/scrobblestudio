@@ -15,7 +15,7 @@ Commands (run from anywhere):
   py tools/votes_builder.py publish [OUT]                 encrypt for the app (asks for the password)
 
 WhatsApp exports are read in memory only: nothing is unpacked to disk, and only the vote list links (with
-who shared them and the edition year) are kept. Links to the old vote site (stem.nporadio2.nl, 2019-2023)
+who shared them and the edition year) are kept. Only first names are kept ("Hanneke Ooms" -> "Hanneke"). Links to the old vote site (stem.nporadio2.nl, 2019-2023)
 can't be read any more; they're counted, not kept.
 """
 import base64, datetime, getpass, io, json, os, re, sys, time, urllib.request, zipfile
@@ -43,9 +43,25 @@ START = re.compile(r"^[‎‏]?\[?(\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}),? (\d{1,2}:\
 #  "lists": {id: {"id", "who", "year", "source": "npo"|"table", "url", "tracks": [[artist, title, free]],
 #                 "npo_name", "status": "new"|"read"|"error", "fetched"}}}
 def load():
-    if DB_PATH.exists():
-        return json.loads(DB_PATH.read_text(encoding="utf-8"))
-    return {"v": 1, "aliases": {}, "lists": {}}
+    if not DB_PATH.exists():
+        return {"v": 1, "first_names": True, "aliases": {}, "lists": {}}
+    db = json.loads(DB_PATH.read_text(encoding="utf-8"))
+    if not db.get("first_names"):                      # older database: drop the last names it still has
+        for l in db["lists"].values():
+            l["who"], l["npo_name"] = first_name(l["who"]), first_name(l["npo_name"])
+        aliases = {}
+        for k, v in db["aliases"].items():
+            k = first_name(k).lower()
+            if k != v.lower():
+                aliases[k] = v
+        db["aliases"], db["first_names"] = aliases, True
+        save(db)
+    return db
+
+def first_name(name):
+    """Only the first name is kept: "Hanneke Ooms" -> "Hanneke", "Jan-Willem" stays, "~ Sven" -> "Sven"."""
+    words = str(name or "").strip().lstrip("~").split()
+    return words[0] if words else ""
 
 def save(db):
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -60,7 +76,8 @@ def save(db):
             time.sleep(0.5)
 
 def person(db, who):
-    return db["aliases"].get((who or "").strip().lower(), (who or "?").strip())
+    who = first_name(who) or "?"
+    return db["aliases"].get(who.lower(), who)
 
 def link_year(slug, fallback=None):
     years = [y for y in re.findall(r"20\d{2}", slug) if y != "2000"]   # "top-2000" is the name, not a year
@@ -73,7 +90,7 @@ def add_link(db, url_match, who, year_fallback=None):
     year = link_year(slug, year_fallback)
     if not year:
         raise SystemExit(f"No edition year in {url_match.group(0)}: give it as YEAR.")
-    db["lists"][sid] = {"id": sid, "who": who, "year": year, "source": "npo", "status": "new", "tracks": [],
+    db["lists"][sid] = {"id": sid, "who": first_name(who) or "?", "year": year, "source": "npo", "status": "new", "tracks": [],
                         "url": f"https://npo.nl/luister/stem/{slug}/inzending/{sid}", "npo_name": "", "fetched": None}
     return True
 
@@ -91,7 +108,7 @@ def cmd_table(path):
             skipped += 1
             continue
         rows += 1
-        g = groups.setdefault((cells[1], int(cells[0])), {"tracks": [], "seen": set()})
+        g = groups.setdefault((first_name(cells[1]), int(cells[0])), {"tracks": [], "seen": set()})
         key = (cells[2] + "\x1f" + cells[3]).lower()
         if key not in g["seen"]:
             g["seen"].add(key)
@@ -173,6 +190,7 @@ def cmd_fetch():
     for n, l in enumerate(todo, 1):
         try:
             l["tracks"], l["npo_name"] = read_page(l["url"])
+            l["npo_name"] = first_name(l["npo_name"])
             l["status"], l["fetched"] = "read", datetime.date.today().isoformat()
             print(f"  {n}/{len(todo)} {person(db, l['who'])} {l['year']}: {len(l['tracks'])} songs"
                   + (f" (NPO name {l['npo_name']})" if l["npo_name"] else ""))
@@ -186,7 +204,7 @@ def cmd_fetch():
 # ------------------------------------------------------------------ names
 def cmd_alias(name, to):
     db = load()
-    db["aliases"][name.strip().lower()] = to.strip()
+    db["aliases"][first_name(name).lower()] = to.strip()
     save(db)
     print(f'"{name}" is now {to}.')
 

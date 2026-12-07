@@ -1,9 +1,9 @@
 // Scrobble Studio engine add-on: Friends2000. Your own Top 2000 from the vote lists of the friends you pick.
 // Reads the vote lists that Settings → 5 loaded (IndexedDB "votes", see engine-votes.js). Groups of friends and who's
 // ticked in each are kept on this device (IndexedDB "friends").
-// The list: every song the ticked people voted for in one edition, most votes first; equal votes are ordered by the
-// real Top 2000 (latest edition), then by the best position it ever had. Moves compare with the round before.
-// Routes: friends/state · friends/group (POST) · friends/list ?group&year
+// The list: every vote of the ticked people over all years (or the years you pick), one vote per person per year;
+// most votes first, equal votes in the order of the real Top 2000 (latest edition), then its best position ever.
+// Moves show what the most recent year changed. Routes: friends/state · friends/group (POST) · friends/list ?group&years
 (() => {
   const Engine = window.Engine;
   const { fail } = Engine;
@@ -130,23 +130,24 @@
   });
 
   // ------------------------------------------------------------------ the list
-  // Ballot for some people in one edition: song -> voters; ordered by votes, then the real Top 2000.
-  function ballot(v, who, year, t2k) {
+  // All votes of some people in some rounds (years): a song gets one vote per person per round they picked it.
+  // Ordered by votes, then the real Top 2000 (latest edition), then its best position ever.
+  function ballot(v, who, years, t2k) {
     const tally = new Map();
-    for (const n of who) {
-      const picks = v.lists.get(n + "|" + year);
-      if (!picks) continue;
-      for (const p of picks) {
+    for (const y of years) for (const n of who) {
+      for (const p of v.lists.get(n + "|" + y) || []) {
         let e = tally.get(p.song);
-        if (!e) tally.set(p.song, (e = { song: p.song, voters: [], free: [] }));
-        e.voters.push(n);
-        if (p.free) e.free.push(n);
+        if (!e) tally.set(p.song, (e = { song: p.song, votes: 0, by: new Map(), free: new Set() }));
+        e.votes++;
+        if (!e.by.has(n)) e.by.set(n, []);
+        e.by.get(n).push(y);
+        if (p.free) e.free.add(n);
       }
     }
     const last = t2k ? t2k.years.length - 1 : -1;
     const real = (id) => { const s = v.songs.get(id); return s.t2k !== null && t2k ? t2k.songs[s.t2k].p[last] || 1e5 : 1e6; };
     const best = (id) => { const s = v.songs.get(id); return s.t2k !== null && t2k ? Math.min(...t2k.songs[s.t2k].p.filter(Boolean), 1e5) : 1e6; };
-    return [...tally.values()].sort((a, b) => b.voters.length - a.voters.length || real(a.song) - real(b.song)
+    return [...tally.values()].sort((a, b) => b.votes - a.votes || real(a.song) - real(b.song)
       || best(a.song) - best(b.song) || v.songs.get(a.song).title.localeCompare(v.songs.get(b.song).title));
   }
 
@@ -164,83 +165,86 @@
   }
   const TRENDS = ["rising", "steady", "dipping", "fresh", "dropped", "outside"];
 
+  // ?group&years=2019,2024 (empty = every year the ticked people voted in).
+  // Moves show what the most recent of those years changed: the list with it vs the list without it. With only
+  // one year picked, it's compared with the year before it instead.
   Engine.route("friends/list", async (q) => {
     const v = await needVotes(), g = await loadGroups(v);
     const grp = groupView(g, v).find((x) => x.id === (q.get("group") || g.active)) || groupView(g, v)[0];
     const t2k = Engine.t2k?.data() || null;
     const ticked = v.people.map((p) => p.name).filter((n) => grp.checked.includes(n));
-    const yearsOf = (who) => v.years.filter((y) => who.some((n) => v.lists.has(n + "|" + y)));
-    const years = yearsOf(ticked);
-    const year = years.includes(Number(q.get("year"))) ? Number(q.get("year")) : years[years.length - 1];
-    if (!ticked.length || !year) return { group: grp, ticked, years, year: null, rows: [] };
-    const prevYear = years.filter((y) => y < year).pop() || null;
-    const voters = ticked.filter((n) => v.lists.has(n + "|" + year));
-    const now = ballot(v, ticked, year, t2k);
-    const before = prevYear ? ballot(v, ticked, prevYear, t2k) : [];
+    const available = v.years.filter((y) => ticked.some((n) => v.lists.has(n + "|" + y)));
+    const asked = (q.get("years") || "").split(",").map(Number).filter((y) => available.includes(y));
+    const years = asked.length ? asked.sort((a, b) => a - b) : available;
+    const base = { group: { id: grp.id, name: grp.name }, ticked, available, years, all: !asked.length || asked.length === available.length };
+    if (!ticked.length || !years.length) return { ...base, rows: [] };
+    const latest = years[years.length - 1];
+    const single = years.length === 1;
+    const prevYears = single ? (available.filter((y) => y < latest).slice(-1)) : years.slice(0, -1);
+    const voters = ticked.filter((n) => years.some((y) => v.lists.has(n + "|" + y)));
+    const now = ballot(v, ticked, years, t2k);
+    const before = prevYears.length ? ballot(v, ticked, prevYears, t2k) : [];
     const prevRank = new Map(before.map((e, i) => [e.song, i + 1]));
-    const everBefore = new Set();
-    for (const y of years.filter((y) => y < year)) for (const n of ticked) for (const p of v.lists.get(n + "|" + y) || []) everBefore.add(p.song);
     const last = t2k ? t2k.years.length - 1 : -1;
     const songOut = (s) => ({ id: s.id, artist: s.artist, title: s.title, released: s.released, key: s.key, plays: s.plays,
       real: s.t2k !== null && t2k ? t2k.songs[s.t2k].p[last] || null : null });
+    const votersOut = (e) => [...e.by].map(([name, ys]) => ({ name, years: ys, free: e.free.has(name) }));
     const rows = now.map((e, i) => {
-      const s = v.songs.get(e.song), was = prevRank.get(e.song);
-      const move = !prevYear ? null : was === undefined ? { type: everBefore.has(e.song) ? "back" : "new" }
+      const was = prevRank.get(e.song);
+      const move = !prevYears.length ? null : was === undefined ? { type: "new" }
         : was === i + 1 ? { type: "same" } : { type: was > i + 1 ? "up" : "down", n: Math.abs(was - (i + 1)), was };
-      return { pos: i + 1, ...songOut(s), votes: e.voters.length, voters: e.voters, free: e.free, move };
+      return { pos: i + 1, ...songOut(v.songs.get(e.song)), votes: e.votes, voters: votersOut(e),
+        latest: e.by.size && [...e.by.values()].some((ys) => ys.includes(latest)), move };
     });
     const nowSet = new Set(now.map((e) => e.song));
     const dropped = before.filter((e) => !nowSet.has(e.song)).slice(0, 50)
-      .map((e) => ({ ...songOut(v.songs.get(e.song)), was: prevRank.get(e.song), votes: e.voters.length, voters: e.voters }));
+      .map((e) => ({ ...songOut(v.songs.get(e.song)), was: prevRank.get(e.song), votes: e.votes, voters: votersOut(e) }));
 
-    // ---------------- stats for this edition
+    // ---------------- per voter, over the chosen years
+    const picksOf = (n) => years.flatMap((y) => (v.lists.get(n + "|" + y) || []).map((p) => ({ ...p, year: y })));
+    const votersOfSong = new Map(now.map((e) => [e.song, e.by.size]));
     const perPerson = voters.map((n) => {
-      const picks = v.lists.get(n + "|" + year);
-      const ages = picks.map((p) => v.songs.get(p.song).released).filter(Boolean).map((r) => year - r);
+      const picks = picksOf(n), songs = new Set(picks.map((p) => p.song));
+      const ages = picks.map((p) => { const r = v.songs.get(p.song).released; return r ? p.year - r : null; }).filter((a) => a !== null);
       const tr = Object.fromEntries(TRENDS.map((t) => [t, 0]));
-      for (const p of picks) tr[trend(t2k, v.songs.get(p.song), year)]++;
-      const shared = picks.filter((p) => now.find((e) => e.song === p.song).voters.length > 1).length;
-      const unique = picks.length - shared;
-      const prev = prevYear && v.lists.get(n + "|" + prevYear);
-      const kept = prev ? picks.filter((p) => prev.some((x) => x.song === p.song)).length : null;
-      const editions = v.years.filter((y) => v.lists.has(n + "|" + y)).length;
-      return { name: n, songs: picks.length, free: picks.filter((p) => p.free).length,
-        age: ages.length ? Math.round((ages.reduce((a, b) => a + b, 0) / ages.length) * 10) / 10 : null, aged: ages.length,
-        trends: tr, shared, unique, kept, editions, mine: picks.filter((p) => v.songs.get(p.song).key).length };
+      for (const p of picks) tr[trend(t2k, v.songs.get(p.song), p.year)]++;
+      const times = new Map();
+      for (const p of picks) times.set(p.song, (times.get(p.song) || 0) + 1);
+      return { name: n, rounds: years.filter((y) => v.lists.has(n + "|" + y)), votes: picks.length, songs: songs.size,
+        free: picks.filter((p) => p.free).length, trends: tr,
+        age: ages.length ? Math.round((ages.reduce((a, b) => a + b, 0) / ages.length) * 10) / 10 : null,
+        unique: [...songs].filter((s) => votersOfSong.get(s) === 1).length,
+        repeat: [...times.values()].filter((c) => c > 1).length,
+        mine: [...songs].filter((s) => v.songs.get(s).key).length };
     });
-    // Taste twins: share of songs in common (of the smaller list), every pair of voters.
+    // Taste twins: songs both ever voted for in these years (share of the smaller set).
+    const sets = new Map(voters.map((n) => [n, new Set(picksOf(n).map((p) => p.song))]));
     const twins = [];
     for (let i = 0; i < voters.length; i++) for (let j = i + 1; j < voters.length; j++) {
-      const a = new Set(v.lists.get(voters[i] + "|" + year).map((p) => p.song));
-      const b = v.lists.get(voters[j] + "|" + year).map((p) => p.song);
-      const common = b.filter((s) => a.has(s)).length;
-      twins.push({ a: voters[i], b: voters[j], common, pct: Math.round((100 * common) / Math.min(a.size, b.length)) });
+      const a = sets.get(voters[i]), b = sets.get(voters[j]);
+      const common = [...b].filter((s) => a.has(s)).length;
+      twins.push({ a: voters[i], b: voters[j], common, pct: Math.round((100 * common) / Math.min(a.size, b.size)) });
     }
     twins.sort((x, y) => y.common - x.common || y.pct - x.pct);
     const decades = {};
-    for (const e of now) { const r = v.songs.get(e.song).released; const d = r ? Math.floor(r / 10) * 10 : "?"; decades[d] = (decades[d] || 0) + e.voters.length; }
-    const totalVotes = now.reduce((a, e) => a + e.voters.length, 0);
-    const withYear = now.filter((e) => v.songs.get(e.song).released);
-    const oldest = withYear.slice().sort((a, b) => v.songs.get(a.song).released - v.songs.get(b.song).released)[0];
-    const newest = withYear.slice().sort((a, b) => v.songs.get(b.song).released - v.songs.get(a.song).released)[0];
-    const gem = rows.find((r) => r.votes > 1 && !r.real) || null;
-    const climber = rows.filter((r) => r.move?.type === "up").sort((a, b) => b.move.n - a.move.n)[0] || null;
-    // Most loyal: song voted by one person in the most editions (any year up to this one).
-    let loyal = null;
-    for (const n of voters) {
-      const count = new Map();
-      for (const y of v.years.filter((y) => y <= year)) for (const p of v.lists.get(n + "|" + y) || []) count.set(p.song, (count.get(p.song) || 0) + 1);
-      for (const [song, c] of count) if (!loyal || c > loyal.times) loyal = { name: n, times: c, ...songOut(v.songs.get(song)) };
-    }
+    for (const e of now) { const r = v.songs.get(e.song).released; const d = r ? Math.floor(r / 10) * 10 : "?"; decades[d] = (decades[d] || 0) + e.votes; }
+    const withYear = rows.filter((r) => r.released);
+    const loyal = rows.flatMap((r) => r.voters.map((x) => ({ ...r, name: x.name, times: x.years.length })))
+      .sort((a, b) => b.times - a.times || a.pos - b.pos)[0] || null;
     const stats = {
-      voters: voters.length, notThisYear: ticked.filter((n) => !voters.includes(n)), votes: totalVotes, songs: now.length,
-      shared: now.filter((e) => e.voters.length > 1).length, top: rows[0] || null,
+      voters: voters.length, noLists: ticked.filter((n) => !voters.includes(n)),
+      latestVoters: ticked.filter((n) => v.lists.has(n + "|" + latest)),
+      votes: now.reduce((a, e) => a + e.votes, 0), songs: now.length,
+      shared: now.filter((e) => e.by.size > 1).length, top: rows[0] || null,
       inT2k: rows.filter((r) => r.real).length, mine: rows.filter((r) => r.key).length,
-      oldest: oldest ? songOut(v.songs.get(oldest.song)) : null, newest: newest ? songOut(v.songs.get(newest.song)) : null,
-      gem, climber, loyal, twins: twins.slice(0, 5), decades,
+      oldest: withYear.slice().sort((a, b) => a.released - b.released)[0] || null,
+      newest: withYear.slice().sort((a, b) => b.released - a.released)[0] || null,
+      gem: rows.find((r) => r.voters.length > 1 && !r.real) || null,
+      climber: rows.filter((r) => r.move?.type === "up").sort((a, b) => b.move.n - a.move.n)[0] || null,
+      loyal: loyal && loyal.times > 1 ? loyal : null, twins: twins.slice(0, 5), decades,
       newSongs: rows.filter((r) => r.move?.type === "new").length, dropped: dropped.length,
       latestT2k: t2k ? t2k.years[last] : null,
     };
-    return { group: { id: grp.id, name: grp.name }, ticked, years, year, prevYear, voters, rows, dropped, stats, people: perPerson, trends: TRENDS };
+    return { ...base, latest, single, prevYears, voters, rows, dropped, stats, people: perPerson, trends: TRENDS };
   });
 })();

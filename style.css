@@ -521,6 +521,13 @@ h3.sub { font-size: 14px; margin: 16px 0 4px; }
 .fr-dot { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--c); color: #fff;
   font-size: 10px; font-weight: 700; letter-spacing: -.2px; flex: none; }
 .fr-dot.free { box-shadow: 0 0 0 2px var(--card), 0 0 0 3px var(--c); }
+.fr-dot { position: relative; }
+.fr-dot sup { position: absolute; top: -5px; right: -6px; min-width: 13px; height: 13px; padding: 0 2px; border-radius: 999px;
+  background: var(--text); color: var(--card); font-size: 9px; line-height: 13px; text-align: center; font-weight: 700; }
+.fr-dots { column-gap: 10px; row-gap: 5px; }
+.fr-more { margin-top: 10px; width: 100%; }
+.fr-years { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 10px; }
+.fr-years .chip { padding: 4px 10px; font-size: 13px; }
 .fr-dots { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
 .fr-dots .fr-dot { width: 20px; height: 20px; font-size: 9px; }
 .fr-info .fr-dot { width: 18px; height: 18px; font-size: 8px; margin-right: 2px; vertical-align: middle; }

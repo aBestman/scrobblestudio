@@ -513,6 +513,10 @@ h3.sub { font-size: 14px; margin: 16px 0 4px; }
 .vote-pend { padding: 10px 12px; border: 2px solid var(--accent); border-radius: var(--radius); font-size: 14px; }
 .vote-pend .hint { margin: 4px 0; }
 .vote-more { margin-top: 12px; }
+.vote-table-preview { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); }
+.vote-map { border-collapse: collapse; width: 100%; font-size: 14px; }
+.vote-map td { padding: 6px 4px; border-top: 1px solid var(--line); vertical-align: middle; }
+.vote-map td:last-child { text-align: right; }
 .vote-more summary { cursor: pointer; font-weight: 600; font-size: 14px; }
 .vote-more textarea { width: 100%; font: inherit; font-size: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; background: var(--bg); color: var(--text); }
 /* Settings: data library progress */

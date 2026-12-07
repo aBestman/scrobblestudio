@@ -78,7 +78,7 @@ function showVotes(st) {
       ${p.lists.map((l) => `
         <details class="vote-list">
           <summary><span class="vote-year">${l.year}</span>
-            ${l.songs ? `<span>${l.songs} songs${l.free ? ` (${l.free} free choice)` : ""} · ${l.inT2k} ever in the Top 2000 · ${l.inScrobbles} in your scrobbles</span>`
+            ${l.songs ? `<span>${l.songs} songs${l.free ? ` (${l.free} free choice)` : ""}${l.source === "table" ? " · from a pasted table" : ""} · ${l.inT2k} ever in the Top 2000 · ${l.inScrobbles} in your scrobbles</span>`
               : `<span class="hint">not read yet</span>`}
             ${l.url ? `<a class="btn ghost small" href="${esc(l.url)}" rel="noopener" title="Opens the NPO page here; tap your bookmark there to come back with the list">Open</a>` : ""}
             <button type="button" class="link-btn" data-act="unlink" data-id="${esc(l.id)}">remove</button></summary>
@@ -174,6 +174,34 @@ $("#votePending").addEventListener("click", async (e) => {
   if (!list) { refreshVotes(); return; }
   importVotes({ payload: list, person: person === "__new" ? null : person, newName: person === "__new" ? card.querySelector(".pend-name").value : null,
     year: card.querySelector(".pend-year").value });
+});
+// Pasted table (Year, Name, Artist, Title): show the names with their years, choose who each one is, import.
+$("#voteTableCheck").addEventListener("click", async () => {
+  const box = $("#voteTablePreview");
+  try {
+    const p = await postVotes("table-preview", { text: $("#voteTable").value });
+    const opts = (n) => `<option value="new"${n.person ? "" : " selected"}>New person "${esc(n.name)}"</option>`
+      + p.people.map((x) => `<option value="${x.id}"${x.id === n.person ? " selected" : ""}>${esc(x.name)}</option>`).join("")
+      + `<option value="skip">Skip</option>`;
+    box.innerHTML = `<p class="hint">${fmt(p.rows)} rows → ${p.lists} lists${p.skipped ? ` (${p.skipped} lines skipped: header or incomplete)` : ""}. Who is who?</p>
+      <table class="vote-map">${p.names.map((n) => `<tr data-name="${esc(n.name.toLowerCase())}"><td><b>${esc(n.name)}</b>
+        <div class="hint">${Object.entries(n.years).map(([y, c]) => `${y}: ${c}`).join(" · ")}</div></td>
+        <td><select class="table-person">${opts(n)}</select></td></tr>`).join("")}</table>
+      <div class="param-row"><button class="btn" id="voteTableImport" type="button">Import lists</button></div>`;
+    box.hidden = false;
+  } catch (e) { box.hidden = true; toast(e.message, 7000); }
+});
+$("#voteTablePreview").addEventListener("click", async (e) => {
+  if (e.target.id !== "voteTableImport") return;
+  const map = Object.fromEntries($$("#voteTablePreview tr[data-name]").map((r) => [r.dataset.name, r.querySelector(".table-person").value]));
+  try {
+    const r = await postVotes("table", { text: $("#voteTable").value, map });
+    const { lists, kept, people } = r.added;
+    toast(`Imported ${lists} list${lists === 1 ? "" : "s"}${people ? ` and ${people} new ${people === 1 ? "person" : "people"}` : ""}`
+      + (kept ? `; ${kept} kept as they were (that person already had a list for that year)` : "") + ".", 8000);
+    $("#voteTable").value = ""; $("#voteTablePreview").hidden = true;
+    showVotes(r);
+  } catch (err) { toast(err.message, 7000); }
 });
 $("#voteSourceRead").addEventListener("click", () => { importVotes({ source: $("#voteSource").value }); $("#voteSource").value = ""; });
 $("#voteBookmarksFile").addEventListener("change", async (e) => {

@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#d51007">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=41">
+  <link rel="stylesheet" href="style.css?v=42">
 </head>
 <body>
   <div class="sticky-top">
@@ -97,6 +97,12 @@
         <p class="hint">Export your browser bookmarks (Chrome: Bookmark manager → ⋮ → Export bookmarks) and pick the file.
           Each folder becomes a person; the vote list links in it become their lists (still to be read with the button).</p>
         <input type="file" id="voteBookmarksFile" accept=".html,.htm,text/html">
+        <h3 class="sub">Paste a table (older editions)</h3>
+        <p class="hint">For years whose vote lists aren't online any more: copy rows with the columns <b>Year, Name,
+          Artist, Title</b> from a spreadsheet and paste them here. Then choose who each name is.</p>
+        <textarea id="voteTable" rows="4" placeholder="2020&#9;Sven&#9;AC/DC&#9;Highway To Hell"></textarea>
+        <div class="param-row"><button class="btn ghost" id="voteTableCheck" type="button">Check table</button></div>
+        <div id="voteTablePreview" class="vote-table-preview" hidden></div>
         <h3 class="sub">Paste page source</h3>
         <p class="hint">On a PC: open <code>view-source:</code> followed by the vote list link, press Ctrl+A, Ctrl+C and paste it here.</p>
         <textarea id="voteSource" rows="3" placeholder="Paste the page source here"></textarea>
@@ -118,11 +124,11 @@
   </main>
 
   <div id="toast" class="toast" hidden></div>
-  <script src="js/engine.js?v=41"></script>
-  <script src="js/engine-top2000.js?v=41"></script>
-  <script src="js/engine-library.js?v=41"></script>
-  <script src="js/engine-votes.js?v=41"></script>
-  <script src="js/nav.js?v=41"></script>
-  <script src="js/settings.js?v=41"></script>
+  <script src="js/engine.js?v=42"></script>
+  <script src="js/engine-top2000.js?v=42"></script>
+  <script src="js/engine-library.js?v=42"></script>
+  <script src="js/engine-votes.js?v=42"></script>
+  <script src="js/nav.js?v=42"></script>
+  <script src="js/settings.js?v=42"></script>
 </body>
 </html>

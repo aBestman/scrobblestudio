@@ -91,7 +91,7 @@
         lists: Object.values(db.lists).filter((l) => l.person === p.id).sort((a, b) => b.year - a.year).map((l) => {
           const m = l.tracks.map(([a, t]) => (pair ? pair(a, t) : { t2k: null, key: null }));
           return {
-            id: l.id, year: l.year, url: l.url, npoName: l.npoName, read: l.read, songs: l.tracks.length,
+            id: l.id, year: l.year, url: l.url, npoName: l.npoName, read: l.read, songs: l.tracks.length, source: l.source || "npo",
             free: l.tracks.filter((t) => t[2]).length,
             inT2k: m.filter((x) => x.t2k).length, inScrobbles: m.filter((x) => x.key).length,
             tracks: l.tracks.map(([artist, title, free], i) => ({ artist, title, free: !!free, t2k: m[i].t2k?.id ?? null, key: m[i].key, plays: m[i].plays || 0 })),
@@ -158,6 +158,67 @@
     return { ...r, ...state() };
   }));
   // body { html }: a bookmarks file exported from the browser. Folder name = person, NPO links inside = lists.
+  // ------------------------------------------------------------------ pasted tables (older editions, from a spreadsheet)
+  // Rows "Year <tab> Name <tab> Artist <tab> Title" (also ";"-separated); a header row is skipped. Each name + year
+  // becomes one list. Same song twice in one list counts once.
+  function parseTable(text) {
+    const groups = new Map();                                // "name|year" -> { name, year, tracks, seen }
+    let rows = 0, skipped = 0;
+    for (const line of String(text || "").split(/\r?\n/)) {
+      if (!line.trim()) continue;
+      const cells = (line.includes("\t") ? line.split("\t") : line.split(";")).map((c) => c.trim().replace(/^"|"$/g, ""));
+      const year = Number(cells[0]);
+      if (cells.length < 4 || !(year >= 1999 && year <= 2100) || !cells[1] || !cells[2] || !cells[3]) { skipped++; continue; }
+      rows++;
+      const name = cells[1], key = name.toLowerCase() + "|" + year;
+      let g = groups.get(key);
+      if (!g) groups.set(key, (g = { name, year, tracks: [], seen: new Set() }));
+      const id = (cells[2] + "\x1f" + cells[3]).toLowerCase();
+      if (!g.seen.has(id)) { g.seen.add(id); g.tracks.push([cells[2], cells[3], 0]); }
+    }
+    return { groups: [...groups.values()], rows, skipped };
+  }
+  const listOf = (person, year) => Object.values(db.lists).find((l) => l.person === person && l.year === year);
+  // body { text }: what's in it, per name (years and songs), and which person has that name already.
+  Engine.route("votes/table-preview", (q, { body }) => answer(async () => {
+    const t = parseTable(body?.text);
+    if (!t.groups.length) fail("No rows found. Paste rows with Year, Name, Artist and Title (copied from a spreadsheet).");
+    const names = new Map();
+    for (const g of t.groups) {
+      let n = names.get(g.name.toLowerCase());
+      if (!n) names.set(g.name.toLowerCase(), (n = { name: g.name, years: {}, songs: 0,
+        person: db.people.find((p) => p.name.toLowerCase() === g.name.toLowerCase())?.id || null }));
+      n.years[g.year] = g.tracks.length; n.songs += g.tracks.length;
+    }
+    return { rows: t.rows, skipped: t.skipped, lists: t.groups.length, names: [...names.values()], people: db.people };
+  }));
+  // body { text, map: { <name lower case>: <person id> | "new" | "skip" } }: save the lists. A person + year that
+  // already has a read list keeps it (that list isn't replaced); an empty one (link not read yet) is filled.
+  Engine.route("votes/table", (q, { body }) => answer(async () => {
+    const t = parseTable(body?.text), map = body?.map || {};
+    let added = 0, kept = 0, people = 0;
+    const created = new Map();
+    for (const g of t.groups) {
+      const want = map[g.name.toLowerCase()];
+      if (!want || want === "skip") continue;
+      let person = want;
+      if (want === "new") {
+        person = created.get(g.name.toLowerCase())
+          || db.people.find((p) => p.name.toLowerCase() === g.name.toLowerCase())?.id;
+        if (!person) { person = newId(); db.people.push({ id: person, name: g.name }); people++; }
+        created.set(g.name.toLowerCase(), person);
+      } else personOf(person);
+      const have = listOf(person, g.year);
+      if (have && have.tracks.length) { kept++; continue; }
+      if (have) delete db.lists[have.id];
+      const id = `table:${person}:${g.year}`;
+      db.lists[id] = { id, person, year: g.year, url: "", npoName: "", tracks: g.tracks, read: Date.now(), source: "table" };
+      added++;
+    }
+    await save();
+    return { added: { lists: added, kept, people }, ...state() };
+  }));
+
   Engine.route("votes/bookmarks", (q, { body }) => answer(async () => {
     const doc = new DOMParser().parseFromString(String(body?.html || ""), "text/html");
     let people = 0, links = 0;

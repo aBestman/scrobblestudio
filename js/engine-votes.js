@@ -33,7 +33,9 @@
   function parseLink(url) {
     const m = String(url || "").trim().match(/^https?:\/\/(?:www\.)?npo\.nl\/luister\/stem\/([^/?#]+)\/inzending\/([A-Za-z0-9-]+)/);
     if (!m) return null;
-    const year = (m[1].match(/(\d{4})(?!.*\d{4})/) || [])[1];      // the last 4 digits: "top-2000-2026" -> 2026
+    // The edition year in the round's name: "…top-2000-2026" -> 2026. "2000" is the list's name, not a year;
+    // 2024's round ("…top-2000") has none, then the year is asked.
+    const year = (m[1].match(/20\d{2}/g) || []).filter((y) => y !== "2000").pop();
     return { url: `https://npo.nl/luister/stem/${m[1]}/inzending/${m[2]}`, id: m[2], year: year ? Number(year) : null, round: m[1] };
   }
 

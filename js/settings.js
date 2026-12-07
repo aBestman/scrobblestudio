@@ -152,7 +152,9 @@ $("#votePeople").addEventListener("click", async (e) => {
 // Year: filled in from the link as soon as you paste it (…/npo-radio-2-top-2000-2026/…).
 $("#votePeople").addEventListener("input", (e) => {
   if (!e.target.matches(".vote-url")) return;
-  const y = (e.target.value.match(/\/[^/]*?(\d{4})\/inzending\//) || [])[1];      // the year at the end of "…top-2000-2026/inzending/"
+  // the year in "…top-2000-2026/inzending/" ("2000" is the list's name; 2024's links have no year: fill it in)
+  const round = (e.target.value.match(/\/stem\/([^/]+)\/inzending\//) || [])[1] || "";
+  const y = (round.match(/20\d{2}/g) || []).filter((x) => x !== "2000").pop();
   if (y) e.target.closest(".vote-add").querySelector(".vote-yr").value = y;
 });
 $("#votePending").addEventListener("change", (e) => {

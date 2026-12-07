@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#d51007">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=42">
+  <link rel="stylesheet" href="style.css?v=43">
 </head>
 <body>
   <div class="sticky-top">
@@ -69,45 +69,17 @@
 
     <section class="card" id="votes">
       <div class="card-head"><h2>5 · Top 2000 vote lists</h2></div>
-      <p class="hint">Your own and your friends' NPO Top 2000 vote lists, per edition. The songs are stored on this device
-        and linked to the Top 2000 lists and your scrobbles.</p>
-
-      <h3 class="sub">1. The "Read vote list" button (once)</h3>
-      <p class="hint">NPO doesn't let other websites read its pages, so the list is read on the NPO page itself by a
-        bookmark. <b>PC:</b> drag this button to your bookmarks bar.
-        <b>Phone:</b> tap "Copy code", bookmark any page, edit that bookmark and replace its address with the code.</p>
-      <div class="param-row">
-        <a class="btn ghost" id="voteBookmarklet" href="#" title="Drag me to your bookmarks bar">📋 Read vote list</a>
-        <button class="btn ghost" id="voteCopyCode" type="button">Copy code</button>
-      </div>
-
-      <h3 class="sub">2. People and their lists</h3>
-      <div class="param-row">
-        <label class="wide">New person <input type="text" id="votePersonName" placeholder="e.g. Sanne"></label>
-        <button class="btn" id="votePersonAdd" type="button">Add person</button>
-      </div>
-      <div id="votePending" class="vote-pending" hidden></div>
+      <p class="hint">Your own and your friends' NPO Top 2000 vote lists, linked to the Top 2000 lists and your scrobbles.
+        They're collected on the PC (<code>tools/votes_builder.py</code>) and published with the app, encrypted. Type the
+        password to load them on this device; the password isn't saved.</p>
+      <p class="hint" id="voteStatus"></p>
+      <form class="param-row" id="voteForm" autocomplete="on">
+        <input type="text" name="username" value="vote lists" autocomplete="username" hidden>
+        <input type="password" id="votePassword" class="vote-pw" autocomplete="current-password" placeholder="Password" required>
+        <button class="btn" id="voteLoad" type="submit">Load</button>
+        <button class="link-btn" id="voteForget" type="button" hidden>remove from this device</button>
+      </form>
       <div id="votePeople" class="vote-people"></div>
-      <p class="hint">To read a list: tap <b>Open</b> next to it, then tap your <b>Read vote list</b> bookmark on the NPO
-        page. You come back here with the list filed under the right person and year.</p>
-
-      <details class="vote-more">
-        <summary>Other ways to add lists</summary>
-        <h3 class="sub">Import a bookmarks folder</h3>
-        <p class="hint">Export your browser bookmarks (Chrome: Bookmark manager → ⋮ → Export bookmarks) and pick the file.
-          Each folder becomes a person; the vote list links in it become their lists (still to be read with the button).</p>
-        <input type="file" id="voteBookmarksFile" accept=".html,.htm,text/html">
-        <h3 class="sub">Paste a table (older editions)</h3>
-        <p class="hint">For years whose vote lists aren't online any more: copy rows with the columns <b>Year, Name,
-          Artist, Title</b> from a spreadsheet and paste them here. Then choose who each name is.</p>
-        <textarea id="voteTable" rows="4" placeholder="2020&#9;Sven&#9;AC/DC&#9;Highway To Hell"></textarea>
-        <div class="param-row"><button class="btn ghost" id="voteTableCheck" type="button">Check table</button></div>
-        <div id="voteTablePreview" class="vote-table-preview" hidden></div>
-        <h3 class="sub">Paste page source</h3>
-        <p class="hint">On a PC: open <code>view-source:</code> followed by the vote list link, press Ctrl+A, Ctrl+C and paste it here.</p>
-        <textarea id="voteSource" rows="3" placeholder="Paste the page source here"></textarea>
-        <div class="param-row"><button class="btn ghost" id="voteSourceRead" type="button">Read pasted list</button></div>
-      </details>
     </section>
     <section class="card">
       <div class="card-head"><h2>6 · Experimental</h2></div>
@@ -124,11 +96,11 @@
   </main>
 
   <div id="toast" class="toast" hidden></div>
-  <script src="js/engine.js?v=42"></script>
-  <script src="js/engine-top2000.js?v=42"></script>
-  <script src="js/engine-library.js?v=42"></script>
-  <script src="js/engine-votes.js?v=42"></script>
-  <script src="js/nav.js?v=42"></script>
-  <script src="js/settings.js?v=42"></script>
+  <script src="js/engine.js?v=43"></script>
+  <script src="js/engine-top2000.js?v=43"></script>
+  <script src="js/engine-library.js?v=43"></script>
+  <script src="js/engine-votes.js?v=43"></script>
+  <script src="js/nav.js?v=43"></script>
+  <script src="js/settings.js?v=43"></script>
 </body>
 </html>

@@ -13,16 +13,16 @@ locations.html        weather locations
 sw.js                 service worker: offline copy of the app files (list + version number)
 style.css             all styling (colours as variables, phone rules in @media blocks)
 data/top2000.json     every Top 2000 edition (built by tools/top2000_import.py)
+data/votes.enc.json   vote lists, encrypted (built by tools/votes_builder.py publish)
 
 js/engine.js          the "server": data in IndexedDB, Last.fm/Spotify/weather fetching, and every
                       answer the pages need, asked as  await api("/api/<route>?…")
 js/engine-top2000.js  engine add-on: Top 2000 lists, matching with your scrobbles, /api/t2k/* routes
 js/engine-library.js  engine add-on: data library (Last.fm tags, covers, durations, bios per artist/album/song),
                       filled in the background; /api/library/* routes, Engine.library.item(kind, key)
-js/engine-votes.js    engine add-on: Top 2000 vote lists per person per edition (Settings → 5). NPO doesn't let
-                      other sites read its pages, so lists come in via the "Read vote list" bookmark (settings.js
-                      readVoteListOnNpo → settings.html#votes=…) or pasted page source; songs linked with
-                      Engine.t2k.pair(artist, title)
+js/engine-votes.js    engine add-on: Top 2000 vote lists (Settings → 5), read-only. Decrypts data/votes.enc.json
+                      with the password (WebCrypto) and keeps it in IndexedDB "votes"; songs linked with
+                      Engine.t2k.pair(artist, title). Built on the PC with tools/votes_builder.py (see below)
 js/nav.js             the side menu (same on every page)
 js/app.js             Scrobbles page, Playlist Studio, page switching, shared helpers ($, esc, fmt, toast, …)
 js/song.js            Deep Dive page (artist ‹ song › album, skyline, year rings)
@@ -93,3 +93,20 @@ curl.exe -s -o list.wiki "https://nl.wikipedia.org/w/index.php?title=Lijst_van_R
 py -I tools\top2000_import.py list.wiki data\top2000.json
 ```
 The script prints a check per edition (2000 entries, no doubles or gaps). Then release as usual.
+
+### Vote lists (stemlijsten): building and publishing
+The vote lists are built on the PC, not in the app. The working database is `ScrobblerStudio/votes-db/votes.json`
+(next to `web`, so it is never in git). Only songs, names, years and the NPO links are kept.
+```powershell
+py -I toolsotes_builder.py table lijst.tsv              # Year, Name, Artist, Title (tab or ;) for old editions
+py -I toolsotes_builder.py whatsapp "Chat.zip"          # NPO links from a WhatsApp export (read in memory, ZIP untouched)
+py -I toolsotes_builder.py url <npo link> <name> [year] # one link
+py -I toolsotes_builder.py fetch                        # read the new links' songs from npo.nl
+py -I toolsotes_builder.py people                       # who has which editions; names seen per person
+py -I toolsotes_builder.py alias "Chat name" Person     # merge names (e.g. a WhatsApp name with the table name)
+py -I toolsotes_builder.py publish                      # asks the password, writes data/votes.enc.json
+```
+Then commit and push `data/votes.enc.json`. On each device: Settings → 5 → password → Update.
+Encryption: AES-256-GCM, key = PBKDF2-SHA256 (600,000 rounds) of the password, random salt and iv per publish.
+The password is never stored, not in the file and not in the app; a forgotten password means publishing again
+with a new one. Each year: `url` (or a new `whatsapp` export) → `fetch` → `people` → `publish`.

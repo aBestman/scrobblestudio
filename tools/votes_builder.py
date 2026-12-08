@@ -360,14 +360,16 @@ def app_data(db):
     return {"v": 1, "updated": datetime.datetime.now().isoformat(timespec="seconds"),
             "people": [{"id": ids[n], "name": n} for n in names], "lists": lists}
 
-def encrypt(obj, password):
+def encrypt(obj, password, salt=None):
+    """salt: kept in the database (db["salt"]), so the same password gives the same key every time and the app can
+    remember the key (not the password) to update by itself. A fresh IV every time keeps each file different."""
     import site                                        # "py -I" skips your own packages folder, where pip put cryptography
     if site.getusersitepackages() not in sys.path:
         sys.path.append(site.getusersitepackages())
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
     from cryptography.hazmat.primitives import hashes
-    salt, iv = os.urandom(16), os.urandom(12)
+    salt, iv = (salt or os.urandom(16)), os.urandom(12)
     key = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=ITERATIONS).derive(password.encode("utf-8"))
     data = AESGCM(key).encrypt(iv, json.dumps(obj, ensure_ascii=False).encode("utf-8"), None)   # ciphertext + tag
     b64 = lambda b: base64.b64encode(b).decode("ascii")
@@ -393,10 +395,13 @@ def cmd_publish(out=None, password_env=None):
             sys.exit("Use at least 10 characters (the file is public on GitHub, only the password protects it).")
         if getpass.getpass("Same password again: ") != password:
             sys.exit("The passwords don't match.")
+    if not db.get("salt"):                             # once: the database's own salt (see encrypt)
+        db["salt"] = base64.b64encode(os.urandom(16)).decode("ascii")
+        save(db)
     data = app_data(db)
     out = Path(out) if out else DEFAULT_OUT
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(encrypt(data, password)), encoding="utf-8")
+    out.write_text(json.dumps(encrypt(data, password, base64.b64decode(db["salt"]))), encoding="utf-8")
     print(f"Published {len(data['lists'])} lists of {len(data['people'])} people to {out}")
     print("Now commit and push it (tools/release.ps1 first); in the app: Settings > Vote lists > Update.")
 

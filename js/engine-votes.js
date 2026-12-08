@@ -3,7 +3,8 @@
 // published as data/votes.enc.json, encrypted (AES-256-GCM, key from your password with PBKDF2-SHA256). The app
 // only reads that file: with the password it is decrypted here and kept on this device (IndexedDB "votes");
 // the password itself is never stored. Each song is linked to the Top 2000 lists and your scrobbles (Engine.t2k.pair).
-// Routes: votes/state · votes/remote (is a newer file published?) · votes/sync (body { password }) · votes/forget
+// Routes: votes/state · votes/remote (is a newer file published?) · votes/sync (body { password, remember }) ·
+// votes/auto (load a newer file with the remembered key) · votes/remembered · votes/forget (also the key)
 (() => {
   const Engine = window.Engine;
   const { fail } = Engine;
@@ -29,12 +30,16 @@
     return f;
   }
   const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-  async function decrypt(f, password) {
+  // The key from the password and the file's salt. Not extractable: kept on this device (when asked) it can only
+  // decrypt, it can't be read back out. The builder keeps the salt the same, so a remembered key opens later files.
+  async function keyFor(f, password) {
     const iterations = Number(f.iterations);
     if (!(iterations >= 100000 && iterations <= 10000000)) fail("This vote list file looks damaged.");
     const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
-    const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: bytes(f.salt), iterations, hash: "SHA-256" },
+    return crypto.subtle.deriveKey({ name: "PBKDF2", salt: bytes(f.salt), iterations, hash: "SHA-256" },
       base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  }
+  async function decrypt(f, key) {
     let plain;
     try { plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes(f.iv) }, key, bytes(f.data)); }
     catch { fail("Wrong password."); }                           // GCM checks the data: a wrong key never "half works"
@@ -72,16 +77,36 @@
     if (!f) return { published: false };
     return { published: true, updated: f.updated, newer: !db || String(f.updated) > String(db.updated) };
   });
-  Engine.route("votes/sync", async (q, { body }) => {
-    const password = String(body?.password || "");
-    if (!password) fail("Type the password first.");
-    const f = (await remoteFile()) || fail("No vote lists have been published yet.");
-    const d = await decrypt(f, password);
+  const store = async (f, d) => {
     const db = { v: 1, updated: d.updated || f.updated, people: d.people, lists: d.lists };
     await Engine.db.set("votes", db);
     tellOtherTabs();
     await Engine.t2k?.ready();
-    return state(db);
+    return db;
+  };
+  // body { password, remember }: remember = keep the key on this device, so newer files load by themselves (votes/auto).
+  Engine.route("votes/sync", async (q, { body }) => {
+    const password = String(body?.password || "");
+    if (!password) fail("Type the password first.");
+    const f = (await remoteFile()) || fail("No vote lists have been published yet.");
+    const key = await keyFor(f, password);
+    const d = await decrypt(f, key);
+    if (body?.remember) await Engine.db.set("votesKey", { salt: f.salt, iterations: Number(f.iterations), key });
+    else await Engine.db.set("votesKey", null);
+    const db = await store(f, d);
+    return { ...state(db), remembered: !!body?.remember };
   });
-  Engine.route("votes/forget", async () => { await Engine.db.set("votes", null); tellOtherTabs(); return state(null); });
+  // A newer published file, opened with the remembered key: { updated: true, at } · { updated: false, why }.
+  Engine.route("votes/auto", async () => {
+    const k = await Engine.db.get("votesKey");
+    if (!k?.key) return { updated: false, why: "no key" };
+    const [f, db] = await Promise.all([remoteFile(), load()]);
+    if (!f) return { updated: false, why: "none published" };
+    if (db && String(f.updated) <= String(db.updated)) return { updated: false, why: "up to date" };
+    if (f.salt !== k.salt || Number(f.iterations) !== k.iterations) return { updated: false, why: "new password" };
+    try { await store(f, await decrypt(f, k.key)); } catch { return { updated: false, why: "key no longer fits" }; }
+    return { updated: true, at: f.updated };
+  });
+  Engine.route("votes/remembered", async () => ({ remembered: !!(await Engine.db.get("votesKey"))?.key }));
+  Engine.route("votes/forget", async () => { await Engine.db.set("votes", null); await Engine.db.set("votesKey", null); tellOtherTabs(); return state(null); });
 })();

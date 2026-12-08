@@ -74,6 +74,8 @@ function showVotes(st, remote) {
 let voteRemote = null;
 async function refreshVotes(checkRemote) {
   try {
+    if (checkRemote) $("#voteRemember").checked = (await api("/api/votes/remembered").catch(() => ({}))).remembered || false;
+    if (checkRemote &&(await api("/api/votes/auto").catch(() => ({}))).updated) toast("Vote lists updated to the newest version.", 5000);
     if (checkRemote) voteRemote = await api("/api/votes/remote").catch(() => voteRemote);
     showVotes(await api("/api/votes/state"), voteRemote);
   } catch (e) { $("#voteStatus").textContent = e.message; }
@@ -83,11 +85,11 @@ $("#voteForm").addEventListener("submit", async (e) => {
   const btn = $("#voteLoad"), pw = $("#votePassword");
   btn.disabled = true; $("#voteStatus").textContent = "Unlocking…";
   try {
-    const st = await api("/api/votes/sync", { method: "POST", body: JSON.stringify({ password: pw.value }) });
+    const st = await api("/api/votes/sync", { method: "POST", body: JSON.stringify({ password: pw.value, remember: $("#voteRemember").checked }) });
     pw.value = "";
     voteRemote = await api("/api/votes/remote").catch(() => null);
     showVotes(st, voteRemote);
-    toast(`Loaded: ${st.people.length} people, ${st.lists} vote lists.`, 5000);
+    toast(`Loaded: ${st.people.length} people, ${st.lists} vote lists.${st.remembered ? " Newer versions now load by themselves." : ""}`, 5000);
   } catch (err) { toast(err.message, 6000); refreshVotes(false); }
   btn.disabled = false;
 });

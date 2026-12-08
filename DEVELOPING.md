@@ -103,9 +103,16 @@ those years; songs with who voted in which year, Top 2000 facts, per-voter numbe
 with a password. One PBKDF2-SHA256 step (600k, fixed salt) gives 64 bytes: a hash of the first half is the file
 name `share/<id>.json`, the second half the AES-GCM key. So **each password opens its own list** on the same page,
 and the file names give nothing away. `shareKey()` in engine-friends.js and share/share.js must stay the same.
-- Publish: the app saves `<id>.json` in Downloads → move it into `share/`, commit, push. Same password again =
-  same file name, so it replaces the old version. To take a list offline: delete its file and push.
+- Publish: the app saves `<id>.json` straight into `share/` when that folder is linked on the Friends2000 page
+  (File System Access, Chrome/Edge; handle in IndexedDB "shareDir"), else in Downloads (then move it into `share/`).
+  Then `powershell -File tools\publish-shares.ps1` commits + pushes every new/changed/removed `share/*.json` and waits
+  until GitHub Pages serves them. Same password again = same file name, so it replaces the old version. To take a
+  list offline: delete its file and run the script.
 - The app remembers which shares it made (IndexedDB "shares", no passwords) and checks whether each is online.
+  "Keep it up to date on this device" (on by default) also keeps that share's AES key there (a non-extractable
+  CryptoKey, not the password); route `friends/refresh` then remakes every such share made from older vote lists
+  (it opens Friends2000 → saves into the linked folder, or offers a "Save them" button when the browser wants
+  permission first). Shares without a kept key show "older vote lists" until they're made again.
 - The share page ranks the list itself from the votes (same rules as `ballot()` in engine-friends.js), so its year
   chips work. Friends can tick "Remember on this device" (keeps the derived key in localStorage; "Lock" forgets it).
 - Three views (#lijst, #stemmers, #stats): a bottom tab bar on phones, a rail on the left from 760px. De lijst = cards
@@ -134,15 +141,27 @@ The script prints a check per edition (2000 entries, no doubles or gaps). Then r
 The vote lists are built on the PC, not in the app. The working database is `ScrobblerStudio/votes-db/votes.json`
 (next to `web`, so it is never in git). Only songs, names, years and the NPO links are kept.
 ```powershell
-py -I toolsotes_builder.py table lijst.tsv              # Year, Name, Artist, Title (tab or ;) for old editions
-py -I toolsotes_builder.py whatsapp "Chat.zip"          # NPO links from a WhatsApp export (read in memory, ZIP untouched)
-py -I toolsotes_builder.py url <npo link> <name> [year] # one link
-py -I toolsotes_builder.py fetch                        # read the new links' songs from npo.nl
-py -I toolsotes_builder.py people                       # who has which editions; names seen per person
-py -I toolsotes_builder.py alias "Chat name" Person     # merge names (e.g. a WhatsApp name with the table name)
-py -I toolsotes_builder.py publish                      # asks the password, writes data/votes.enc.json
+py -I tools\votes_builder.py table lijst.tsv              # Year, Name, Artist, Title (tab or ;) for old editions
+py -I tools\votes_builder.py whatsapp "Chat.zip"          # NPO links from a WhatsApp export (read in memory, ZIP untouched)
+py -I tools\votes_builder.py url <npo link> <name> [year] # one link
+py -I tools\votes_builder.py fetch                        # read the new links' songs from npo.nl (+ duplicate check)
+py -I tools\votes_builder.py people                       # who has which editions; names seen per person
+py -I tools\votes_builder.py alias "Chat name" Person     # merge names (e.g. a WhatsApp name with the table name)
+py -I tools\votes_builder.py dupes                        # songs spelled more than one way (the app would count them twice)
+py -I tools\votes_builder.py same "Wrong|Title" "Right|Title"   # rewrite a spelling, now and in later lists
+py -I tools\votes_builder.py different "A|Title" "B|Title"      # two real songs: stop warning
+py -I tools\votes_builder.py publish                      # duplicate check, asks the password, writes data/votes.enc.json
 ```
-Then commit and push `data/votes.enc.json`. On each device: Settings → Top 2000 vote lists → password → Update.
-Encryption: AES-256-GCM, key = PBKDF2-SHA256 (600,000 rounds) of the password, random salt and iv per publish.
-The password is never stored, not in the file and not in the app; a forgotten password means publishing again
-with a new one. Each year: `url` (or a new `whatsapp` export) → `fetch` → `people` → `publish`.
+**The whole round in one go** (after `fetch`, `same`, a rename, ...):
+```powershell
+powershell -File tools\publish-votes.ps1
+```
+It publishes (password typed in the terminal), pushes `data/votes.enc.json`, waits until it's online, opens
+Friends2000 (which loads it with the remembered key and remakes the kept-up-to-date shares into `share/`), then runs
+`publish-shares.ps1`. `-SkipPublish` starts after the publish step. One-time setup on the PC: Settings → vote lists
+→ "Remember on this device"; Friends2000 → link the share folder; make each share once with "Keep it up to date".
+Encryption: AES-256-GCM, key = PBKDF2-SHA256 (600,000 rounds) of the password with the database's own salt
+(votes.json "salt", made once, so the same password gives the same key and the app can remember the key), fresh iv
+per publish. The password is never stored; "Remember on this device" keeps only the derived, non-extractable key
+(IndexedDB "votesKey"; "remove from this device" forgets it). A new password means a new key: type it once in Settings.
+Each year: `url` (or a new `whatsapp` export) → `fetch` → `people` → `publish-votes.ps1`.

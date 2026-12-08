@@ -35,6 +35,10 @@ const yearsText = (ys) => (ys.length > 2 && ys[ys.length - 1] - ys[0] === ys.len
   : ys.length > 3 ? `${ys[0]}–${ys[ys.length - 1]} (${ys.length} years)` : ys.join(", "));
 
 async function loadFriends() {
+  // A newer published vote file opens by itself when its key is remembered (Settings → vote lists); the shares
+  // kept up to date here are then remade too (frAutoShares, after the list is drawn).
+  const auto = await api("/api/votes/auto").catch(() => ({}));
+  if (auto.updated) toast("Vote lists updated to the newest version.", 5000);
   try {
     fr.state = await api("/api/friends/state");
   } catch (e) { $("#frGroups").innerHTML = `<p class="hint">${esc(e.message)}</p>`; return; }
@@ -47,6 +51,7 @@ async function loadFriends() {
   $("#frBody").hidden = false;
   drawGroups();
   await frList();
+  frAutoShares();
 }
 window.loadFriends = loadFriends;
 // From other pages (e.g. a friend's circle on the Top 2000 page): open Friends2000 on that person's votes.
@@ -375,17 +380,29 @@ function frShareDefaults(d) {
 async function frShares() {
   let r;
   try { r = await api("/api/friends/shares"); } catch { return; }
+  const dir = await shareDirGet(), dirOk = !!(await shareDirReady(false));
   const when = (iso) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
   const state = { same: ["ok", "online"], other: ["warn", "another version is online"], missing: ["wait", "not online yet"] };
-  $("#frShares").innerHTML = r.shares.length ? `<h3 class="sub">Made on this device</h3><ul class="fr-sharelist">${r.shares.map((x) => {
+  const waiting = frRefreshed?.files.length || 0;
+  const folder = `<p class="hint fr-shdir">${dir ? `Share files are saved in the <b>${esc(dir.name)}</b> folder${dirOk ? "" : " (the browser asks for permission again on the next save)"}.
+      <button type="button" class="link-btn" data-linkdir="1">change</button> <button type="button" class="link-btn" data-unlinkdir="1">use downloads</button>`
+    : `Share files go to your downloads. <button type="button" class="link-btn" data-linkdir="1">Save them straight into the website's share folder…</button>`}</p>`;
+  $("#frShares").innerHTML = folder + (waiting ? `<p class="msg"><b>${waiting} share${waiting === 1 ? " was" : "s were"} remade with the newest vote lists.</b>
+      <button type="button" class="btn" data-saverefresh="1">Save ${waiting === 1 ? "it" : "them"}</button></p>` : "")
+    + (r.shares.length ? `<h3 class="sub">Made on this device</h3><ul class="fr-sharelist">${r.shares.map((x) => {
     const [cls, txt] = state[x.online] || ["", "can't check (offline?)"];
-    return `<li><b>${esc(x.title)}</b> <span class="fr-shstate ${cls}">${txt}</span><br>
+    const keep = x.auto ? `<span class="fr-shstate ok" title="Remade by itself when the vote lists change">kept up to date</span>`
+      : x.stale ? `<span class="fr-shstate warn" title="Made from older vote lists. Make it again with the same password (and “Keep it up to date” on) to have it remade by itself from now on.">older vote lists</span>` : "";
+    return `<li><b>${esc(x.title)}</b> <span class="fr-shstate ${cls}">${txt}</span> ${keep}<br>
       <small class="hint">${esc(x.group)} · ${x.all ? "all years" : yearsText(x.years)} · ${x.songs} songs · ${x.voters} voters · made ${when(x.made)} · file ${esc(x.id)}.json</small>
       <button type="button" class="link-btn" data-forget="${esc(x.id)}" title="Forget it here (the file online stays until it's removed from share/)">forget</button></li>`;
   }).join("")}</ul><p class="hint">Link for friends: <a href="${esc(shareLink())}" target="_blank" rel="noopener">${esc(shareLink())}</a>
-    <button type="button" class="link-btn" data-copylink="1">copy</button></p>` : "";
+    <button type="button" class="link-btn" data-copylink="1">copy</button></p>` : "");
 }
 $("#frShares").addEventListener("click", async (e) => {
+  if (e.target.closest("[data-linkdir]")) return linkShareDir();
+  if (e.target.closest("[data-unlinkdir]")) { await window.Engine.db.set("shareDir", null); return frShares(); }
+  if (e.target.closest("[data-saverefresh]")) return frAutoShares(true);
   const f = e.target.closest("[data-forget]");
   if (f && confirm("Forget this share on this device? The file online stays until it's removed from share/ on the website.")) {
     await api("/api/friends/shares", { method: "POST", body: JSON.stringify({ forget: f.dataset.forget }) }).catch(() => {});
@@ -393,6 +410,62 @@ $("#frShares").addEventListener("click", async (e) => {
   }
   if (e.target.closest("[data-copylink]")) { try { await navigator.clipboard.writeText(shareLink()); toast("Link copied"); } catch { toast(shareLink(), 8000); } }
 });
+// ---- where share files go: straight into the website's share folder on this PC (linked once; Chrome/Edge), else
+// your downloads. The folder handle is kept in this device's storage; the browser may ask again for permission
+// after a restart (one click), unless you allowed it "on every visit".
+const shareDirGet = () => window.Engine.db.get("shareDir").catch(() => null);
+async function shareDirReady(ask) {
+  const h = await shareDirGet();
+  if (!h?.queryPermission) return null;
+  let p = await h.queryPermission({ mode: "readwrite" });
+  if (p !== "granted" && ask) p = await h.requestPermission({ mode: "readwrite" }).catch(() => "denied");
+  return p === "granted" ? h : null;
+}
+// Saves one file: "folder" (written into the linked share folder), "download", or null (no permission; ask=false).
+async function saveShareFile(name, text, { ask = true, fallback = true } = {}) {
+  const dir = await shareDirReady(ask);
+  if (dir) {
+    const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
+    await w.write(text); await w.close();
+    return "folder";
+  }
+  if (!fallback) return null;
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([text], { type: "application/json" })), download: name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  return "download";
+}
+async function linkShareDir() {
+  if (!window.showDirectoryPicker) { toast("This browser can't save into a folder: use Chrome or Edge on a PC. Files go to your downloads.", 7000); return; }
+  let h;
+  try { h = await window.showDirectoryPicker({ id: "ss-share", mode: "readwrite" }); } catch { return; }
+  let ok = h.name === "share";
+  try { await h.getFileHandle("index.html"); } catch { ok = false; }
+  if (!ok && !confirm(`“${h.name}” doesn't look like the website's share folder (web\\share, with index.html in it). Use it anyway?`)) return;
+  await window.Engine.db.set("shareDir", h);
+  toast(`Share files now go to the “${h.name}” folder.`, 5000);
+  frShares();
+}
+// After the vote lists changed: remake the shares kept up to date here and save them. Without permission for the
+// folder yet (needs a click), a button offers to do it.
+let frRefreshed = null;
+async function frAutoShares(click = false) {
+  const r = frRefreshed || await api("/api/friends/refresh", { method: "POST", body: "{}" }).catch(() => null);
+  if (!r?.files.length) { frRefreshed = null; return; }
+  frRefreshed = r;
+  const saved = [];
+  for (const f of r.files) {
+    const how = await saveShareFile(f.name, f.file, { ask: click, fallback: click }).catch(() => null);
+    if (!how) break;
+    saved.push(f.id);
+  }
+  if (saved.length) {
+    await api("/api/friends/refresh", { method: "POST", body: JSON.stringify({ commit: saved }) });
+    toast(`Remade ${saved.length} share${saved.length === 1 ? "" : "s"} with the newest vote lists${(await shareDirReady(false)) ? " (saved in the share folder)" : " (in your downloads)"}.`, 6000);
+  }
+  frRefreshed = saved.length === r.files.length ? null : { ...r, files: r.files.filter((f) => !saved.includes(f.id)) };
+  frShares();
+}
 $("#frShMake").addEventListener("click", async () => {
   const d = fr.data, msg = $("#frShMsg"), btn = $("#frShMake");
   if (!d?.rows.length) return;
@@ -404,15 +477,14 @@ $("#frShMake").addEventListener("click", async () => {
   msg.className = "msg"; msg.textContent = "";
   try {
     const r = await api("/api/friends/share", { method: "POST", body: JSON.stringify({ group: d.group.id, years: d.all ? [] : d.years,
-      title: $("#frShTitle").value, playlist: $("#frShPlaylist").value, password: pw }) });
-    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([r.file], { type: "application/json" })), download: r.name });
-    document.body.append(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      title: $("#frShTitle").value, playlist: $("#frShPlaylist").value, password: pw, keep: $("#frShKeep").checked }) });
+    const how = await saveShareFile(r.name, r.file);
     $("#frShPw").value = $("#frShPw2").value = "";
     msg.className = "msg ok";
-    msg.innerHTML = `<b>Saved ${esc(r.name)}</b> (${fmt(r.share.songs)} songs) in your downloads.`
+    msg.innerHTML = `<b>Saved ${esc(r.name)}</b> (${fmt(r.share.songs)} songs) ${how === "folder" ? "in the share folder" : "in your downloads"}.`
       + (r.replaced ? `<br>This password was already used for “${esc(r.replaced.title)}”: this file replaces that one.` : "")
-      + `<br>Next: put it in the <code>share</code> folder of the website and push it (or ask Claude), then send friends the link and the password.`;
+      + (r.share.auto ? "<br>Kept up to date: when the vote lists change, it's remade by itself here." : "")
+      + `<br>Next: ${how === "folder" ? "push it (<code>tools\\publish-shares.ps1</code>, or ask Claude)" : "put it in the <code>share</code> folder of the website and push it (or ask Claude)"}, then send friends the link and the password.`;
   } catch (e) { msg.className = "msg err"; msg.textContent = e.message; }
   btn.disabled = false; btn.textContent = "Make share file";
   frShares();

@@ -8,9 +8,9 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=74">
+  <link rel="stylesheet" href="style.css?v=76">
   <!-- Chart.js 4.4.1 (official npm release), stored in this repository so no outside code runs in the app -->
-  <script src="js/chart.umd.min.js?v=74"></script>
+  <script src="js/chart.umd.min.js?v=76"></script>
 </head>
 <body>
   <div class="sticky-top">
@@ -403,6 +403,7 @@
               <label class="fr-field"><span>Spotify playlist link <small>(optional)</small></span> <input type="url" id="frShPlaylist" placeholder="https://open.spotify.com/playlist/…"></label>
               <label class="fr-field"><span>Password <small>(10+ characters; a short sentence works well)</small></span> <input type="password" id="frShPw" autocomplete="new-password"></label>
               <label class="fr-field">Password again <input type="password" id="frShPw2" autocomplete="new-password"></label>
+              <label class="fr-field fr-check" title="Keeps a key made from the password (not the password itself) on this device, so the share is remade by itself whenever the vote lists change."><input type="checkbox" id="frShKeep" checked> Keep it up to date on this device</label>
               <button type="button" class="btn" id="frShMake">Make share file</button>
               <div class="msg" id="frShMsg"></div>
               <div id="frShares"></div>
@@ -510,17 +511,18 @@
   </div>
 
   <div id="toast" class="toast" hidden></div>
-  <script src="js/engine.js?v=74"></script>
-  <script src="js/engine-tidy.js?v=74"></script>
-  <script src="js/engine-top2000.js?v=74"></script>
-  <script src="js/engine-library.js?v=74"></script>
-  <script src="js/engine-friends.js?v=74"></script>
-  <script src="js/nav.js?v=74"></script>
-  <script src="js/app.js?v=74"></script>
-  <script src="js/race.js?v=74"></script>
-  <script src="js/song.js?v=74"></script>
-  <script src="js/top2000.js?v=74"></script>
-  <script src="js/friends.js?v=74"></script>
-  <script src="js/songlab.js?v=74"></script>
+  <script src="js/engine.js?v=76"></script>
+  <script src="js/engine-tidy.js?v=76"></script>
+  <script src="js/engine-top2000.js?v=76"></script>
+  <script src="js/engine-library.js?v=76"></script>
+  <script src="js/engine-votes.js?v=76"></script>
+  <script src="js/engine-friends.js?v=76"></script>
+  <script src="js/nav.js?v=76"></script>
+  <script src="js/app.js?v=76"></script>
+  <script src="js/race.js?v=76"></script>
+  <script src="js/song.js?v=76"></script>
+  <script src="js/top2000.js?v=76"></script>
+  <script src="js/friends.js?v=76"></script>
+  <script src="js/songlab.js?v=76"></script>
 </body>
 </html>

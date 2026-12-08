@@ -559,6 +559,8 @@ h3.sub { font-size: 14px; margin: 16px 0 4px; }
 .fr-side { display: grid; gap: 16px; }
 .fr-field { display: grid; gap: 4px; font-size: 13px; color: var(--muted); margin: 8px 0; }
 .fr-field input, .fr-field select { font-size: 15px; }
+.fr-field.fr-check { display: flex; align-items: center; gap: 8px; }
+.fr-field.fr-check input { width: auto; }
 .fr-spotify .btn { width: 100%; margin-top: 6px; }
 .fr-dropped { margin-top: 12px; }
 .fr-dropped summary { cursor: pointer; font-weight: 600; font-size: 14px; }

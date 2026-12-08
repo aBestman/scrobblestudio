@@ -297,38 +297,71 @@
     };
   }
   const loadShares = async () => (await Engine.db.get("shares")) || [];
-  // body { group, years: [..] (empty = all), title, playlist, password } -> { id, name, file (text), share }
+  const votesStamp = async () => (await Engine.db.get("votes"))?.updated || null;
+  // One encrypted share file from its settings: { groupId, asked (years; [] = all), title, playlist } and the key.
+  async function buildShare(cfg, id, key) {
+    const st = await window.api("/api/friends/state");
+    const d = await window.api("/api/friends/list?" + new URLSearchParams({ group: cfg.groupId || "", years: (cfg.asked || []).join(",") }));
+    if (!d.rows.length) fail("The list is empty: tick some people first.");
+    const title = cfg.title || `${d.group.name} · Top 2000 votes`;
+    const plain = new TextEncoder().encode(JSON.stringify(snapshot(d, st, title, cfg.playlist)));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const data = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, plain));
+    const made = new Date().toISOString();
+    const file = JSON.stringify({ v: 1, made, cipher: "AES-256-GCM", kdf: "PBKDF2-SHA256", iv: b64(iv), data: b64(data) });
+    const share = { id, title, group: d.group.name, groupId: d.group.id, asked: cfg.asked || [], playlist: cfg.playlist || null,
+      years: d.years, all: d.all, songs: d.rows.length, voters: d.voters.length, made, votes: await votesStamp() };
+    return { id, name: id + ".json", file, share };
+  }
+  // body { group, years: [..] (empty = all), title, playlist, password, keep } -> { id, name, file (text), share }
+  // keep: remember this share's key on this device (not the password), so friends/refresh can remake it by itself
+  // whenever the vote lists change.
   Engine.route("friends/share", async (q, { body }) => {
     const b = body || {}, password = String(b.password || "").trim();
     if (password.length < 10) fail("Use a password of at least 10 characters (a short sentence works well).");
     const playlist = String(b.playlist || "").trim();
     if (playlist && !/^https:\/\/open\.spotify\.com\//.test(playlist)) fail("The playlist link should start with https://open.spotify.com/");
-    const st = await window.api("/api/friends/state");
-    const d = await window.api("/api/friends/list?" + new URLSearchParams({ group: b.group || "", years: (b.years || []).join(",") }));
-    if (!d.rows.length) fail("The list is empty: tick some people first.");
-    const title = String(b.title || "").trim() || `${d.group.name} · Top 2000 votes`;
-    const plain = new TextEncoder().encode(JSON.stringify(snapshot(d, st, title, playlist)));
     const { id, key } = await shareKey(password);
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const data = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, plain));
-    const made = new Date().toISOString();
-    const file = JSON.stringify({ v: 1, made, cipher: "AES-256-GCM", kdf: "PBKDF2-SHA256", iv: b64(iv), data: b64(data) });
-    const share = { id, title, group: d.group.name, years: d.years, all: d.all, songs: d.rows.length, voters: d.voters.length, made };
+    const r = await buildShare({ groupId: b.group || "", asked: b.years || [], title: String(b.title || "").trim(), playlist }, id, key);
+    if (b.keep) r.share.key = key;
     const old = await loadShares(), replaced = old.find((x) => x.id === id) || null;   // same password as before
-    await Engine.db.set("shares", [share, ...old.filter((x) => x !== replaced)]);
-    return { id, name: id + ".json", file, share, replaced };
+    await Engine.db.set("shares", [r.share, ...old.filter((x) => x !== replaced)]);
+    return { ...r, share: { ...r.share, key: undefined, auto: !!b.keep }, replaced: replaced && { ...replaced, key: undefined } };
   });
-  // The shares made on this device (no passwords), and whether each is online (and that version).
+  // Remakes every share whose key is kept here and that was made from older vote lists (all of them with
+  // { all: true }). -> { files: [{ id, name, file, title }], skipped: [title] (stale, no key kept) }.
+  // Nothing is noted until the files are saved: then { commit: [id, ...] } marks those as up to date.
+  const pending = new Map();
+  Engine.route("friends/refresh", async (q, { body }) => {
+    const list = await loadShares();
+    if (body?.commit) {
+      const done = list.map((x) => (body.commit.includes(x.id) && pending.has(x.id) ? { ...pending.get(x.id), key: x.key } : x));
+      body.commit.forEach((id) => pending.delete(id));
+      await Engine.db.set("shares", done);
+      return { saved: body.commit.length };
+    }
+    const now = await votesStamp(), files = [], skipped = [];
+    for (const x of list) {
+      if (!x.key) { if (x.votes !== now) skipped.push(x.title); continue; }
+      if (!body?.all && x.votes === now) continue;
+      const r = await buildShare(x, x.id, x.key);
+      pending.set(x.id, r.share);
+      files.push({ id: r.id, name: r.name, file: r.file, title: r.share.title });
+    }
+    return { files, skipped };
+  });
+  // The shares made on this device (no passwords or keys), and whether each is online (and that version).
   Engine.route("friends/shares", async (q, { method, body }) => {
     let list = await loadShares();
     if (method === "POST" && body?.forget) { list = list.filter((x) => x.id !== body.forget); await Engine.db.set("shares", list); }
+    const now = await votesStamp();
     return { shares: await Promise.all(list.map(async (x) => {
       let online = null;
       try {
         const res = await fetch(`share/${x.id}.json`, { cache: "no-store" });
         online = res.ok ? ((await res.json()).made === x.made ? "same" : "other") : res.status === 404 ? "missing" : null;
       } catch {}
-      return { ...x, online };
+      return { ...x, key: undefined, auto: !!x.key, stale: x.votes !== now, online };
     })) };
   });
 })();

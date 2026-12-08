@@ -12,7 +12,12 @@ Commands (run from anywhere):
   py tools/votes_builder.py fetch                         read every link that isn't read yet from npo.nl
   py tools/votes_builder.py alias NAME PERSON             NAME (as in a chat or table) is PERSON
   py tools/votes_builder.py people                        who's in it, per year
-  py tools/votes_builder.py publish [OUT]                 encrypt for the app (asks for the password)
+  py tools/votes_builder.py dupes                         songs that look like the same song spelled differently
+  py tools/votes_builder.py same "ARTIST|TITLE" "ARTIST|TITLE"       the first is the second: rewrite it (and
+                                                          every later list that spells it the first way)
+  py tools/votes_builder.py different "ARTIST|TITLE" "ARTIST|TITLE"  not the same song: stop warning about it
+  py tools/votes_builder.py publish [OUT]                 encrypt for the app (asks for the password; checks
+                                                          for duplicates first)
 
 WhatsApp exports are read in memory only: nothing is unpacked to disk, and only the vote list links (with
 who shared them and the edition year) are kept. Only first names are kept ("Hanneke Ooms" -> "Hanneke"). Links to the old vote site (stem.nporadio2.nl, 2019-2023)
@@ -120,6 +125,7 @@ def cmd_table(path):
         db["lists"][lid] = {"id": lid, "who": who, "year": year, "source": "table", "status": "read",
                             "tracks": g["tracks"], "url": "", "npo_name": "", "fetched": None}
         added += 1
+    apply_fixes(db)
     save(db)
     print(f"{rows} rows ({skipped} skipped) -> {len(groups)} lists, {added} new.")
 
@@ -199,6 +205,13 @@ def cmd_fetch():
             print(f"  {n}/{len(todo)} {l['who']} {l['year']}: FAILED ({e})")
         save(db)
         time.sleep(1.0)                                # be gentle with npo.nl
+    fixed = apply_fixes(db)
+    save(db)
+    if fixed:
+        print(f"{fixed} songs spelled the known wrong way: rewritten.")
+    d = find_dupes(db)
+    if d:
+        print(f"\n{len(d)} songs may be spelled in more than one way: see 'dupes'.")
 
 
 # ------------------------------------------------------------------ names
@@ -221,6 +234,116 @@ def cmd_people():
             for l in people[name][y]:
                 state = f"{len(l['tracks'])} songs" if l["status"] == "read" else l["status"]
                 print(f"    {y}  {l['source']:5}  {state}")
+
+
+# ------------------------------------------------------------------ duplicate songs
+# The app counts a song once when artist + title match after the same clean-up as below (or when both pair with the
+# same Top 2000 song). Different spellings ("Reptillia", "Blof" vs "BLØF", "Nick Cave" vs "Nick Cave & The Bad
+# Seeds") would count as two songs. db["songs"] = {"fix": {key: [artist, title]}, "different": [[key, key]]}:
+# "fix" rewrites a spelling (now and in every list read later), "different" silences a warning for two real songs.
+import difflib, unicodedata
+
+def _fold(s):
+    s = unicodedata.normalize("NFD", str(s or ""))
+    return "".join(c for c in s if not unicodedata.combining(c)).lower()
+
+def plain(s):
+    """Same clean-up as the app (engine-friends.js plain): no accents/case/brackets/" - remaster"/punctuation/"the"."""
+    s = re.sub(r"\s*[(\[][^)\]]*[)\]]", " ", _fold(s))
+    s = re.sub(r"\s+[-–]\s+.*$", "", s).replace("&", " and ")
+    s = re.sub(r"[^a-z0-9]+", " ", s).strip()
+    return re.sub(r"^the ", "", s)
+
+def song_key(artist, title):
+    return plain(artist) + "|" + plain(title)
+
+def _artists(a):
+    parts = re.split(r"\s*(?:,|&|\+|\bfeat\.?|\bft\.?|\bfeaturing\b|\bwith\b|\bmet\b|\band\b|\ben\b|\bx\b|\bvs\.?)\s*",
+                     re.sub(r"[()\[\]]", " ", _fold(a)))
+    return {re.sub(r"^the ", "", re.sub(r"[^a-z0-9]+", " ", p).strip()) for p in parts if p.strip()} - {""}
+
+def songs_cfg(db):
+    return db.setdefault("songs", {"fix": {}, "different": []})
+
+def apply_fixes(db):
+    """Rewrite every spelling that has a fix. Returns how many songs changed."""
+    fix, n = songs_cfg(db)["fix"], 0
+    for l in db["lists"].values():
+        for t in l["tracks"]:
+            to = fix.get(song_key(t[0], t[1]))
+            if to and (t[0], t[1]) != tuple(to):
+                t[0], t[1] = to[0], to[1]; n += 1
+    return n
+
+def find_dupes(db):
+    """Groups of spellings that look like one song: [[(artist, title, count), ...], ...], most used first."""
+    count = {}
+    for l in db["lists"].values():
+        for t in l["tracks"]:
+            count[(t[0], t[1])] = count.get((t[0], t[1]), 0) + 1
+    different = {frozenset(p) for p in songs_cfg(db)["different"]}
+    spell = list(count)
+    parent = {s: s for s in spell}
+    def root(s):
+        while parent[s] != s: s = parent[s]
+        return s
+    def link(a, b):
+        ka, kb = song_key(*a), song_key(*b)
+        if ka != kb and frozenset((ka, kb)) not in different: parent[root(a)] = root(b)
+    for i, a in enumerate(spell):
+        pa_t, pa_a, arts_a = plain(a[1]), plain(a[0]), _artists(a[0])
+        for b in spell[i + 1:]:
+            pb_t, pb_a = plain(b[1]), plain(b[0])
+            if (pa_a, pa_t) == (pb_a, pb_t):
+                continue                                       # the app already sees these as one song
+            same_title = pa_t == pb_t
+            similar_title = difflib.SequenceMatcher(None, pa_t, pb_t).ratio() > 0.85 or (
+                min(len(pa_t), len(pb_t)) > 4 and (pa_t in pb_t or pb_t in pa_t))
+            shared_artist = bool(arts_a & _artists(b[0]))
+            similar_artist = difflib.SequenceMatcher(None, pa_a, pb_a).ratio() > 0.7
+            if (same_title and (shared_artist or similar_artist)) or (similar_title and (pa_a == pb_a or shared_artist)):
+                link(a, b)
+    groups = {}
+    for s in spell:
+        groups.setdefault(root(s), []).append(s)
+    return [sorted(((a, t, count[(a, t)]) for a, t in g), key=lambda x: -x[2])
+            for g in groups.values() if len({song_key(a, t) for a, t in g}) > 1]
+
+def print_dupes(dupes):
+    for g in dupes:
+        print("  " + "  =?  ".join(f'"{a}|{t}" ({n}x)' for a, t, n in g))
+
+def _spelling(arg):
+    if "|" not in arg:
+        sys.exit(f'Write a song as "ARTIST|TITLE" (got {arg!r}).')
+    a, t = arg.split("|", 1)
+    return a.strip(), t.strip()
+
+def cmd_dupes():
+    db = load()
+    d = find_dupes(db)
+    if not d:
+        return print("No duplicate spellings found.")
+    print(f"{len(d)} songs that may be spelled in more than one way (the first is the most used):")
+    print_dupes(d)
+    print('\nSame song:      py tools/votes_builder.py same "WRONG ARTIST|WRONG TITLE" "RIGHT ARTIST|RIGHT TITLE"'
+          '\nNot the same:   py tools/votes_builder.py different "ARTIST|TITLE" "ARTIST|TITLE"')
+
+def cmd_same(wrong, right):
+    db = load()
+    w, r = _spelling(wrong), _spelling(right)
+    songs_cfg(db)["fix"][song_key(*w)] = list(r)
+    n = apply_fixes(db)
+    save(db)
+    print(f'"{w[0]}|{w[1]}" is now "{r[0]}|{r[1]}": {n} {"vote" if n == 1 else "votes"} rewritten.')
+
+def cmd_different(a, b):
+    db = load()
+    pair = sorted([song_key(*_spelling(a)), song_key(*_spelling(b))])
+    if pair not in songs_cfg(db)["different"]:
+        songs_cfg(db)["different"].append(pair)
+    save(db)
+    print("Noted: two different songs.")
 
 
 # ------------------------------------------------------------------ publishing (encrypted)
@@ -253,6 +376,15 @@ def encrypt(obj, password):
 
 def cmd_publish(out=None, password_env=None):
     db = load()
+    if apply_fixes(db):                                # known wrong spellings: fixed before anything goes out
+        save(db)
+    dupes = find_dupes(db)
+    if dupes:                                          # the standard check: spellings that would count twice
+        print(f"{len(dupes)} songs may be spelled in more than one way (the app would count them as separate songs):")
+        print_dupes(dupes)
+        print("Fix with 'same', or mark with 'different' (see 'dupes').")
+        if not password_env and input("Publish anyway? [y/N] ").strip().lower() not in ("y", "yes", "j", "ja"):
+            sys.exit("Not published.")
     if password_env:                                   # only for automated tests with a test password
         password = os.environ[password_env]
     else:
@@ -272,7 +404,7 @@ def cmd_publish(out=None, password_env=None):
 if __name__ == "__main__":
     args = sys.argv[1:]
     cmds = {"table": cmd_table, "whatsapp": cmd_whatsapp, "url": cmd_url, "fetch": cmd_fetch,
-            "alias": cmd_alias, "people": cmd_people}
+            "alias": cmd_alias, "people": cmd_people, "dupes": cmd_dupes, "same": cmd_same, "different": cmd_different}
     if not args or args[0] not in cmds and args[0] != "publish":
         sys.exit(__doc__)
     if args[0] == "publish":

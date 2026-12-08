@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#0b0b10">
   <title>Friends2000</title>
   <link rel="icon" href="../icon-192.png">
-  <link rel="stylesheet" href="share.css?v=61">
+  <link rel="stylesheet" href="share.css?v=62">
 </head>
 <body>
   <!-- Friends2000 share page: a Top 2000 made from friends' votes, shared by Scrobble Studio.
@@ -31,7 +31,7 @@
 
   <div id="app" hidden>
     <nav class="tabs" aria-label="Weergaven" data-aria-nl="Weergaven" data-aria-en="Views">
-      <div class="tabs-brand" aria-hidden="true"><b>2000</b></div>
+      <div class="tabs-brand" aria-hidden="true"><span>Top</span><b>2000</b></div>
       <button type="button" class="tab" data-view="lijst" aria-current="page">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg><span data-nl="De lijst" data-en="The list">De lijst</span></button>
       <button type="button" class="tab" data-view="stemmers">
@@ -51,9 +51,11 @@
           <div class="head-actions">
             <div class="langbox"></div>
             <a id="spotify" class="btn spotify" target="_blank" rel="noopener" hidden>▶ Spotify</a>
-            <button type="button" class="btn ghost" id="lockBtn" data-nl="Sluiten" data-en="Lock"
-              data-tip-nl="Sluit deze lijst (en vergeet het wachtwoord op dit apparaat)" data-tip-en="Close this list (and forget the password on this device)"
-              title="Sluit deze lijst (en vergeet het wachtwoord op dit apparaat)">Sluiten</button>
+            <button type="button" class="xbtn" id="lockBtn"
+              data-tip-nl="Verwijder alle data van dit apparaat" data-tip-en="Remove all data from this device"
+              data-aria-nl="Verwijder alle data van dit apparaat" data-aria-en="Remove all data from this device"
+              title="Verwijder alle data van dit apparaat" aria-label="Verwijder alle data van dit apparaat">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
           </div>
         </div>
         <div class="years" id="years"></div>
@@ -78,6 +80,7 @@
       <!-- Stemmers -->
       <section class="view" id="v-stemmers" hidden>
         <div class="picker" id="picker" aria-label="Stemmers" data-aria-nl="Stemmers" data-aria-en="Voters"></div>
+        <p class="muted small pick-hint" id="pickHint"></p>
         <div id="voter"></div>
       </section>
 
@@ -89,6 +92,6 @@
       <p class="foot muted small"><span data-nl="Gemaakt met Scrobble Studio" data-en="Made with Scrobble Studio">Gemaakt met Scrobble Studio</span> · <span id="made"></span></p>
     </main>
   </div>
-  <script src="share.js?v=61"></script>
+  <script src="share.js?v=62"></script>
 </body>
 </html>

@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#0b0b10">
   <title>Friends2000</title>
   <link rel="icon" href="../icon-192.png">
-  <link rel="stylesheet" href="share.css?v=63">
+  <link rel="stylesheet" href="share.css?v=64">
 </head>
 <body>
   <!-- Friends2000 share page: a Top 2000 made from friends' votes, shared by Scrobble Studio.
@@ -71,10 +71,14 @@
           <input type="search" id="search" placeholder="Zoek een nummer of artiest" data-ph-nl="Zoek een nummer of artiest" data-ph-en="Search a song or artist" autocomplete="off">
           <p class="muted small" id="info"></p>
           <div id="filter"></div>
-          <div class="list-window" id="listWindow"><ol class="list" id="list"></ol></div>
+          <div class="list-window" id="listWindow">
+            <div class="lhead" aria-hidden="true"><span>#</span><span data-nl="Nummer" data-en="Song">Nummer</span><span>Top 2000</span><span data-nl="Stemmen" data-en="Votes">Stemmen</span></div>
+            <ol class="list" id="list"></ol></div>
           <p class="muted small win-hint" id="winHint"></p>
           <div id="dropped"></div>
         </section>
+        <!-- Under the list: decades, biggest artists, most agreed on (share.js drawExtra) -->
+        <div id="lijstExtra"></div>
       </section>
 
       <!-- Stemmers -->
@@ -92,6 +96,6 @@
       <p class="foot muted small"><span data-nl="Gemaakt met Scrobble Studio" data-en="Made with Scrobble Studio">Gemaakt met Scrobble Studio</span> · <span id="made"></span></p>
     </main>
   </div>
-  <script src="share.js?v=63"></script>
+  <script src="share.js?v=64"></script>
 </body>
 </html>

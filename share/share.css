@@ -376,6 +376,99 @@ td .dot { vertical-align: middle; margin-right: 6px; }
 }
 
 /* ---- Vergelijk, top 10 vs top 10: same song at the same place bright green, elsewhere in both top 10s light green */
+/* ---- De lijst: a header over the columns that stays in view while the list scrolls; the last column has a fixed
+   width so the Top 2000 column lines up in every row */
+.row, .lhead { grid-template-columns: 56px minmax(0, 1fr) 54px 52px !important; }
+.lhead { position: sticky; top: 0; z-index: 2; display: grid; gap: 10px; align-items: center; padding: 7px 10px 6px 0;
+  background: color-mix(in srgb, var(--card2) 94%, transparent); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line);
+  font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.lhead span:first-child, .lhead span:nth-child(3) { text-align: center; }
+.lhead span:last-child { text-align: right; white-space: nowrap; }
+/* the Top 2000 label: centred in its block and on the row, a size smaller */
+.t2kc { display: flex; align-items: center; justify-content: center; align-self: center; height: 30px; padding: 0; }
+.t2kc b { font-size: 16px; line-height: 1; }
+@media (max-width: 520px) {
+  .row, .lhead { grid-template-columns: 40px minmax(0, 1fr) 46px 44px !important; gap: 8px; }
+  .lhead { font-size: 9px; letter-spacing: .03em; padding-right: 10px; }
+  .t2kc { height: 27px; }
+  .t2kc b { font-size: 14px; }
+}
+
+/* ---- under De lijst: decades with a checkbox for the country; "most agreed on" with the voters' bubbles */
+.dec-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.chk { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--text); cursor: pointer; white-space: nowrap;
+  border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px 3px 6px; background: var(--card2); }
+.chk input { accent-color: var(--theirs); margin: 0; }
+.mini li.agree .r { white-space: normal; }
+.mini li.agree .dots { display: inline-flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.mini li.agree .dot { width: 22px; height: 22px; font-size: 8px; }
+
+/* ---- Vergelijk: song between two bubbles, WIJ (red) and NEDERLAND (gold) */
+.bub { flex: none; display: grid; justify-items: center; align-content: center; min-width: 62px; padding: 4px 8px; border-radius: 999px; line-height: 1; }
+.bub small { font-size: 8px; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; opacity: .85; }
+.bub b { font-family: var(--num); font-stretch: condensed; font-weight: 900; font-size: 17px; }
+.bub.us { background: linear-gradient(135deg, #e30613, #ff4f8b); color: #fff; }
+.bub.nl { background: linear-gradient(135deg, #f2b632, #ffe08a); color: #2a1a00; }
+.love { list-style: none; margin: 0; padding: 0; }
+.love li { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.love li:last-child { border-bottom: 0; }
+.love .song { flex: 1; min-width: 0; display: grid; text-align: center; }
+.love .song b, .love .song span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.love .song span { font-size: 12px; color: var(--muted); }
+/* the two "loves it more" lists as one block: one card, a seam down the middle, the second mirrored */
+.love2 { padding: 0; overflow: hidden; }
+.love-grid { display: grid; grid-template-columns: 1fr 1fr; }
+.love-half { padding: 14px 16px; }
+.love-half + .love-half { border-left: 1px solid var(--line); }
+.love-half h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; text-align: center; margin-bottom: 6px; }
+.love-half:not(.mirror) h3 { color: var(--ours); background: linear-gradient(90deg, color-mix(in srgb, var(--ours) 18%, transparent), transparent); }
+.love-half.mirror h3 { color: var(--theirs); background: linear-gradient(270deg, color-mix(in srgb, var(--theirs) 18%, transparent), transparent); }
+.love-half h3 { border-radius: 8px; padding: 6px; }
+@media (max-width: 760px) { .love-grid { grid-template-columns: 1fr; } .love-half + .love-half { border-left: 0; border-top: 1px solid var(--line); } }
+/* Overgeslagen favorieten: taking turns, coloured by whose list it's missing from */
+.love.skip li { padding: 7px 8px; border-radius: 10px; border-bottom: 0; margin-bottom: 4px; }
+.love.skip li.sk-nl { background: color-mix(in srgb, var(--theirs) 10%, transparent); }
+.love.skip li.sk-us { background: color-mix(in srgb, var(--ours) 10%, transparent); }
+.love.skip .song { text-align: left; }
+.love.skip .tag { flex: none; font-size: 11px; font-weight: 800; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.love.skip .sk-nl .tag { color: var(--theirs); border: 1px solid color-mix(in srgb, var(--theirs) 50%, transparent); }
+.love.skip .sk-us .tag { color: var(--ours); border: 1px solid color-mix(in srgb, var(--ours) 50%, transparent); }
+@media (max-width: 520px) { .love.skip .tag { display: none; } .bub { min-width: 54px; } }
+
+/* ---- Vergelijk: Zoek een nummer */
+.finder-box { position: relative; margin-bottom: 12px; }
+.finder-box input { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg2); font-size: 15px; }
+.sugg { list-style: none; margin: 0; padding: 0; position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 4px); background: var(--card2);
+  border: 1px solid var(--line); border-radius: 10px; overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
+.sugg:empty { display: none; }
+.sugg li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: 8px 12px; cursor: pointer; font-size: 14px; border-bottom: 1px solid var(--line); }
+.sugg li:last-child { border-bottom: 0; }
+.sugg li:hover { background: var(--card); }
+.sugg .s { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sugg .s span { color: var(--muted); }
+.sugg .r { font-size: 12px; font-weight: 800; }
+.sugg li.us .r { color: var(--ours); }
+.sugg li.nl .r { color: var(--theirs); }
+.sugg li.none { color: var(--muted); cursor: default; }
+.si-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.si-title { flex: 1; min-width: 0; }
+.si-title h3 { font-size: 20px; margin: 0; overflow-wrap: anywhere; }
+.si-title p { margin: 2px 0 0; }
+.si-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.stat.si .v { font-size: 24px; }
+.stat.si.us .v { color: var(--ours); }
+.stat.si.nl .v { color: var(--theirs); }
+@media (max-width: 1000px) { .si-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .si-tiles { grid-template-columns: 1fr 1fr; } }
+.si-voters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
+.spark svg { width: 100%; height: auto; display: block; }
+.spark path { stroke: var(--theirs); stroke-width: 2; stroke-linejoin: round; }
+.spark circle { fill: var(--theirs); }
+.spark circle.now { fill: var(--ours); stroke: #fff; stroke-width: 2; }
+.spark .base { stroke: var(--line); stroke-dasharray: 3 4; }
+.spark text { fill: var(--muted); font-size: 11px; }
+.spark p { margin: 4px 0; }
+
 .mini li.hit { background: color-mix(in srgb, #22e06b 30%, transparent); box-shadow: inset 3px 0 0 #22e06b; }
 .mini li.hit .n, .mini li.hit .r { color: #5dff9a; font-weight: 800; }
 .mini li.near { background: color-mix(in srgb, #22e06b 11%, transparent); box-shadow: inset 3px 0 0 color-mix(in srgb, #22e06b 45%, transparent); }

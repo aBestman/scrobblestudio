@@ -1102,13 +1102,19 @@
           : "too many requests in a short time (rate limit)"} · wait: ${wait}${a.message ? ` · “${a.message}”` : ""}`;
       }
       if (a.status === 401) return `401: the login isn't accepted (${a.message || "token"}): connect again`;
+      if (a.status === 403 && /scope/i.test(a.message)) return `403 · “${a.message}”: this login lacks a permission: press Save & connect to log in again`;
       if (a.status === 403) return `403 forbidden${a.message ? ` · “${a.message}”` : ""}: the app may not do this (user not added to the app in the dashboard, or the app owner has no Premium)`;
       return `${a.status}${a.message ? ` · “${a.message}”` : ""}`;
     };
     const me = await ask("me");
     add("Account", me.ok, me.ok ? `${me.data.display_name || me.data.id}${me.data.product ? ` · ${me.data.product}` : ""}` : explain(me), { status: me.status, ms: me.ms });
+    // Listing playlists needs playlist-read-private, which the app doesn't ask for (it only makes playlists): a 403
+    // "Insufficient client scope" here is expected and harmless; any other answer still says whether Spotify answers.
     const lists = await ask("me/playlists?limit=1");
-    add("Playlists", lists.ok, lists.ok ? `readable (${fmtN(lists.data.total)} playlists)` : explain(lists), { status: lists.status, ms: lists.ms });
+    const noScope = lists.status === 403 && /scope/i.test(lists.message);
+    add("Playlist API", lists.ok || noScope, lists.ok ? `answers (${fmtN(lists.data.total)} playlists)`
+      : noScope ? "answers (listing your playlists isn't allowed: the app only asks to make playlists, so that's fine)" : explain(lists),
+    { status: lists.status, ms: lists.ms });
     const s = await ask("search?" + new URLSearchParams({ q: 'track:"Bohemian Rhapsody" artist:"Queen"', type: "track", limit: 1 }));
     const hit = s.ok && s.data.tracks?.items?.[0];
     add("Search", s.ok && !!hit, s.ok ? (hit ? `works: found “${hit.artists.map((a) => a.name).join(", ")} – ${hit.name}”` : "answered, but found nothing for Queen – Bohemian Rhapsody")

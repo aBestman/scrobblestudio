@@ -142,7 +142,8 @@
 
   // ------------------------------------------------------------------ the list
   // All votes of some people in some rounds (years): a song gets one vote per person per round they picked it.
-  // Ordered by votes, then the real Top 2000 (latest edition), then its best position ever.
+  // Ordered by votes, then the real Top 2000 (the edition of the latest of these years, see edIndex), then its best
+  // position ever.
   function ballot(v, who, years, t2k) {
     const tally = new Map();
     for (const y of years) for (const n of who) {
@@ -155,17 +156,20 @@
         if (p.free) e.free.add(n);
       }
     }
-    const last = t2k ? t2k.years.length - 1 : -1;
+    const last = t2k ? edIndex(t2k, Math.max(...years)) : -1;
     const real = (id) => { const s = v.songs.get(id); return s.t2k !== null && t2k ? t2k.songs[s.t2k].p[last] || 1e5 : 1e6; };
     const best = (id) => { const s = v.songs.get(id); return s.t2k !== null && t2k ? Math.min(...t2k.songs[s.t2k].p.filter(Boolean), 1e5) : 1e6; };
     return [...tally.values()].sort((a, b) => b.votes - a.votes || real(a.song) - real(b.song)
       || best(a.song) - best(b.song) || v.songs.get(a.song).title.localeCompare(v.songs.get(b.song).title));
   }
 
-  // Trend of a Top 2000 song just before a vote in `year`: the last two editions before it (year-1 vs year-2).
+  // The Top 2000 that goes with votes in `year`: that year's own edition (votes in 2025 → the 2025 list), or, while
+  // that one isn't out yet, the latest edition before it. -1 = none. KEEP IN STEP with edIndex() in share/share.js.
+  const edIndex = (t2k, year) => { let i = -1; t2k.years.forEach((y, k) => { if (y <= year) i = k; }); return i; };
+  // Trend of a Top 2000 song for a vote in `year`: its edition (see edIndex) vs the edition before that.
   function trend(t2k, s, year) {
     if (!t2k || s.t2k === null) return "outside";
-    const yi = t2k.years.indexOf(year - 1), p = t2k.songs[s.t2k].p;
+    const yi = edIndex(t2k, year), p = t2k.songs[s.t2k].p;
     if (yi < 0) return "outside";
     const now = p[yi], before = yi > 0 ? p[yi - 1] : 0;
     if (!now) return before || p.slice(0, yi).some(Boolean) ? "dropped" : "outside";
@@ -196,7 +200,7 @@
     const now = ballot(v, ticked, years, t2k);
     const before = prevYears.length ? ballot(v, ticked, prevYears, t2k) : [];
     const prevRank = new Map(before.map((e, i) => [e.song, i + 1]));
-    const last = t2k ? t2k.years.length - 1 : -1;
+    const last = t2k ? edIndex(t2k, latest) : -1;           // the Top 2000 that goes with the latest of these years
     const songOut = (s) => ({ id: s.id, artist: s.artist, title: s.title, released: s.released, key: s.key, plays: s.plays, t2k: s.facts,
       real: s.t2k !== null && t2k ? t2k.songs[s.t2k].p[last] || null : null });
     const votersOut = (e) => [...e.by].map(([name, ys]) => ({ name, years: ys, free: e.free.has(name) }));

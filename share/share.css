@@ -297,6 +297,28 @@ td .dot { vertical-align: middle; margin-right: 6px; }
 .t2kc small { font-size: 9px; font-weight: 800; letter-spacing: .06em; opacity: .8; white-space: nowrap; }
 .t2kc b { font-family: var(--num); font-stretch: condensed; font-weight: 900; font-size: 19px; }
 @media (max-width: 760px) { #cards { grid-template-columns: 1fr 1fr; } }
+
+/* ---- Stemmers: years as bubbles; "Only X chose" as high as "Loyal to" next to it (two columns) */
+.ybs { display: inline-flex; gap: 3px; flex-wrap: wrap; justify-content: flex-end; }
+.ybs span { font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 999px; background: var(--accent); color: #fff; }
+.ybs span.free { background: none; color: var(--muted); border: 1px solid var(--line); }
+@media (min-width: 900px) {
+  .grid2 > .card.fill { display: flex; flex-direction: column; }
+  .grid2 > .card.fill ol { flex: 1 1 0; height: 0; min-height: 160px; max-height: none !important; }
+}
+
+/* ---- Vergelijk: three titled cards; "our age / their age" set diagonally */
+.cards3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.duo { display: inline-flex; align-items: flex-start; gap: 2px; padding-bottom: 10px; }
+.duo b { font: inherit; }
+.duo b:first-child { transform: translateY(-3px); }
+.duo i { font-style: normal; color: var(--muted); transform: translateY(4px) rotate(8deg); }
+.duo b:nth-of-type(2) { transform: translateY(11px); color: var(--gold); }
+.duo small { align-self: flex-end; margin-left: 4px; transform: translateY(10px); }
+@media (max-width: 520px) {
+  .cards3 { grid-template-columns: 1fr 1fr; }
+  .cards3 > .stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
 @media (max-width: 520px) {
   .donut svg { width: 140px; height: 140px; margin: 0 auto; }
   .loyal .frac b { font-size: 32px; }

@@ -9,13 +9,15 @@
 // "Share with friends" makes an encrypted copy of the list for the separate share page (share/, see share/share.js).
 // Address: #friends. Uses helpers from app.js ($, $$, esc, fmt, css, toast, onHold, openDive, t2kChip).
 const fr = { state: null, data: null, years: null, chart: null, filter: null, showAll: false };   // years: null = all
+// A vote counts against the Top 2000 of its own year (or the latest one while that isn't out yet), compared with the
+// edition before that (see edIndex in engine-friends.js).
 const TREND = {
-  rising: ["#1a9e48", "Rising", "Climbed 25+ places in the Top 2000 just before the vote"],
-  steady: ["#9a9aa2", "Steady", "In the Top 2000, within 25 places of the edition before"],
-  dipping: ["#d51007", "Dipping", "Dropped 25+ places in the Top 2000 just before the vote"],
-  fresh: ["#2f6fdf", "Fresh", "Just entered (or returned to) the Top 2000"],
-  dropped: ["#e8a317", "Dropped out", "Was in the Top 2000 before, not in the latest edition before the vote"],
-  outside: ["#8e44ad", "Never in it", "Not in any Top 2000 before the vote"],
+  rising: ["#1a9e48", "Rising", "Climbed 25+ places in the Top 2000 of the vote's year"],
+  steady: ["#9a9aa2", "Steady", "In the Top 2000 of the vote's year, within 25 places of the edition before"],
+  dipping: ["#d51007", "Dipping", "Dropped 25+ places in the Top 2000 of the vote's year"],
+  fresh: ["#2f6fdf", "Fresh", "Entered (or returned to) the Top 2000 in the vote's year"],
+  dropped: ["#e8a317", "Dropped out", "Was in the Top 2000 before, not in the edition of the vote's year"],
+  outside: ["#8e44ad", "Never in it", "Not in any Top 2000 up to the vote's year"],
 };
 const SHOW = 200;                                        // rows drawn at first (all years can be 800+ songs)
 

@@ -6,6 +6,7 @@
 // average song age, voting profile, taste twins, decades.
 // Almost everything can be tapped to filter or find songs in the list: a voter's circle or name (their votes), a
 // card (those songs / that song), a twin pair (songs both picked), a decade bar, a part of a voting profile.
+// "Share with friends" makes an encrypted copy of the list for the separate share page (share/, see share/share.js).
 // Address: #friends. Uses helpers from app.js ($, $$, esc, fmt, css, toast, onHold, openDive, t2kChip).
 const fr = { state: null, data: null, years: null, chart: null, filter: null, showAll: false };   // years: null = all
 const TREND = {
@@ -27,7 +28,9 @@ function dot(name, { n = 0, free = false, tip = "" } = {}) {
 const voterDots = (voters) => voters.map((x) => dot(x.name, { n: x.years.length, free: x.free,
   tip: `${x.name}: ${x.years.join(", ")}${x.free ? " (free choice)" : ""}` })).join("");
 const activeGroup = () => fr.state.groups.find((g) => g.id === fr.state.active) || fr.state.groups[0];
-const yearsText = (ys) => (ys.length > 2 && ys[ys.length - 1] - ys[0] === ys.length - 1 ? `${ys[0]}–${ys[ys.length - 1]}` : ys.join(", "));
+// 2019–2022 when there are no gaps; with gaps and more than 3: "2018–2026 (8 years)"; else listed.
+const yearsText = (ys) => (ys.length > 2 && ys[ys.length - 1] - ys[0] === ys.length - 1 ? `${ys[0]}–${ys[ys.length - 1]}`
+  : ys.length > 3 ? `${ys[0]}–${ys[ys.length - 1]} (${ys.length} years)` : ys.join(", "));
 
 async function loadFriends() {
   try {
@@ -189,6 +192,7 @@ async function frList() {
   frCards(d);
   frPeople(d);
   frSpotifyDefaults(d);
+  frShareDefaults(d);
 }
 // The rows (filtered), the filter bar, and the circles of the filtered people highlighted.
 function drawList() {
@@ -343,4 +347,59 @@ $("#frPlCreate").addEventListener("click", async () => {
     msg.innerHTML = spotifyReport(r);
   } catch (e) { msg.className = "msg err"; msg.textContent = e.message; }
   btn.disabled = false; btn.textContent = "Create on Spotify";
+});
+
+// ---------------------------------------------------------------- share with friends (share/index.html)
+// Makes an encrypted file of this list (engine: friends/share) and saves it as <id>.json. It goes in share/ on the
+// website (commit + push); friends open share/ and type the password, which picks the file. Below: the shares made
+// on this device and whether each is online yet.
+const shareLink = () => new URL("share/", location.href).href;
+function frShareDefaults(d) {
+  $("#frShTitle").value = `${d.group.name} · Top 2000 votes ${d.all ? yearsText(d.available) : yearsText(d.years)}`;
+  frShares();
+}
+async function frShares() {
+  let r;
+  try { r = await api("/api/friends/shares"); } catch { return; }
+  const when = (iso) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  const state = { same: ["ok", "online"], other: ["warn", "another version is online"], missing: ["wait", "not online yet"] };
+  $("#frShares").innerHTML = r.shares.length ? `<h3 class="sub">Made on this device</h3><ul class="fr-sharelist">${r.shares.map((x) => {
+    const [cls, txt] = state[x.online] || ["", "can't check (offline?)"];
+    return `<li><b>${esc(x.title)}</b> <span class="fr-shstate ${cls}">${txt}</span><br>
+      <small class="hint">${esc(x.group)} · ${x.all ? "all years" : yearsText(x.years)} · ${x.songs} songs · ${x.voters} voters · made ${when(x.made)} · file ${esc(x.id)}.json</small>
+      <button type="button" class="link-btn" data-forget="${esc(x.id)}" title="Forget it here (the file online stays until it's removed from share/)">forget</button></li>`;
+  }).join("")}</ul><p class="hint">Link for friends: <a href="${esc(shareLink())}" target="_blank" rel="noopener">${esc(shareLink())}</a>
+    <button type="button" class="link-btn" data-copylink="1">copy</button></p>` : "";
+}
+$("#frShares").addEventListener("click", async (e) => {
+  const f = e.target.closest("[data-forget]");
+  if (f && confirm("Forget this share on this device? The file online stays until it's removed from share/ on the website.")) {
+    await api("/api/friends/shares", { method: "POST", body: JSON.stringify({ forget: f.dataset.forget }) }).catch(() => {});
+    frShares();
+  }
+  if (e.target.closest("[data-copylink]")) { try { await navigator.clipboard.writeText(shareLink()); toast("Link copied"); } catch { toast(shareLink(), 8000); } }
+});
+$("#frShMake").addEventListener("click", async () => {
+  const d = fr.data, msg = $("#frShMsg"), btn = $("#frShMake");
+  if (!d?.rows.length) return;
+  const pw = $("#frShPw").value, pw2 = $("#frShPw2").value;
+  msg.className = "msg err";
+  if (pw.trim().length < 10) { msg.textContent = "Use a password of at least 10 characters (a short sentence works well)."; return; }
+  if (pw !== pw2) { msg.textContent = "The two passwords aren't the same."; return; }
+  btn.disabled = true; btn.textContent = "Encrypting…";
+  msg.className = "msg"; msg.textContent = "";
+  try {
+    const r = await api("/api/friends/share", { method: "POST", body: JSON.stringify({ group: d.group.id, years: d.all ? [] : d.years,
+      title: $("#frShTitle").value, playlist: $("#frShPlaylist").value, password: pw }) });
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([r.file], { type: "application/json" })), download: r.name });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    $("#frShPw").value = $("#frShPw2").value = "";
+    msg.className = "msg ok";
+    msg.innerHTML = `<b>Saved ${esc(r.name)}</b> (${fmt(r.share.songs)} songs) in your downloads.`
+      + (r.replaced ? `<br>This password was already used for “${esc(r.replaced.title)}”: this file replaces that one.` : "")
+      + `<br>Next: put it in the <code>share</code> folder of the website and push it (or ask Claude), then send friends the link and the password.`;
+  } catch (e) { msg.className = "msg err"; msg.textContent = e.message; }
+  btn.disabled = false; btn.textContent = "Make share file";
+  frShares();
 });

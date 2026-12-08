@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#d51007">
+  <title>Friends2000</title>
+  <link rel="icon" href="../icon-192.png">
+  <link rel="stylesheet" href="share.css?v=50">
+</head>
+<body>
+  <!-- Friends2000 share page: a Top 2000 made from friends' votes, shared by Scrobble Studio.
+       The list is encrypted; the password picks which list opens and unlocks it (see share.js). -->
+  <main id="lock" class="lock">
+    <form id="lockForm" class="lock-card" autocomplete="off">
+      <div class="logo">2000</div>
+      <h1>Friends2000</h1>
+      <p class="muted">Our own Top 2000, from our votes. Type the password you got.</p>
+      <input type="password" id="pw" placeholder="Password" autocomplete="current-password" autocapitalize="off" spellcheck="false" required>
+      <label class="remember"><input type="checkbox" id="remember" checked> Remember on this device</label>
+      <button type="submit" id="unlock">Open</button>
+      <p class="err" id="lockMsg" role="alert"></p>
+    </form>
+  </main>
+
+  <div id="app" hidden>
+    <header class="top">
+      <div class="wrap">
+        <div class="head-row">
+          <div>
+            <h1 id="title">Friends2000</h1>
+            <p class="muted" id="sub"></p>
+          </div>
+          <div class="head-actions">
+            <a id="spotify" class="btn spotify" target="_blank" rel="noopener" hidden>▶ Spotify</a>
+            <button type="button" class="btn ghost" id="lockBtn" title="Close this list (and forget the password on this device)">Lock</button>
+          </div>
+        </div>
+        <div class="voters" id="voters"></div>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <section class="cards" id="cards"></section>
+
+      <section class="card">
+        <div class="years" id="years"></div>
+        <input type="search" id="search" placeholder="Search a song or artist" autocomplete="off">
+        <p class="muted small" id="info"></p>
+        <div id="filter"></div>
+        <ol class="list" id="list"></ol>
+        <div id="dropped"></div>
+      </section>
+
+      <section class="card">
+        <h2>Per voter</h2>
+        <div id="people"></div>
+      </section>
+
+      <div class="two">
+        <section class="card"><h2>Taste twins</h2><div id="twins"></div></section>
+        <section class="card"><h2>Votes per decade</h2><div id="decades"></div></section>
+      </div>
+
+      <p class="foot muted small">Made with Scrobble Studio · <span id="made"></span></p>
+    </main>
+  </div>
+  <script src="share.js?v=50"></script>
+</body>
+</html>

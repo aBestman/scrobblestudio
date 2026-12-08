@@ -29,6 +29,17 @@ foreach ($p in $pages) {
     elseif ([int]$v -ne $version) { $problems += "$($p.Name) loads $file?v=$v, but the version is $version" }
   }
 }
+# The friends share page (share/): not cached by the app (sw.js skips share/), but versioned the same way.
+$shared = Get-ChildItem "$root\share\*.html"
+foreach ($p in $shared) {
+  $html = [IO.File]::ReadAllText($p.FullName)
+  foreach ($m in [regex]::Matches($html, '(?:src|href)="([^"#:]*?\.(?:js|css))(?:\?v=(\d+))?"')) {
+    $file = $m.Groups[1].Value; $v = $m.Groups[2].Value
+    if (-not (Test-Path "$($p.DirectoryName)\$file")) { $problems += "share/$($p.Name) loads a missing file: $file" }
+    if ($v -eq "" -or [int]$v -ne $version) { $problems += "share/$($p.Name) loads $file without ?v=$version" }
+  }
+}
+$pages = @($pages) + @($shared)
 foreach ($t in Get-ChildItem $root -Recurse -Include *.js, *.css, *.html, *.json, *.webmanifest, *.md -File | Where-Object { $_.FullName -notmatch '\\\.git\\' }) {
   $b = [IO.File]::ReadAllBytes($t.FullName)
   if ($b.Length -ge 3 -and $b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF) { $problems += "$($t.Name) starts with a byte-order mark" }

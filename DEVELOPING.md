@@ -34,6 +34,8 @@ js/song.js            Deep Dive page (artist ‹ song › album, skyline, year r
 js/top2000.js         Top 2000 page
 js/friends.js         Friends2000 page (groups, list with voter circles, Spotify, per-voter profiles); almost
                       everything filters the list when tapped (FILTERS in friends.js)
+share/                the Friends2000 share page for friends: stand-alone (own share.css/share.js, nothing from
+                      the app), not cached by sw.js. Lists are share/<id>.json, encrypted (see below)
 js/race.js            Bar race page
 js/songlab.js         Song visual test page (experimental, hidden unless switched on in Settings)
 js/settings.js, js/locations.js   their pages
@@ -94,6 +96,18 @@ Bigger features can live in their own engine file, loaded after `engine.js`. It 
 - Tap = select / filter / open in place; hold (long press) = Deep Dive. Tapping the same thing again clears it.
 - Spotify playlists report with `spotifyReport(r)` (app.js): songs really in the playlist, and bullet lists of
   songs not found, the same Spotify song as another, and added with a different title. The numbers add up.
+
+### Sharing Friends2000 lists (share/)
+Friends2000 → "Share with friends" (route `friends/share`) makes a cut-down copy of the list on screen (that group and
+those years; songs with who voted in which year, Top 2000 facts, per-voter numbers; no scrobbles) and encrypts it
+with a password. One PBKDF2-SHA256 step (600k, fixed salt) gives 64 bytes: a hash of the first half is the file
+name `share/<id>.json`, the second half the AES-GCM key. So **each password opens its own list** on the same page,
+and the file names give nothing away. `shareKey()` in engine-friends.js and share/share.js must stay the same.
+- Publish: the app saves `<id>.json` in Downloads → move it into `share/`, commit, push. Same password again =
+  same file name, so it replaces the old version. To take a list offline: delete its file and push.
+- The app remembers which shares it made (IndexedDB "shares", no passwords) and checks whether each is online.
+- The share page ranks the list itself from the votes (same rules as `ballot()` in engine-friends.js), so its year
+  chips work. Friends can tick "Remember on this device" (keeps the derived key in localStorage; "Lock" forgets it).
 
 ### House rules
 - Every script/style link in the HTML has `?v=<version>`; every app file is listed in `sw.js` FILES.

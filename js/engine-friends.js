@@ -5,6 +5,7 @@
 // most votes first, equal votes in the order of the real Top 2000 (latest edition), then its best position ever.
 // Moves show what the most recent year changed.
 // Routes: friends/state · friends/group (POST) · friends/list ?group&years · friends/song ?t2k (who voted for it)
+//         friends/share (POST: an encrypted file for the share page) · friends/shares (made on this device; POST forget)
 (() => {
   const Engine = window.Engine;
   const { fail } = Engine;
@@ -256,5 +257,74 @@
       latestT2k: t2k ? t2k.years[last] : null,
     };
     return { ...base, latest, single, prevYears, voters, rows, dropped, stats, people: perPerson, trends: TRENDS };
+  });
+
+  // ------------------------------------------------------------------ sharing with friends (share/index.html)
+  // A cut-down copy of the list (no scrobbles, no other groups), encrypted with a password. The password decides
+  // which file the share page opens: one slow PBKDF2 step gives 64 bytes; a hash of the first half names the file
+  // (share/<id>.json), the second half is the AES-GCM key. So different passwords open different lists on the same
+  // page, and the file name gives nothing away. KEEP IN STEP with shareKey() in share/share.js.
+  const SHARE = { salt: "scrobblestudio-share-v1", iterations: 600000 };
+  const b64 = (u8) => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
+  async function shareKey(password) {
+    const enc = new TextEncoder();
+    const base = await crypto.subtle.importKey("raw", enc.encode(password.trim()), "PBKDF2", false, ["deriveBits"]);
+    const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", salt: enc.encode(SHARE.salt), iterations: SHARE.iterations, hash: "SHA-256" }, base, 512));
+    const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bits.slice(0, 32)));
+    const id = [...hash.slice(0, 16)].map((b) => b.toString(16).padStart(2, "0")).join("");
+    const key = await crypto.subtle.importKey("raw", bits.slice(32), { name: "AES-GCM" }, false, ["encrypt"]);
+    return { id, key };
+  }
+  // What friends get to see: the songs with who voted in which year (the share page ranks them itself, so the
+  // year chips work there too), the Top 2000 facts, and the per-voter numbers. Not: plays, "in your scrobbles".
+  function snapshot(d, st, title, playlist) {
+    const index = new Map(d.rows.map((r, i) => [r.id, i]));
+    const person = (n) => st.people.find((p) => p.name === n) || { initials: n.slice(0, 2), color: "#888" };
+    return {
+      v: 1, title, made: new Date().toISOString(), group: d.group.name, years: d.years, t2kYear: d.stats.latestT2k,
+      playlist: playlist || null,
+      people: d.people.map((p) => ({ name: p.name, initials: person(p.name).initials, color: person(p.name).color,
+        rounds: p.rounds, votes: p.votes, songs: p.songs, free: p.free, age: p.age, unique: p.unique, repeat: p.repeat,
+        trends: p.trends, trendSongs: Object.fromEntries(Object.entries(p.trendSongs).map(([k, ids]) => [k, ids.map((id) => index.get(id)).filter((i) => i !== undefined)])) })),
+      twins: d.stats.twins.filter((t) => t.common),
+      songs: d.rows.map((r) => ({ a: r.artist, t: r.title, y: r.released || null,
+        c: r.t2k ? { l: r.t2k.latest || null, ly: r.t2k.latestYear || null, b: r.t2k.best, by: r.t2k.bestYear, e: r.t2k.editions } : null,
+        r: r.real || null, v: r.voters.map((x) => [x.name, x.years]), f: r.voters.filter((x) => x.free).map((x) => x.name) })),
+    };
+  }
+  const loadShares = async () => (await Engine.db.get("shares")) || [];
+  // body { group, years: [..] (empty = all), title, playlist, password } -> { id, name, file (text), share }
+  Engine.route("friends/share", async (q, { body }) => {
+    const b = body || {}, password = String(b.password || "").trim();
+    if (password.length < 10) fail("Use a password of at least 10 characters (a short sentence works well).");
+    const playlist = String(b.playlist || "").trim();
+    if (playlist && !/^https:\/\/open\.spotify\.com\//.test(playlist)) fail("The playlist link should start with https://open.spotify.com/");
+    const st = await window.api("/api/friends/state");
+    const d = await window.api("/api/friends/list?" + new URLSearchParams({ group: b.group || "", years: (b.years || []).join(",") }));
+    if (!d.rows.length) fail("The list is empty: tick some people first.");
+    const title = String(b.title || "").trim() || `${d.group.name} · Top 2000 votes`;
+    const plain = new TextEncoder().encode(JSON.stringify(snapshot(d, st, title, playlist)));
+    const { id, key } = await shareKey(password);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const data = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, plain));
+    const made = new Date().toISOString();
+    const file = JSON.stringify({ v: 1, made, cipher: "AES-256-GCM", kdf: "PBKDF2-SHA256", iv: b64(iv), data: b64(data) });
+    const share = { id, title, group: d.group.name, years: d.years, all: d.all, songs: d.rows.length, voters: d.voters.length, made };
+    const old = await loadShares(), replaced = old.find((x) => x.id === id) || null;   // same password as before
+    await Engine.db.set("shares", [share, ...old.filter((x) => x !== replaced)]);
+    return { id, name: id + ".json", file, share, replaced };
+  });
+  // The shares made on this device (no passwords), and whether each is online (and that version).
+  Engine.route("friends/shares", async (q, { method, body }) => {
+    let list = await loadShares();
+    if (method === "POST" && body?.forget) { list = list.filter((x) => x.id !== body.forget); await Engine.db.set("shares", list); }
+    return { shares: await Promise.all(list.map(async (x) => {
+      let online = null;
+      try {
+        const res = await fetch(`share/${x.id}.json`, { cache: "no-store" });
+        online = res.ok ? ((await res.json()).made === x.made ? "same" : "other") : res.status === 404 ? "missing" : null;
+      } catch {}
+      return { ...x, online };
+    })) };
   });
 })();

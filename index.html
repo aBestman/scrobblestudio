@@ -8,9 +8,9 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=49">
+  <link rel="stylesheet" href="style.css?v=50">
   <!-- Chart.js 4.4.1 (official npm release), stored in this repository so no outside code runs in the app -->
-  <script src="js/chart.umd.min.js?v=49"></script>
+  <script src="js/chart.umd.min.js?v=50"></script>
 </head>
 <body>
   <div class="sticky-top">
@@ -393,6 +393,18 @@
               <button type="button" class="btn spotify" id="frPlCreate">Create on Spotify</button>
               <p class="msg" id="frPlMsg"></p>
             </section>
+            <section class="card fr-share">
+              <h2>Share with friends</h2>
+              <p class="hint">A read-only page with this list (these people and years) for friends: <a href="share/" target="_blank" rel="noopener">the share page</a>.
+                They type the password; <b>each password opens its own list</b>, so give each group its own. Your scrobbles stay out.</p>
+              <label class="fr-field">Title <input type="text" id="frShTitle"></label>
+              <label class="fr-field"><span>Spotify playlist link <small>(optional)</small></span> <input type="url" id="frShPlaylist" placeholder="https://open.spotify.com/playlist/…"></label>
+              <label class="fr-field"><span>Password <small>(10+ characters; a short sentence works well)</small></span> <input type="password" id="frShPw" autocomplete="new-password"></label>
+              <label class="fr-field">Password again <input type="password" id="frShPw2" autocomplete="new-password"></label>
+              <button type="button" class="btn" id="frShMake">Make share file</button>
+              <div class="msg" id="frShMsg"></div>
+              <div id="frShares"></div>
+            </section>
             <section class="card fr-extra" id="frExtra"></section>
           </aside>
         </div>
@@ -496,17 +508,17 @@
   </div>
 
   <div id="toast" class="toast" hidden></div>
-  <script src="js/engine.js?v=49"></script>
-  <script src="js/engine-tidy.js?v=49"></script>
-  <script src="js/engine-top2000.js?v=49"></script>
-  <script src="js/engine-library.js?v=49"></script>
-  <script src="js/engine-friends.js?v=49"></script>
-  <script src="js/nav.js?v=49"></script>
-  <script src="js/app.js?v=49"></script>
-  <script src="js/race.js?v=49"></script>
-  <script src="js/song.js?v=49"></script>
-  <script src="js/top2000.js?v=49"></script>
-  <script src="js/friends.js?v=49"></script>
-  <script src="js/songlab.js?v=49"></script>
+  <script src="js/engine.js?v=50"></script>
+  <script src="js/engine-tidy.js?v=50"></script>
+  <script src="js/engine-top2000.js?v=50"></script>
+  <script src="js/engine-library.js?v=50"></script>
+  <script src="js/engine-friends.js?v=50"></script>
+  <script src="js/nav.js?v=50"></script>
+  <script src="js/app.js?v=50"></script>
+  <script src="js/race.js?v=50"></script>
+  <script src="js/song.js?v=50"></script>
+  <script src="js/top2000.js?v=50"></script>
+  <script src="js/friends.js?v=50"></script>
+  <script src="js/songlab.js?v=50"></script>
 </body>
 </html>

@@ -692,3 +692,14 @@ a.btn { text-decoration: none; display: inline-block; }
 .t > .tt, .a > .tt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .t > .t2k-chip, .a > .t2k-mine { flex-shrink: 0; margin-left: 2px; }
 .t2k-chip.old { background: transparent; color: #b97f0a; border: 1px solid #e8a317; }
+
+/* Friends2000: share with friends */
+.fr-share .btn { width: 100%; margin-top: 6px; }
+.fr-share .msg { margin-top: 8px; font-size: 13px; }
+.fr-share .msg.ok { color: var(--text); }
+.fr-sharelist { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 8px; font-size: 13px; }
+.fr-sharelist small { overflow-wrap: anywhere; }
+.fr-shstate { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; color: var(--muted); border: 1px solid var(--line); }
+.fr-shstate.ok { color: #1a9e48; border-color: currentColor; }
+.fr-shstate.warn { color: #e8a317; border-color: currentColor; }
+.fr-shstate.wait { color: var(--accent); border-color: currentColor; }

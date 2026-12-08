@@ -375,6 +375,13 @@ td .dot { vertical-align: middle; margin-right: 6px; }
   .vhead.two .btn { order: 3; margin-left: 0; }
 }
 
+/* ---- Vergelijk, top 10 vs top 10: same song at the same place bright green, elsewhere in both top 10s light green */
+.mini li.hit { background: color-mix(in srgb, #22e06b 30%, transparent); box-shadow: inset 3px 0 0 #22e06b; }
+.mini li.hit .n, .mini li.hit .r { color: #5dff9a; font-weight: 800; }
+.mini li.near { background: color-mix(in srgb, #22e06b 11%, transparent); box-shadow: inset 3px 0 0 color-mix(in srgb, #22e06b 45%, transparent); }
+.legend i.hit { background: #22e06b; }
+.legend i.near { background: color-mix(in srgb, #22e06b 35%, var(--card)); }
+
 /* ---- Vergelijk: three titled cards; "our age / their age" set diagonally */
 .cards3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .duo { display: inline-flex; align-items: flex-start; gap: 2px; padding-bottom: 10px; }
@@ -383,6 +390,8 @@ td .dot { vertical-align: middle; margin-right: 6px; }
 .duo i { font-style: normal; color: var(--muted); transform: translateY(4px) rotate(8deg); }
 .duo b:nth-of-type(2) { transform: translateY(11px); color: var(--gold); }
 .duo small { align-self: flex-end; margin-left: 4px; transform: translateY(10px); }
+.duo small.who { align-self: flex-start; margin: 0 4px 0 0; transform: translateY(2px); text-transform: uppercase; }
+.duo small:last-child { text-transform: uppercase; }
 @media (max-width: 520px) {
   .cards3 { grid-template-columns: 1fr 1fr; }
   .cards3 > .stat:last-child:nth-child(odd) { grid-column: 1 / -1; }

@@ -253,7 +253,7 @@
       <span class="track${two ? " pair" : ""}${ab ? " ab" : ""}"><i style="width:${(100 * x.v) / top}%"></i>${two ? `<i class="theirs" style="width:${(100 * (x.v2 || 0)) / top}%"></i>` : ""}</span>
       <span class="val">${fmtV(x.v)}${two ? `<br>${fmtV(x.v2 || 0)}` : ""}</span></div>`).join("")}</div>`;
   }
-  const miniList = (rows, right) => `<ol class="mini">${rows.map((r) => `<li data-focus="${r.i}" title="${FIND()}"><span class="n">${r.pos}</span><span class="s">${songTxt(r)}</span><span class="r">${right(r)}</span></li>`).join("")}</ol>`;
+  const miniList = (rows, right, cls = () => "") => `<ol class="mini">${rows.map((r) => `<li class="${cls(r)}" data-focus="${r.i}" title="${FIND()}"><span class="n">${r.pos}</span><span class="s">${songTxt(r)}</span><span class="r">${right(r)}</span></li>`).join("")}</ol>`;
 
   // ---------------------------------------------------------------- views (tab bar / rail)
   const VIEWS = ["lijst", "stemmers", "stats"];
@@ -693,20 +693,26 @@
     const consensus = rows.slice().sort((a, b) => b.voters.length - a.voters.length || a.pos - b.pos).slice(0, 6);
     const card = (k, v, l, attr = "") => `<div class="stat titled" ${attr}><div class="k">${k}</div><div class="v">${v}</div><div class="l">${l}</div></div>`;
     const only = `title="${L("Tap: only these songs", "Tik: alleen deze nummers")}"`;
-    const realLi = (s) => { const r = ourBy.get(s.i);
-      return `<li ${r ? `data-focus="${r.i}" title="${L("Tap: find it in our list", "Tik: zoek hem op in onze lijst")}"` : ""}><span class="n">${s.pos}</span><span class="s">${esc(s.t)} <span>· ${esc(s.a)}</span></span><span class="r">${r ? `${L("ours", "bij ons")} #${r.pos}` : L("not in ours", "niet bij ons")}</span></li>`; };
+    // Top 10 vs top 10: the same song at the same place = bright green ("hit"), in both top 10s elsewhere = light green.
+    const match10 = (ourPos, realPos) => (ourPos > 10 || !realPos || realPos > 10 ? "" : ourPos === realPos ? "hit" : "near");
+    const realPos = (r) => { const id = S.tid?.[r.i] ?? tidOf(t, r.s.c); return id === null ? 0 : t.songs[id][3][ei] || 0; };
+    const realLi = (s, top10 = false) => { const r = ourBy.get(s.i);
+      return `<li ${top10 && r ? `class="${match10(r.pos, s.pos)}"` : ""} ${r ? `data-focus="${r.i}" title="${L("Tap: find it in our list", "Tik: zoek hem op in onze lijst")}"` : ""}><span class="n">${s.pos}</span><span class="s">${esc(s.t)} <span>· ${esc(s.a)}</span></span><span class="r">${r ? `${L("ours", "bij ons")} #${r.pos}` : L("not in ours", "niet bij ons")}</span></li>`; };
     const lovedList = (xs) => (xs.length ? `<ol class="mini">${xs.map((x) => `<li data-focus="${x.r.i}"><span class="n">${x.r.pos}</span><span class="s">${songTxt(x.r)}</span><span class="r">T2K #${x.s.pos}</span></li>`).join("")}</ol>` : `<p class="muted">–</p>`);
     return `<section class="cards cards3">
         ${card(L("Like-minded", "Gelijkgestemd"), `${pct(ever, rows.length)}%`, L(`of our songs were ever in the Top 2000 · <b>${pct(both.length, rows.length)}%</b> are in the ${E} edition`,
           `van onze nummers stond ooit in de Top 2000 · <b>${pct(both.length, rows.length)}%</b> staat in die van ${E}`), `data-filter="t2k" ${only}`)}
         ${card(L("Order", "Volgorde"), both.length ? `${tails.length}<small>/${both.length}</small>` : "–",
-          L(`of the songs in both lists stand in the same order as in the Top 2000 ${E}`, `van de nummers in allebei de lijsten staan in dezelfde volgorde als in de Top 2000 ${E}`))}
-        ${ourAge !== null && realAge !== null ? card(L("Voting age", "Stemleeftijd"), `<span class="duo"><b>${ourAge}</b><i>/</i><b>${realAge}</b><small>${L("yr", "jr")}</small></span>`,
-          L(`average age of a song: our votes / the Top 2000 ${E}`, `gem. leeftijd van een nummer: onze stemmen / de Top 2000 ${E}`)) : ""}
+          L("of the songs in our list in the same order in the Top 2000", "van de nummers in onze lijst op dezelfde volgorde in de Top 2000"))}
+        ${ourAge !== null && realAge !== null ? card(L("Voting age", "Stemleeftijd"),
+          `<span class="duo"><small class="who">${L("us", "wij")}</small><b>${ourAge}</b><i>/</i><b>${realAge}</b><small>NL</small></span>`,
+          L("average age of the votes", "gemiddelde leeftijd van stemmen")) : ""}
       </section>
       <section class="card"><h2>${L("Top 10: us vs the country", "Top 10: wij vs Nederland")}</h2><div class="vs">
-        <div><h3 class="ours">Friends2000</h3>${miniList(rows.slice(0, 10), (r) => { const p = t2kAt(r.i, d.latest).pos; return p ? `T2K #${p}` : L("not in T2K", "niet in T2K"); })}</div>
-        <div><h3 class="theirs">Top 2000 ${E}</h3><ol class="mini">${real.slice(0, 10).map(realLi).join("")}</ol></div></div></section>
+        <div><h3 class="ours">Friends2000</h3>${miniList(rows.slice(0, 10), (r) => { const p = t2kAt(r.i, d.latest).pos; return p ? `T2K #${p}` : L("not in T2K", "niet in T2K"); },
+          (r) => match10(r.pos, realPos(r)))}</div>
+        <div><h3 class="theirs">Top 2000 ${E}</h3><ol class="mini">${real.slice(0, 10).map((s) => realLi(s, true)).join("")}</ol></div></div>
+        <div class="legend" style="margin-top:10px"><span><i class="hit"></i>${L("same place in both", "op dezelfde plek")}</span><span><i class="near"></i>${L("in both top 10s", "in allebei de top 10")}</span></div></section>
       ${both.length > 2 ? `<section class="card"><h2>${L("Our position vs the country's", "Onze positie vs die van Nederland")}</h2>${scatter(both, E)}
         <p class="note">${L("Each dot is a song in both lists. On the dashed line it stands equally high in both; above it the country ranks it higher than we do, below it lower. Both scales are plain (not logarithmic), so you see the real distances. Hover or tap a dot for the song.",
           "Elke stip is een nummer dat in allebei de lijsten staat. Op de stippellijn staat het bij ons en bij Nederland even hoog; erboven zet Nederland het hoger dan wij, eronder lager. Beide schalen zijn gewoon lineair, dus je ziet de echte afstanden. Wijs of tik een stip aan voor het nummer.")}</p></section>` : ""}
@@ -725,7 +731,7 @@
           tip: L(`${a.v} votes for ${a.n} song${a.n === 1 ? "" : "s"}; ${realArt.get(a.a) || 0} in the Top 2000 ${E} · tap: their songs`,
             `${a.v} ${pl(a.v, "stem", "stemmen")} voor ${a.n} ${pl(a.n, "nummer", "nummers")}; ${realArt.get(a.a) || 0} in de Top 2000 ${E} · tik: hun nummers`) })))}
           <p class="note">${L("Votes per artist (hover for the number of songs and how many are in the Top 2000).", "Stemmen per artiest (wijs aan voor het aantal nummers en hoeveel er in de Top 2000 staan).")}</p></section>
-        <section class="card"><h2>${L("The country's favourites we skipped", "Favorieten van Nederland die wij oversloegen")}</h2><ol class="mini">${skipped.map(realLi).join("")}</ol></section>
+        <section class="card"><h2>${L("The country's favourites we skipped", "Favorieten van Nederland die wij oversloegen")}</h2><ol class="mini">${skipped.map((s) => realLi(s)).join("")}</ol></section>
       </div>
       <section class="card"><h2>${L("Most agreed on", "Waar we het meest over eens zijn")}</h2>${miniList(consensus, (r) => L(`${r.voters.length} of ${d.voters.length} friends`, `${r.voters.length} van ${d.voters.length} vrienden`))}</section>`;
   }

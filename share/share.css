@@ -274,3 +274,5 @@ td .dot { vertical-align: middle; margin-right: 6px; }
   .cards4 { grid-template-columns: 1fr 1fr; }
   .stat .k { font-size: 13px; letter-spacing: .08em; }
 }
+.scroll5 { overflow-y: auto; overscroll-behavior: contain; scrollbar-color: var(--faint) transparent; }
+h2 small { font-size: 12px; text-transform: none; letter-spacing: 0; font-weight: 600; }

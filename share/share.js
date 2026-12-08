@@ -54,7 +54,7 @@
       const snap = await open(id, raw);
       if ($("#remember").checked) store.set({ id, key: b64(raw) }); else store.clear();
       $("#pw").value = "";
-      start(snap);
+      start(snap, id);
     } catch (err) { msg.textContent = err.message; }
     btn.disabled = false; btn.textContent = "Open";
   });
@@ -69,7 +69,7 @@
   (async () => {                                             // remembered on this device: open straight away
     const saved = store.get();
     if (!saved?.id || !saved?.key) return;
-    try { start(await open(saved.id, bytes(saved.key))); }
+    try { start(await open(saved.id, bytes(saved.key)), saved.id); }
     catch (err) { if (err instanceof Nope) store.clear(); else $("#lockMsg").textContent = err.message; }
   })();
 
@@ -84,6 +84,12 @@
     dropped: ["#e8a317", "Dropped out", "Was in the Top 2000 before, not in the latest edition before the vote"],
     outside: ["#8e44ad", "Never in it", "Not in any Top 2000 before the vote"],
   };
+  // A page title per list (by its file name), instead of the title stored in the list. Lists not in here show their
+  // own title (set under Friends2000 → Share with friends in the app).
+  const TITLES = { a5f07bd00d087241c2406055063e863f: "TopWerchter 2026" };
+  // Years short: '25, '26 ('19–'22 when there are no gaps).
+  const shortYears = (ys) => (ys.length > 2 && ys[ys.length - 1] - ys[0] === ys.length - 1 ? `'${String(ys[0]).slice(2)}–'${String(ys[ys.length - 1]).slice(2)}`
+    : ys.map((y) => `'${String(y).slice(2)}`).join(", "));
   // 2019–2022 when there are no gaps; with gaps and more than 3: "2018–2026 (8 years)"; else listed.
   const yearsText = (ys) => (ys.length > 2 && ys[ys.length - 1] - ys[0] === ys.length - 1 ? `${ys[0]}–${ys[ys.length - 1]}`
     : ys.length > 3 ? `${ys[0]}–${ys[ys.length - 1]} (${ys.length} years)` : ys.join(", "));
@@ -210,13 +216,14 @@
   }
 
   // ---------------------------------------------------------------- start, header
-  function start(snap) {
+  function start(snap, id) {
     S.snap = snap; S.years = null; S.filter = null; S.q = ""; S.pick = null;
     $("#search").value = "";
     $("#lock").hidden = true; $("#app").hidden = false;
     document.body.classList.add("unlocked");
-    document.title = `${snap.title} · Friends2000`;
-    $("#title").textContent = snap.title;
+    const title = TITLES[id] || snap.title;
+    document.title = TITLES[id] || `${snap.title} · Friends2000`;
+    $("#title").textContent = title;
     $("#made").textContent = `updated ${new Date(snap.made).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}`;
     const sp = $("#spotify");
     sp.hidden = !snap.playlist;
@@ -229,7 +236,7 @@
     if (S.filter?.people?.some((n) => !S.d.voters.includes(n))) S.filter = null;
     if (S.pick && !S.d.voters.includes(S.pick)) S.pick = null;
     const d = S.d;
-    $("#sub").textContent = `${d.voters.length} friends · ${fmt(d.rows.reduce((n, r) => n + r.votes, 0))} votes · ${fmt(d.rows.length)} songs · ${d.all ? yearsText(S.snap.years) : yearsText(d.years)}`;
+    $("#sub").textContent = `${d.voters.length} friends · ${fmt(d.rows.reduce((n, r) => n + r.votes, 0))} votes · ${fmt(d.rows.length)} songs · votes in ${shortYears(d.all ? S.snap.years : d.years)}`;
     $("#years").innerHTML = (S.snap.years.length > 1 ? `<button type="button" class="chip${d.all ? " active" : ""}" data-years="all">All years</button>`
       + S.snap.years.map((y) => `<button type="button" class="chip${!d.all && d.years.includes(y) ? " active" : ""}" data-year="${y}">${y}</button>`).join("") : "");
     const cmp = !d.prev.length ? "" : d.single ? ` Colours and arrows: compared with ${d.prev[0]}.` : ` Colours and arrows: what ${d.latest} changed.`;
@@ -302,6 +309,11 @@
         return `<button type="button" class="pick${S.pick === n ? " on" : ""}" data-pick="${esc(n)}"><span class="dot" style="--c:${esc(p.color)}">${esc(p.initials)}</span><span>${esc(n)}</span></button>`; }).join("");
     $("#voter").innerHTML = S.pick ? voterPage(S.pick) : everyonePage();
     if (S.pick) fillVoterDecades();
+    // Scrollable lists that show 5 songs (measured, as rows can wrap).
+    requestAnimationFrame(() => document.querySelectorAll("#voter .scroll5").forEach((el) => {
+      const lis = [...el.children];
+      if (lis.length > 5) el.style.maxHeight = `${sum(lis.slice(0, 5).map((li) => li.offsetHeight)) + 1}px`;
+    }));
   }
   // Group: votes per voter, the table per voter and the taste twins.
   function everyonePage() {
@@ -357,7 +369,7 @@
     const best = others[0], worst = others[others.length - 1];
     const trends = Object.keys(TREND).filter((k) => p.trends?.[k]);
     return `<div class="vhead">${dot(n, { cls: "big" })}<div><h2>${esc(n)}</h2>
-        <p class="muted">${fmt(votes)} votes for ${fmt(mine.length)} songs · ${yrs.length} ${yrs.length === 1 ? "year" : "years"} (${yearsText(yrs)})</p></div>
+        <p class="muted">${fmt(votes)} votes for ${fmt(mine.length)} songs in ${yrs.length} ${yrs.length === 1 ? "year" : "years"}</p></div>
         <button type="button" class="btn red" data-person="${esc(n)}">Show in the list</button></div>
       <section class="cards cards4">
         ${card("Brede smaak", fmt(mine.length), `different songs · <b>${fmt(votes)}</b> votes in total`)}
@@ -376,9 +388,9 @@
         ${loyal.length ? `<section class="card"><h2>Loyal to</h2><ol class="loyal">${loyal.slice(0, 5).map((r) => { const ys = mineOf(r).years;
           return `<li data-focus="${r.i}" title="Tap: find it in the list"><span class="s"><b>${esc(r.s.t)}</b><span>${esc(r.s.a)}</span></span>
             <span class="frac"><b>${ys.length}</b><i>/</i>${yrs.length}</span>
-            <span class="pips">${yrs.map((y) => `<span class="${ys.includes(y) ? "on" : ""}" title="${y}: ${ys.includes(y) ? "voted" : "not voted"}">${String(y).slice(2)}</span>`).join("")}</span></li>`; }).join("")}</ol>
+            <span class="pips">${yrs.map((y) => `<span class="${ys.includes(y) ? "on" : ""}" title="${y}: ${ys.includes(y) ? "voted" : "not voted"}">'${String(y).slice(2)}</span>`).join("")}</span></li>`; }).join("")}</ol>
           <p class="note">Voted for in this many of ${esc(n)}'s ${yrs.length} vote lists.</p></section>` : ""}
-        ${own.length ? `<section class="card"><h2>Only ${esc(n)} chose</h2><ol class="mini">${own.slice(0, 5).map((r) =>
+        ${own.length ? `<section class="card"><h2>Only ${esc(n)} chose <small class="muted">(${own.length})</small></h2><ol class="mini scroll5">${own.map((r) =>
           `<li data-focus="${r.i}" title="Tap: find it in the list"><span class="n">${r.pos}</span><span class="s">${songTxt(r)}</span><span class="r">${t2kBadge(r.s.c)}</span></li>`).join("")}</ol></section>` : ""}
       </div>
       <section class="card"><h2>All of ${esc(n)}'s songs</h2><div class="list-window" style="--win:440px">${miniList(mine, (r) => `${mineOf(r).years.join(", ")}${mineOf(r).free ? " · free" : ""}`)}</div></section>`;
@@ -394,7 +406,7 @@
   function decadeBars(w, real) {
     const tot = (m) => sum(Object.values(m || {})) || 1;
     const mt = tot(w.mineDec), at = tot(w.allDec), rt = tot(real);
-    const decs = [...new Set([...Object.keys(w.mineDec), ...Object.keys(w.allDec), ...Object.keys(real || {})])].map(Number).sort((a, b) => a - b);
+    const decs = [...new Set([...Object.keys(w.mineDec), ...Object.keys(w.allDec), ...Object.keys(real || {})])].map(Number).sort((a, b) => b - a);   // newest decade on top
     const share = (m, k, t) => (100 * ((m || {})[k] || 0)) / t;
     const rows = decs.map((k) => ({ k, v: [share(w.mineDec, k, mt), share(w.allDec, k, at), real ? share(real, k, rt) : 0] }));
     const max = Math.max(1e-9, ...rows.flatMap((r) => r.v));
@@ -472,7 +484,7 @@
     for (const r of rows) if (r.s.y) ourDec[dec(r.s.y)] = (ourDec[dec(r.s.y)] || 0) + r.votes;
     for (const s of real) if (s.y) realDec[dec(s.y)] = (realDec[dec(s.y)] || 0) + 1;
     const ourTot = sum(Object.values(ourDec)) || 1, realTot = sum(Object.values(realDec)) || 1;
-    const decs = [...new Set([...Object.keys(ourDec), ...Object.keys(realDec)])].map(Number).sort((a, b) => a - b);
+    const decs = [...new Set([...Object.keys(ourDec), ...Object.keys(realDec)])].map(Number).sort((a, b) => b - a);   // newest on top
     const ourMed = median(rows.flatMap((r) => (r.s.y ? Array(r.votes).fill(r.s.y) : []))), realMed = median(real.map((s) => s.y).filter(Boolean));
     // Artists with the most votes.
     const art = new Map();

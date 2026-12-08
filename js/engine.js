@@ -1137,6 +1137,8 @@
   const CLEAN = [
     /\s+[-–]\s+(\d{4}\s+)?(remaster|explicit|radio edit|single|album version|live|mono|stereo|bonus|deluxe).*$/i,
     /\s*[([][^)\]]*(remaster|explicit|feat\.|ft\.|version|edit|live|bonus)[^)\]]*[)\]]/gi,
+    // "(with ROSALÍA)", "(featuring X)": a guest, like feat. (but "(with Strings)" etc. is a different version)
+    /\s*[([]\s*(?:with|featuring)\s+(?!strings|orchestra|choir|band)[^)\]]+[)\]]/gi,
   ];
   const cleanTitle = (t) => CLEAN.reduce((s, re) => s.replace(re, ""), t).trim();
 
@@ -1173,7 +1175,9 @@
   async function findOnSpotify(artist, track) {
     const key = spFold(artist) + "|" + spFold(cleanTitle(track)), c = foundStore(), hit = c[key];
     if (hit && Date.now() - hit.at < (hit.uri ? FOUND_DAYS : MISS_DAYS) * 864e5) {
-      return hit.uri ? { uri: hit.uri, name: hit.name, artists: hit.artists, exact: hit.exact, cached: true } : null;
+      // Judged again with today's title rules (e.g. "(with X)" now counts as the same title).
+      const exact = hit.exact || spFold(cleanTitle(hit.name || "")) === spFold(cleanTitle(track));
+      return hit.uri ? { uri: hit.uri, name: hit.name, artists: hit.artists, exact, cached: true } : null;
     }
     const f = await searchSpotify(artist, track);
     if (!f?.error) c[key] = f ? { uri: f.uri, name: f.name, artists: f.artists, exact: f.exact, at: Date.now() } : { at: Date.now() };

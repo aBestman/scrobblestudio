@@ -53,7 +53,7 @@
     try { localStorage.setItem(LANG_STORE, l); } catch {}
     applyLang();
     $("#lockMsg").textContent = "";
-    if (S.snap) { $("#made").textContent = madeText(); redraw(); }
+    if (S.snap) redraw();
   }
   document.addEventListener("click", (e) => { const b = e.target.closest(".lang [data-lang]"); if (b) setLang(b.dataset.lang); });
   applyLang();
@@ -315,7 +315,6 @@
   }
 
   // ---------------------------------------------------------------- start, header
-  const madeText = () => `${L("updated", "bijgewerkt")} ${new Date(S.snap.made).toLocaleDateString(locale(), { day: "numeric", month: "long", year: "numeric" })}`;
   function start(snap, id) {
     S.snap = snap; S.years = null; S.filter = null; S.q = ""; S.picks = []; S.find = null; S.decNL = false; S.t2k = null; S.tid = null;
     // The real Top 2000 (public): once it's in, every analysis uses the edition of each vote's own year.
@@ -332,7 +331,6 @@
     const title = TITLES[id] || snap.title;
     document.title = TITLES[id] || `${snap.title} · Friends2000`;
     $("#title").textContent = title;
-    $("#made").textContent = madeText();
     const sp = $("#spotify");
     sp.hidden = !snap.playlist;
     if (snap.playlist) sp.href = snap.playlist;

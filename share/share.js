@@ -151,9 +151,6 @@
       <span class="track${two ? " pair" : ""}"><i style="width:${(100 * x.v) / top}%"></i>${two ? `<i class="theirs" style="width:${(100 * (x.v2 || 0)) / top}%"></i>` : ""}</span>
       <span class="val">${fmtV(x.v)}${two ? `<br>${fmtV(x.v2 || 0)}` : ""}</span></div>`).join("")}</div>`;
   }
-  // Columns over time (one series), with the value on top of each.
-  const columns = (items) => { const max = Math.max(1, ...items.map((x) => x.v));
-    return `<div class="cols">${items.map((x) => `<div class="col" title="${esc(x.tip || "")}"><div class="barwrap" style="height:100%"><i style="height:${(100 * x.v) / max}%"></i><b style="bottom:${(100 * x.v) / max}%">${fmt(x.v)}</b></div><span class="x">${esc(x.label)}</span></div>`).join("")}</div>`; };
   const miniList = (rows, right) => `<ol class="mini">${rows.map((r) => `<li data-focus="${r.i}" title="Tap: find it in the list"><span class="n">${r.pos}</span><span class="s">${songTxt(r)}</span><span class="r">${right(r)}</span></li>`).join("")}</ol>`;
 
   // ---------------------------------------------------------------- views (tab bar / rail)
@@ -300,12 +297,13 @@
   // ---------------------------------------------------------------- Stemmers
   function drawStemmers() {
     const d = S.d;
-    $("#picker").innerHTML = `<button type="button" class="pick all${S.pick ? "" : " on"}" data-pick=""><span class="dot" style="--c:transparent">All</span><span>Everyone</span></button>`
+    $("#picker").innerHTML = `<button type="button" class="pick all${S.pick ? "" : " on"}" data-pick=""><span class="dot" style="--c:transparent">All</span><span>Group</span></button>`
       + d.voters.map((n) => { const p = person(n);
         return `<button type="button" class="pick${S.pick === n ? " on" : ""}" data-pick="${esc(n)}"><span class="dot" style="--c:${esc(p.color)}">${esc(p.initials)}</span><span>${esc(n)}</span></button>`; }).join("");
     $("#voter").innerHTML = S.pick ? voterPage(S.pick) : everyonePage();
+    if (S.pick) fillVoterDecades();
   }
-  // Everyone: the table per voter and the taste twins.
+  // Group: votes per voter, the table per voter and the taste twins.
   function everyonePage() {
     const d = S.d, ps = S.snap.people.filter((p) => d.voters.includes(p.name));
     const lean = (tr, n) => { const top = Object.keys(TREND).sort((a, b) => tr[b] - tr[a])[0]; return tr[top] / n >= 0.4 ? TREND[top][1].toLowerCase() : "mixed"; };
@@ -337,59 +335,100 @@
     const votes = sum(mine.map((r) => mineOf(r).years.length));
     const yrs = d.years.filter((y) => mine.some((r) => mineOf(r).years.includes(y)));
     const own = mine.filter((r) => r.voters.length === 1);
-    const top10 = mine.filter((r) => r.pos <= 10), top100 = mine.filter((r) => r.pos <= 100);
-    const inT2k = mine.filter((r) => r.s.c?.l), never = mine.filter((r) => !r.s.c);
-    const free = mine.filter((r) => mineOf(r).free);
-    const dated = mine.filter((r) => r.s.y), avgYear = dated.length ? Math.round(sum(dated.map((r) => r.s.y)) / dated.length) : null;
+    const dated = mine.filter((r) => r.s.y);
     const oldest = dated.slice().sort((a, b) => a.s.y - b.s.y)[0], newest = dated.slice().sort((a, b) => b.s.y - a.s.y)[0];
     const loyal = mine.filter((r) => mineOf(r).years.length > 1).sort((a, b) => mineOf(b).years.length - mineOf(a).years.length || a.pos - b.pos);
-    const mainstream = inT2k.slice().sort((a, b) => a.s.c.l - b.s.c.l)[0];
-    const card = (v, l, attr = "") => `<div class="stat" ${attr}><div class="v">${v}</div><div class="l">${l}</div></div>`;
-    // Decades: share of this voter's votes vs everyone's.
+    const votesOf = (rows) => sum(rows.map((r) => mineOf(r).years.length));
+    // The four cards: a flashy title, a big number, a small line.
+    const card = (k, v, l, attr = "") => `<div class="stat titled" ${attr}><div class="k">${k}</div><div class="v">${v}</div><div class="l">${l}</div></div>`;
+    const notT2k = votesOf(mine.filter((r) => !r.s.c?.l)), ownVotes = votesOf(own);
+    const ages = mine.flatMap((r) => (r.s.y ? mineOf(r).years.map((y) => y - r.s.y) : []));
+    const avgAge = ages.length ? Math.round(sum(ages) / ages.length) : null;
+    // Decades: share of this voter's votes vs the group's (and the real Top 2000's, once loaded).
     const decOf = (rows, w) => { const m = {}; for (const r of rows) if (r.s.y) { const k = Math.floor(r.s.y / 10) * 10; m[k] = (m[k] || 0) + w(r); } return m; };
     const mineDec = decOf(mine, (r) => mineOf(r).years.length), allDec = decOf(d.rows, (r) => r.votes);
-    const mineTot = sum(Object.values(mineDec)) || 1, allTot = sum(Object.values(allDec)) || 1;
-    const decs = [...new Set([...Object.keys(mineDec), ...Object.keys(allDec)])].map(Number).sort((a, b) => a - b);
+    S.decWant = { n, d, mineDec, allDec };
     // Taste match with every other voter: songs in common out of the songs either of them picked.
     const others = d.voters.filter((o) => o !== n).map((o) => {
       const theirs = d.rows.filter((r) => r.voters.some((x) => x.name === o));
       const common = mine.filter((r) => r.voters.some((x) => x.name === o)).length;
       return { o, common, pct: pct(common, mine.length + theirs.length - common) };
     }).sort((a, b) => b.pct - a.pct || b.common - a.common);
-    const best = others[0];
+    const best = others[0], worst = others[others.length - 1];
     const trends = Object.keys(TREND).filter((k) => p.trends?.[k]);
     return `<div class="vhead">${dot(n, { cls: "big" })}<div><h2>${esc(n)}</h2>
         <p class="muted">${fmt(votes)} votes for ${fmt(mine.length)} songs · ${yrs.length} ${yrs.length === 1 ? "year" : "years"} (${yearsText(yrs)})</p></div>
         <button type="button" class="btn red" data-person="${esc(n)}">Show in the list</button></div>
-      <section class="cards">
-        ${card(`#${mine[0].pos}`, `highest in our list: ${songTxt(mine[0])}`, `data-focus="${mine[0].i}"`)}
-        ${card(fmt(top10.length), `of the top 10 · <b>${fmt(top100.length)}</b> of the top 100 have ${esc(n)}'s vote`)}
-        ${card(fmt(own.length), `own picks: songs nobody else chose (${pct(own.length, mine.length)}%)`)}
-        ${card(`${pct(inT2k.length, mine.length)}%`, `in the Top 2000 ${esc(S.snap.t2kYear || "")}; <b>${fmt(never.length)}</b> never in it`)}
-        ${avgYear ? card(avgYear, `average release year${oldest ? ` · oldest ${oldest.s.y}, newest ${newest.s.y}` : ""}`) : ""}
-        ${best && best.common ? card(`${best.pct}%`, `best match: <b>${esc(best.o)}</b>, ${best.common} songs in common`, `data-pair="${esc(n)}|${esc(best.o)}" title="Tap: songs both picked"`) : ""}
-        ${free.length ? card(fmt(free.length), "free choices (songs not on the NPO voting list)") : ""}
-        ${mainstream ? card(`#${mainstream.s.c.l}`, `most mainstream pick: ${songTxt(mainstream)}`, `data-focus="${mainstream.i}"`) : ""}
+      <section class="cards cards4">
+        ${card("Brede smaak", fmt(mine.length), `different songs · <b>${fmt(votes)}</b> votes in total`)}
+        ${card("Hipster", `${pct(notT2k, votes)}%`, `of the votes not in the Top 2000 ${esc(S.snap.t2kYear || "")} · <b>${pct(ownVotes, votes)}%</b> only ${esc(n)} chose`)}
+        ${avgAge !== null ? card("Stemleeftijd", `${avgAge} <small>yr</small>`, `average age of a song when voted · oldest <b>${oldest.s.y}</b>, newest <b>${newest.s.y}</b>`) : ""}
+        ${best ? card("Stembuddy", esc(best.o), `${best.pct}% match${worst && worst !== best ? ` · smallest: <b>${esc(worst.o)}</b> (${worst.pct}%)` : ""}`,
+          `data-pair="${esc(n)}|${esc(best.o)}" title="Tap: songs both picked"`) : ""}
       </section>
+      <section class="card"><h2>Taste match</h2>
+        ${others.length ? hbars(others.map((x) => ({ label: `${dot(x.o)}${esc(x.o)}`, v: x.pct, attr: `data-pair="${esc(n)}|${esc(x.o)}"`, tip: `${x.common} songs in common · tap: those songs` })), { fmtV: (v) => v + "%" }) : `<p class="muted">Nobody else voted in these years.</p>`}
+        <p class="note">Songs in common out of all songs either of them picked; the longest bar is the best match. Tap a bar for the songs.</p></section>
+      <section class="card"><h2>Decades: ${esc(n)} vs the group vs the Top 2000</h2><div id="vDecades">${decadeBars(S.decWant, null)}</div></section>
+      ${trends.length ? `<section class="card"><h2>Voting profile</h2>${donut(n, p, trends)}
+        <p class="note">Where the songs stood in the Top 2000 just before each vote (all years of this list). Tap a part for those songs.</p></section>` : ""}
       <div class="grid2">
-        <section class="card"><h2>Votes per year</h2>${columns(yrs.map((y) => ({ label: String(y), v: mine.filter((r) => mineOf(r).years.includes(y)).length, tip: `${y}: ${mine.filter((r) => mineOf(r).years.includes(y)).length} votes` })))}</section>
-        <section class="card"><h2>Taste match</h2>
-          ${others.length ? hbars(others.map((x) => ({ label: `${dot(x.o)}${esc(x.o)}`, v: x.pct, attr: `data-pair="${esc(n)}|${esc(x.o)}"`, tip: `${x.common} songs in common · tap: those songs` })), { max: 100, fmtV: (v) => v + "%" }) : `<p class="muted">Nobody else voted in these years.</p>`}
-          <p class="note">Songs in common out of all songs either of them picked. Tap a bar for the songs.</p></section>
-      </div>
-      <section class="card"><h2>Decades: ${esc(n)} vs everyone</h2>
-        <div class="legend"><span><i style="background:var(--ours)"></i>${esc(n)}</span><span><i style="background:var(--theirs)"></i>Everyone</span></div>
-        ${hbars(decs.map((k) => ({ label: `${String(k).slice(2)}s`, v: (100 * (mineDec[k] || 0)) / mineTot, v2: (100 * (allDec[k] || 0)) / allTot, attr: `data-decade="${k}"`,
-          tip: `${k}s: ${Math.round((100 * (mineDec[k] || 0)) / mineTot)}% of ${n}'s votes, ${Math.round((100 * (allDec[k] || 0)) / allTot)}% of all votes · tap: these songs` })), { two: true, fmtV: (v) => Math.round(v) + "%" })}</section>
-      ${trends.length ? `<section class="card"><h2>Voting profile</h2>
-        ${hbars(trends.map((k) => ({ label: `<i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${TREND[k][0]}"></i>${TREND[k][1]}`, v: p.trends[k], attr: `data-trend="${k}" data-who="${esc(n)}"`, tip: `${TREND[k][2]} · tap: these songs` })))}
-        <p class="note">Where the songs stood in the Top 2000 just before each vote (all years of this list).</p></section>` : ""}
-      <div class="grid2">
-        ${loyal.length ? `<section class="card"><h2>Loyal to</h2>${miniList(loyal.slice(0, 8), (r) => `${mineOf(r).years.length}× · ${mineOf(r).years.join(", ")}`)}</section>` : ""}
-        ${own.length ? `<section class="card"><h2>Only ${esc(n)} chose</h2>${miniList(own.slice(0, 8), (r) => (r.s.c?.l ? `T2K #${r.s.c.l}` : "not in T2K"))}</section>` : ""}
+        ${loyal.length ? `<section class="card"><h2>Loyal to</h2><ol class="loyal">${loyal.slice(0, 5).map((r) => { const ys = mineOf(r).years;
+          return `<li data-focus="${r.i}" title="Tap: find it in the list"><span class="s"><b>${esc(r.s.t)}</b><span>${esc(r.s.a)}</span></span>
+            <span class="frac"><b>${ys.length}</b><i>/</i>${yrs.length}</span>
+            <span class="pips">${yrs.map((y) => `<span class="${ys.includes(y) ? "on" : ""}" title="${y}: ${ys.includes(y) ? "voted" : "not voted"}">${String(y).slice(2)}</span>`).join("")}</span></li>`; }).join("")}</ol>
+          <p class="note">Voted for in this many of ${esc(n)}'s ${yrs.length} vote lists.</p></section>` : ""}
+        ${own.length ? `<section class="card"><h2>Only ${esc(n)} chose</h2><ol class="mini">${own.slice(0, 5).map((r) =>
+          `<li data-focus="${r.i}" title="Tap: find it in the list"><span class="n">${r.pos}</span><span class="s">${songTxt(r)}</span><span class="r">${t2kBadge(r.s.c)}</span></li>`).join("")}</ol></section>` : ""}
       </div>
       <section class="card"><h2>All of ${esc(n)}'s songs</h2><div class="list-window" style="--win:440px">${miniList(mine, (r) => `${mineOf(r).years.join(", ")}${mineOf(r).free ? " · free" : ""}`)}</div></section>`;
   }
+
+  // A colourful Top 2000 label by how high the song stood: top 100, top 500, the rest, or never in it.
+  function t2kBadge(c) {
+    if (!c?.l) return `<span class="tk tk-never" title="${c ? `Not in the latest Top 2000 (best #${c.b} in ${c.by})` : "Never in the Top 2000"}">${c ? "dropped out" : "never in T2K"}</span>`;
+    const tier = c.l <= 100 ? "tk-100" : c.l <= 500 ? "tk-500" : "tk-2000";
+    return `<span class="tk ${tier}" title="Top 2000 ${c.ly}: #${c.l} · best #${c.b} (${c.by})">T2K #${c.l}</span>`;
+  }
+  // Decades, three bars each: the voter, the group, and the real Top 2000 (share of its songs; filled in once loaded).
+  function decadeBars(w, real) {
+    const tot = (m) => sum(Object.values(m || {})) || 1;
+    const mt = tot(w.mineDec), at = tot(w.allDec), rt = tot(real);
+    const decs = [...new Set([...Object.keys(w.mineDec), ...Object.keys(w.allDec), ...Object.keys(real || {})])].map(Number).sort((a, b) => a - b);
+    const share = (m, k, t) => (100 * ((m || {})[k] || 0)) / t;
+    const rows = decs.map((k) => ({ k, v: [share(w.mineDec, k, mt), share(w.allDec, k, at), real ? share(real, k, rt) : 0] }));
+    const max = Math.max(1e-9, ...rows.flatMap((r) => r.v));
+    const series = [[w.n, "var(--ours)"], ["Group", "var(--group)"], ["Top2000", "var(--theirs)"]];
+    return `<div class="legend">${series.map(([s, c]) => `<span><i style="background:${c}"></i>${esc(s)}</span>`).join("")}${real ? "" : `<span class="muted">(Top2000 loading…)</span>`}</div>
+      <div class="hbars">${rows.map((r) => `<div class="hbar${w.mineDec[r.k] || w.allDec[r.k] ? " tap" : ""}" ${w.mineDec[r.k] || w.allDec[r.k] ? `data-decade="${r.k}"` : ""}
+        title="${r.k}s: ${Math.round(r.v[0])}% of ${esc(w.n)}'s votes, ${Math.round(r.v[1])}% of the group's${real ? `, ${Math.round(r.v[2])}% of the Top 2000` : ""}">
+        <span class="lab">${String(r.k).slice(2)}s</span>
+        <span class="track trio">${r.v.map((v, k) => `<i style="width:${(100 * v) / max}%;background:${series[k][1]}"></i>`).join("")}</span>
+        <span class="val">${Math.round(r.v[0])}%</span></div>`).join("")}</div>`;
+  }
+  // Voting profile as a donut: one ring part per kind of song, the total in the middle, a legend with counts.
+  function donut(n, p, keys) {
+    const total = sum(keys.map((k) => p.trends[k])), R = 54, C = 2 * Math.PI * R;
+    let at = 0;
+    const parts = keys.map((k) => { const len = (C * p.trends[k]) / total, gap = keys.length > 1 ? Math.min(3, len / 2) : 0;
+      const s = `<circle r="${R}" cx="70" cy="70" fill="none" stroke="${TREND[k][0]}" stroke-width="24" stroke-dasharray="${(len - gap).toFixed(2)} ${(C - len + gap).toFixed(2)}"
+        stroke-dashoffset="${(-at).toFixed(2)}" transform="rotate(-90 70 70)" data-trend="${k}" data-who="${esc(n)}" style="cursor:pointer"><title>${TREND[k][1]}: ${p.trends[k]} (${pct(p.trends[k], total)}%) · ${TREND[k][2]}</title></circle>`;
+      at += len; return s; }).join("");
+    return `<div class="donut"><svg viewBox="0 0 140 140" role="img" aria-label="Voting profile of ${esc(n)}">${parts}
+        <text x="70" y="68" text-anchor="middle" class="dn-n">${total}</text><text x="70" y="86" text-anchor="middle" class="dn-l">votes</text></svg>
+      <ul class="dn-legend">${keys.map((k) => `<li data-trend="${k}" data-who="${esc(n)}" title="${esc(TREND[k][2])} · tap: these songs"><i style="background:${TREND[k][0]}"></i>${TREND[k][1]}<b>${p.trends[k]}</b><span>${pct(p.trends[k], total)}%</span></li>`).join("")}</ul></div>`;
+  }
+  // The real Top 2000's songs per decade (edition E), for the voter's decade chart.
+  function fillVoterDecades() {
+    const w = S.decWant;
+    loadT2k().then((t) => {
+      if (S.decWant !== w || !$("#vDecades")) return;
+      const ei = t.years.indexOf(edition(t)), m = {};
+      for (const s of t.songs) if (s[3][ei] && s[2]) { const k = Math.floor(s[2] / 10) * 10; m[k] = (m[k] || 0) + 1; }
+      $("#vDecades").innerHTML = decadeBars(w, m);
+    }).catch(() => {});
+  }
+  const edition = (t) => (t.years.includes(Number(S.snap.t2kYear)) ? Number(S.snap.t2kYear) : t.years[t.years.length - 1]);
 
   // ---------------------------------------------------------------- Stats: the list vs the real Top 2000
   // ../data/top2000.json (public, from the app): every song ever in the Top 2000 with its position per edition.

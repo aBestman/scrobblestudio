@@ -7,6 +7,7 @@
   --accent: #e30613; --accent2: #ff3b47; --up: #2fc46b; --gold: #f2b632;
   --ours: #ff3b47;          /* chart series: this list */
   --theirs: #f2b632;        /* chart series: the real Top 2000 */
+  --group: #8fb4ff;         /* chart series: the whole group (Stemmers) */
   --num: "Arial Narrow", "Roboto Condensed", "Helvetica Neue", system-ui, sans-serif;
   --rail: 0px; --bar: 64px;
   color-scheme: dark;
@@ -227,4 +228,49 @@ td .dot { vertical-align: middle; margin-right: 6px; }
   .stat .l { font-size: 12px; }
   .stat.hero { grid-column: 1 / -1; }
   .vhead .btn { padding: 6px 10px; font-size: 13px; }
+}
+
+/* ---- Stemmers: titled cards, three-bar decades, donut, loyal, Top 2000 labels */
+.cards4 { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
+.stat.titled { position: relative; overflow: hidden; border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.stat.titled::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: linear-gradient(90deg, var(--accent), var(--gold)); }
+.stat .k { font-family: var(--num); font-stretch: condensed; font-weight: 900; font-size: 15px; text-transform: uppercase; letter-spacing: .12em;
+  background: linear-gradient(90deg, #ff3b47, #ff8a3d 55%, #f2b632); -webkit-background-clip: text; background-clip: text; color: transparent; margin-bottom: 2px; }
+.stat .v small { font-size: 16px; color: var(--muted); font-weight: 700; }
+.hbar .track.trio { height: 26px; gap: 2px; }
+.hbar .track.trio i { height: 7px; border-radius: 0 3px 3px 0; min-width: 2px; }
+.donut { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.donut svg { width: 170px; height: 170px; flex: none; }
+.donut circle:hover { opacity: .85; }
+.dn-n { fill: var(--text); font-family: var(--num); font-stretch: condensed; font-weight: 900; font-size: 30px; }
+.dn-l { fill: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .1em; }
+.dn-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; flex: 1; min-width: 180px; }
+.dn-legend li { display: grid; grid-template-columns: 14px 1fr auto 44px; gap: 8px; align-items: center; font-size: 14px; cursor: pointer; padding: 3px 4px; border-radius: 6px; }
+.dn-legend li:hover { background: var(--card2); }
+.dn-legend i { width: 12px; height: 12px; border-radius: 3px; }
+.dn-legend b { font-variant-numeric: tabular-nums; }
+.dn-legend span { color: var(--muted); text-align: right; font-size: 12px; }
+.loyal { list-style: none; margin: 0; padding: 0; }
+.loyal li { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "s frac" "pips frac"; column-gap: 12px; row-gap: 4px; align-items: center;
+  padding: 9px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.loyal li:last-child { border-bottom: 0; }
+.loyal .s { grid-area: s; min-width: 0; display: grid; }
+.loyal .s b, .loyal .s span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.loyal .s span { color: var(--muted); font-size: 13px; }
+.loyal .frac { grid-area: frac; font-family: var(--num); font-stretch: condensed; font-weight: 900; font-size: 22px; color: var(--muted); line-height: 1; }
+.loyal .frac b { font-size: 40px; color: var(--accent2); }
+.loyal .frac i { font-style: normal; margin: 0 2px; }
+.loyal .pips { grid-area: pips; display: flex; gap: 4px; flex-wrap: wrap; }
+.loyal .pips span { font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--line); color: var(--faint); }
+.loyal .pips span.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.tk { display: inline-block; font-size: 11px; font-weight: 900; padding: 2px 8px; border-radius: 999px; white-space: nowrap; letter-spacing: .02em; }
+.tk-100 { background: linear-gradient(90deg, #f2b632, #ffe08a); color: #2a1a00; }
+.tk-500 { background: linear-gradient(90deg, #ff6a3d, #ffa53d); color: #2a0e00; }
+.tk-2000 { background: linear-gradient(90deg, #e30613, #ff4f8b); color: #fff; }
+.tk-never { background: linear-gradient(90deg, #7b3fe4, #c04fff); color: #fff; }
+@media (max-width: 520px) {
+  .donut svg { width: 140px; height: 140px; margin: 0 auto; }
+  .loyal .frac b { font-size: 32px; }
+  .cards4 { grid-template-columns: 1fr 1fr; }
+  .stat .k { font-size: 13px; letter-spacing: .08em; }
 }

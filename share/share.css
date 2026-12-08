@@ -354,6 +354,7 @@ td .dot { vertical-align: middle; margin-right: 6px; }
   overscroll-behavior-x: contain; scrollbar-width: none; margin: 0 -16px 14px; padding: 0 16px; scroll-padding: 0 16px; }
 .pair2::-webkit-scrollbar { display: none; }
 .pair2 > .card { scroll-snap-align: start; margin-bottom: 0; min-width: 0; }
+.pair2 .list-window, .pair2 .scroll5 { touch-action: pan-y; }   /* sideways swipes in the lists: handled in share.js */
 .pair2 h2 { display: flex; align-items: center; gap: 8px; }
 .pair2 .sidebar { width: 4px; height: 14px; border-radius: 2px; flex: none; }
 .pair2 .side-a { border-top: 3px solid var(--ours); }

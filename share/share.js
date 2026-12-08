@@ -873,4 +873,41 @@
     if (!e.target.closest(".finder-box") && $("#songSugg")) $("#songSugg").innerHTML = "";
   });
   $("#search").addEventListener("input", (e) => { S.q = e.target.value; drawList(); $("#listWindow").scrollTop = 0; });
+
+  // Phones, Stemmers with two people: a sideways swipe that starts INSIDE a list (which scrolls up and down) still
+  // moves the swipe row. The lists only let the browser pan vertically (touch-action: pan-y in the CSS); here the
+  // first ~8px decide the direction, a sideways drag moves the row with the finger, and on release it snaps to the
+  // next/previous person (or back, for a short drag).
+  let sw = null;
+  const SW_INNER = ".pair2 .list-window, .pair2 .scroll5";
+  document.addEventListener("touchstart", (e) => {
+    const inner = e.target.closest?.(SW_INNER), row = inner?.closest(".pair2");
+    if (!row || e.touches.length !== 1 || row.scrollWidth <= row.clientWidth + 2) { sw = null; return; }
+    sw = { row, x: e.touches[0].clientX, y: e.touches[0].clientY, left: row.scrollLeft, dir: null };
+  }, { passive: true });
+  document.addEventListener("touchmove", (e) => {
+    if (!sw) return;
+    const dx = e.touches[0].clientX - sw.x, dy = e.touches[0].clientY - sw.y;
+    if (!sw.dir) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      sw.dir = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+      if (sw.dir === "x") sw.row.style.scrollSnapType = "none";        // free movement while dragging
+    }
+    if (sw.dir === "x") sw.row.scrollLeft = sw.left - dx;
+  }, { passive: true });
+  const swEnd = () => {
+    if (!sw) return;
+    const { row, dir, left } = sw; sw = null;
+    if (dir !== "x") return;
+    const pad = parseFloat(getComputedStyle(row).paddingLeft) || 0, box = row.getBoundingClientRect();
+    const stops = [...row.children].map((c) => row.scrollLeft + c.getBoundingClientRect().left - box.left - pad);
+    let i = stops.reduce((b, s, k) => (Math.abs(s - left) < Math.abs(stops[b] - left) ? k : b), 0);
+    const moved = row.scrollLeft - left;
+    if (moved > 40) i++; else if (moved < -40) i--;
+    i = Math.max(0, Math.min(stops.length - 1, i));
+    row.scrollTo({ left: Math.max(0, stops[i]), behavior: "smooth" });
+    setTimeout(() => { row.style.scrollSnapType = ""; }, 450);
+  };
+  document.addEventListener("touchend", swEnd);
+  document.addEventListener("touchcancel", swEnd);
 })();

@@ -177,11 +177,14 @@
     return `<span class="dot${free ? " free" : ""}${me}${cls ? " " + cls : ""}" style="--c:${esc(p.color)}" data-person="${esc(name)}" title="${esc(tip || name)} · ${L("tap: their votes", "tik: de stemmen")}">${esc(p.initials)}${n > 1 ? `<sup>${n}</sup>` : ""}</span>`;
   }
   const voterDots = (vs) => vs.map((x) => dot(x.name, { n: x.years.length, free: x.free, tip: `${x.name}: ${x.years.join(", ")}${x.free ? L(" (free choice)", " (vrije keuze)") : ""}` })).join("");
-  function chip(c) {
-    if (!c) return "";
-    const tip = L(`Top 2000: ${c.l ? `#${c.l} in ${c.ly}, ` : ""}best #${c.b} (${c.by}), in ${c.e} edition${c.e === 1 ? "" : "s"}`,
-      `Top 2000: ${c.l ? `#${c.l} in ${c.ly}, ` : ""}hoogste #${c.b} (${c.by}), in ${c.e} ${pl(c.e, "editie", "edities")}`);
-    return ` <span class="t2k${c.l ? "" : " old"}" title="${esc(tip)}">T2K${c.l ? ` #${c.l}` : ""}</span>`;
+  // The Top 2000 column of a list row: a coloured block (as the Top 2000 labels in Stemmers) with the position in the
+  // latest Top 2000; "uit" when it dropped out, "–" when it never was in it.
+  function t2kCell(c) {
+    const tip = !c ? L("Never in the Top 2000", "Nooit in de Top 2000")
+      : L(`Top 2000: ${c.l ? `#${c.l} in ${c.ly}, ` : `not in the latest, `}best #${c.b} (${c.by}), in ${c.e} edition${c.e === 1 ? "" : "s"}`,
+        `Top 2000: ${c.l ? `#${c.l} in ${c.ly}, ` : `niet in de laatste, `}hoogste #${c.b} (${c.by}), in ${c.e} ${pl(c.e, "editie", "edities")}`);
+    const tier = !c ? "tk-never" : !c.l ? "tk-out" : c.l <= 100 ? "tk-100" : c.l <= 500 ? "tk-500" : "tk-2000";
+    return `<span class="t2kc ${tier}" title="${esc(tip)}"><small>T2K${c?.l ? ` '${String(c.ly).slice(2)}` : ""}</small><b>${!c ? "–" : c.l || L("out", "uit")}</b></span>`;
   }
   function moveTag(m, d) {
     if (!m) return "";
@@ -236,6 +239,8 @@
     },
     artist: (a) => ({ key: "a:" + a, label: () => L(`songs by ${a}`, `nummers van ${a}`), test: (r) => r.s.a === a }),
     new: () => ({ key: "new", label: () => L(`new thanks to ${byLatest(S.d)}`, `nieuw dankzij ${byLatest(S.d)}`), test: (r) => r.move?.type === "new" }),
+    up: () => ({ key: "up", label: () => L(`climbed with ${byLatest(S.d)}`, `gestegen dankzij ${byLatest(S.d)}`), test: (r) => r.move?.type === "up" }),
+    down: () => ({ key: "down", label: () => L(`fell with ${byLatest(S.d)}`, `gedaald door ${byLatest(S.d)}`), test: (r) => r.move?.type === "down" }),
     shared: () => ({ key: "shared", label: () => L("picked by 2 or more people", "gekozen door 2 of meer mensen"), test: (r) => r.voters.length > 1 }),
     t2k: () => ({ key: "t2k", label: () => L(`in the Top 2000 ${S.snap.t2kYear || ""}`, `in de Top 2000 ${S.snap.t2kYear || ""}`), test: (r) => r.s.c?.l }),
     never: () => ({ key: "never", label: () => L("never in the Top 2000", "nooit in de Top 2000"), test: (r) => !r.s.c }),
@@ -296,8 +301,8 @@
     const since = d.single ? L(`Out since ${d.prev[0]}`, `Eruit sinds ${d.prev[0]}`) : L(`Out since the ${d.latest} votes`, `Eruit door de stemmen van ${d.latest}`);
     $("#dropped").innerHTML = nd ? `<details class="dropped"><summary>${since}: ${nd} ${L(pl(nd, "song", "songs"), pl(nd, "nummer", "nummers"))}</summary>
       <div class="list-window" style="--win:420px"><ol class="list">${d.dropped.map((r) => `<li class="row chg-out"><span class="pos" title="${L("Was", "Was")} #${r.was}">${r.was}</span>
-        <span><div class="t">${esc(r.s.t)}${chip(r.s.c)}</div><div class="a">${esc(r.s.a)}</div><div class="dots">${voterDots(r.voters)}</div></span>
-        <span class="side"><span class="votes">${r.votes}</span><span class="mv out">${L("out", "eruit")}</span></span></li>`).join("")}</ol></div></details>` : "";
+        <span><div class="t">${esc(r.s.t)}</div><div class="a">${esc(r.s.a)}</div><div class="dots">${voterDots(r.voters)}</div></span>
+        ${t2kCell(r.s.c)}<span class="side"><span class="votes">${r.votes}</span><span class="mv out">${L("out", "eruit")}</span></span></li>`).join("")}</ol></div></details>` : "";
     drawVoters(); drawCards(); drawList(); drawView();
   }
 
@@ -305,31 +310,26 @@
   function drawVoters() {
     $("#voters").innerHTML = S.d.voters.map((n) => `<span class="voter${S.filter?.people?.includes(n) ? " on" : ""}" data-person="${esc(n)}" title="${esc(L(`Tap: ${n}'s votes`, `Tik: stemmen van ${n}`))}">${dot(n)}${esc(n)}</span>`).join("");
   }
+  // Four titled cards in a row (the Stemmers style): Noteringen, Nieuw, Stijgers, Dalers. A card filters the list;
+  // the song in its small line finds that song (data-focus wins over data-filter in the tap handler).
   function drawCards() {
     const d = S.d, rows = d.rows;
     if (!rows.length) { $("#cards").innerHTML = ""; return; }
-    const card = (v, l, attr, cls = "") => `<div class="stat${cls}" ${attr}><div class="v">${v}</div><div class="l">${l}</div></div>`;
-    const focus = (r) => `data-focus="${r.i}" title="${FIND()}"`;
+    const card = (k, v, l, attr = "") => `<div class="stat titled" ${attr}><div class="k">${k}</div><div class="v">${v}</div><div class="l">${l}</div></div>`;
     const filt = (k) => `data-filter="${k}" title="${L("Tap: only these songs", "Tik: alleen deze nummers")}"`;
-    const by = byLatest(d);
-    const shared = rows.filter((r) => r.voters.length > 1).length, inT2k = rows.filter((r) => r.s.c?.l).length;
-    const fresh = rows.filter((r) => r.move?.type === "new").length;
-    const climber = rows.filter((r) => r.move?.type === "up").sort((a, b) => b.move.n - a.move.n)[0];
-    const dated = rows.filter((r) => r.s.y);
-    const oldest = dated.slice().sort((a, b) => a.s.y - b.s.y)[0], newest = dated.slice().sort((a, b) => b.s.y - a.s.y)[0];
-    const gem = rows.find((r) => r.voters.length > 1 && !r.s.c);
-    const loyal = rows.flatMap((r) => r.voters.map((x) => ({ r, name: x.name, times: x.years.length }))).sort((a, b) => b.times - a.times || a.r.pos - b.r.pos)[0];
-    const t2k = esc(S.snap.t2kYear || ""), r1 = rows[0], n1 = r1.voters.length;
+    const song = (r, pre) => `<span class="find" data-focus="${r.i}" title="${FIND()}">${pre} ${esc(r.s.t)} <span>· ${esc(r.s.a)}</span></span>`;
+    const votes = sum(rows.map((r) => r.votes));
+    const of = (type) => rows.filter((r) => r.move?.type === type);
+    const fresh = of("new"), ups = of("up"), downs = of("down");
+    const climber = ups.slice().sort((a, b) => b.move.n - a.move.n || a.pos - b.pos)[0];
+    const faller = downs.slice().sort((a, b) => b.move.n - a.move.n || a.pos - b.pos)[0];
+    const none = L("no earlier year to compare with", "geen eerder jaar om mee te vergelijken");
+    const moving = (k, list, filter, line) => card(k, d.prev.length ? fmt(list.length) : "–", !d.prev.length ? none : list.length ? line : L("none", "geen"), d.prev.length && list.length ? filt(filter) : "");
     $("#cards").innerHTML = [
-      card("#1", `${songTxt(r1)} · ${L(`<b>${r1.votes} votes</b> from ${n1}`, `<b>${r1.votes} stemmen</b> van ${n1} ${pl(n1, "persoon", "mensen")}`)}`, focus(r1), " hero"),
-      card(fmt(rows.length), L(`songs, <b>${fmt(shared)}</b> picked by 2+ people`, `nummers, <b>${fmt(shared)}</b> gekozen door 2+ mensen`), filt("shared")),
-      d.prev.length ? card(`✨ ${fresh}`, `${L(`new songs thanks to ${by}`, `nieuwe nummers dankzij ${by}`)}${d.dropped.length ? ` · ${d.dropped.length} ${L("out", "eruit")}` : ""}`, filt("new")) : "",
-      climber ? card(`<span class="mv up">▲${climber.move.n}</span>`, `${L(`biggest climber with ${by}`, `grootste stijger dankzij ${by}`)}: ${songTxt(climber)}`, focus(climber)) : "",
-      card(`${pct(inT2k, rows.length)}%`, L(`in the Top 2000 ${t2k} (${fmt(inT2k)} songs)`, `in de Top 2000 ${t2k} (${fmt(inT2k)} ${pl(inT2k, "nummer", "nummers")})`), filt("t2k")),
-      gem ? card("💎", L(`hidden gem: ${songTxt(gem)} · ${gem.votes} votes, never in the Top 2000`, `verborgen parel: ${songTxt(gem)} · ${gem.votes} stemmen, nooit in de Top 2000`), focus(gem)) : "",
-      oldest ? card(oldest.s.y, `${L("oldest", "oudste")}: ${songTxt(oldest)}`, focus(oldest)) : "",
-      newest ? card(newest.s.y, `${L("newest", "nieuwste")}: ${songTxt(newest)}`, focus(newest)) : "",
-      loyal && loyal.times > 1 ? card(`${loyal.times}×`, L(`most loyal: ${esc(loyal.name)} voted ${songTxt(loyal.r)}`, `trouwste: ${esc(loyal.name)} stemde op ${songTxt(loyal.r)}`), focus(loyal.r)) : "",
+      card(L("Entries", "Noteringen"), fmt(rows.length), L(`songs · <b>${fmt(votes)}</b> votes in total`, `nummers · <b>${fmt(votes)}</b> stemmen in totaal`)),
+      moving(L("New", "Nieuw"), fresh, "new", fresh[0] && `${L("highest new entry", "hoogste binnenkomer")}: ${song(fresh[0], `<b>#${fresh[0].pos}</b>`)}`),
+      moving(L("Climbers", "Stijgers"), ups, "up", climber && `${L("biggest", "grootste")}: ${song(climber, `<b class="upc">▲${climber.move.n}</b>`)}`),
+      moving(L("Fallers", "Dalers"), downs, "down", faller && `${L("biggest", "grootste")}: ${song(faller, `<b class="downc">▼${faller.move.n}</b>`)}`),
     ].join("");
   }
   function drawList() {
@@ -341,8 +341,8 @@
       <button type="button" data-clear="1">× ${L("show all", "alles tonen")}</button></span>` : "";
     $("#list").innerHTML = rows.map((r) => `<li class="row${r.move ? ` chg-${r.move.type}` : ""}${r.pos <= 3 ? " top3" : r.pos <= 10 ? " top10" : ""}" data-i="${r.i}">
         <span class="pos">${r.pos}</span>
-        <span><div class="t">${esc(r.s.t)}${chip(r.s.c)}</div><div class="a">${esc(r.s.a)}${r.s.y ? ` · ${r.s.y}` : ""}</div><div class="dots">${voterDots(r.voters)}</div></span>
-        <span class="side"><span class="votes" title="${L(`${r.votes} vote${r.votes === 1 ? "" : "s"} from ${r.voters.length} ${pl(r.voters.length, "person", "people")}`,
+        <span><div class="t">${esc(r.s.t)}</div><div class="a">${esc(r.s.a)}${r.s.y ? ` · ${r.s.y}` : ""}</div><div class="dots">${voterDots(r.voters)}</div></span>
+        ${t2kCell(r.s.c)}<span class="side"><span class="votes" title="${L(`${r.votes} vote${r.votes === 1 ? "" : "s"} from ${r.voters.length} ${pl(r.voters.length, "person", "people")}`,
           `${r.votes} ${pl(r.votes, "stem", "stemmen")} van ${r.voters.length} ${pl(r.voters.length, "persoon", "mensen")}`)}">${r.votes}</span>${moveTag(r.move, d)}</span></li>`).join("")
       || `<li class="none">${q ? L("No song matches your search.", "Geen nummer gevonden.") : L("No songs.", "Geen nummers.")}</li>`;
     $("#winHint").textContent = n > 10 ? `${fmt(n)} ${songs(n)} · ${L("scroll inside the list", "scroll binnen de lijst")}` : "";

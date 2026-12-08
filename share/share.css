@@ -38,6 +38,16 @@ h3 { font-size: 15px; margin: 0 0 8px; }
 .lock-card button:disabled { opacity: .6; cursor: wait; }
 .remember { font-size: 13px; color: var(--muted); display: flex; gap: 6px; align-items: center; justify-content: center; }
 .err { color: var(--accent2); font-size: 14px; min-height: 1em; }
+.lock { position: relative; }
+.lock-lang { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: 14px; }
+
+/* ---- language toggle: two flags, the chosen one lit */
+.lang { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); }
+.lang button { display: grid; place-items: center; padding: 4px 6px; border: 0; border-radius: 999px; background: none; cursor: pointer;
+  opacity: .4; filter: grayscale(.7); transition: opacity .15s, filter .15s, background .15s; }
+.lang button:hover { opacity: .8; filter: none; }
+.lang button[aria-pressed="true"] { opacity: 1; filter: none; background: var(--card2); box-shadow: inset 0 0 0 1px var(--line); }
+.lang svg { width: 22px; height: 15px; display: block; border-radius: 3px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .15); }
 
 /* ---- tabs: bottom bar on phones, a rail on the left from 760px */
 .tabs { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; display: flex; background: rgba(11, 11, 16, .96);
@@ -64,7 +74,7 @@ body.unlocked { padding-bottom: calc(var(--bar) + env(safe-area-inset-bottom)); 
 .head-title { min-width: 0; }
 .kicker { margin: 0 0 2px; font-size: 11px; text-transform: uppercase; letter-spacing: .25em; color: var(--accent2); font-weight: 800; }
 .head-row p.muted { margin: 6px 0 0; font-size: 14px; }
-.head-actions { display: flex; gap: 8px; flex: none; }
+.head-actions { display: flex; gap: 8px; flex: none; align-items: center; }
 .btn { display: inline-block; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 6px 14px; font-size: 14px; font-weight: 700; cursor: pointer; text-decoration: none; color: var(--text); white-space: nowrap; }
 .btn.spotify { background: #1db954; border-color: #1db954; color: #04140a; }
 .btn.red { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -216,6 +226,10 @@ td .dot { vertical-align: middle; margin-right: 6px; }
 .foot { text-align: center; margin: 8px 0 28px; }
 
 @media (max-width: 520px) {
+  /* phones: flags, Spotify and Lock as a row on top, the title below at full width */
+  .head-row { flex-wrap: wrap; gap: 10px; }
+  .head-actions { order: -1; width: 100%; justify-content: flex-end; }
+  .head-actions .langbox { margin-right: auto; }
   .row { grid-template-columns: 46px minmax(0, 1fr) auto; gap: 8px; }
   .row .pos { font-size: 21px; }
   .row.top3 .pos { font-size: 26px; }

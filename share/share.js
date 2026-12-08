@@ -8,16 +8,55 @@
 // in the order of the latest Top 2000, then its best position ever, then the title. So the year chips work here too.
 // Three views (#lijst, #stemmers, #stats; tab bar on phones, rail on bigger screens). The year chips at the top count
 // for all three. Stats compares with the real Top 2000 from ../data/top2000.json (public; loaded when opened).
+// Two languages: Dutch (default) and English, picked with the flags (remembered in localStorage). Every text is
+// written as L(english, dutch); static text in index.html carries data-nl/data-en. Switching redraws everything.
 (() => {
   const SHARE = { salt: "scrobblestudio-share-v1", iterations: 600000 };
-  const STORE = "friends2000-share";
+  const STORE = "friends2000-share", LANG_STORE = "friends2000-lang";
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  const fmt = (n) => Number(n).toLocaleString();
   const b64 = (u8) => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
   const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   const store = { get() { try { return JSON.parse(localStorage.getItem(STORE)); } catch { return null; } },
     set(v) { try { localStorage.setItem(STORE, JSON.stringify(v)); } catch {} }, clear() { try { localStorage.removeItem(STORE); } catch {} } };
+
+  // ---------------------------------------------------------------- language
+  let LANG = (() => { try { return localStorage.getItem(LANG_STORE); } catch { return null; } })() === "en" ? "en" : "nl";
+  const L = (en, nl) => (LANG === "nl" ? nl : en);
+  const locale = () => (LANG === "nl" ? "nl-NL" : "en-GB");
+  const fmt = (n) => Number(n).toLocaleString(locale());
+  const pl = (n, one, many) => (n === 1 ? one : many);
+  // Decades: "1970s" / "jaren 70" (2000 and later: "jaren 2000"); short for chart labels: "70s" / "'70".
+  const decName = (k) => L(`${k}s`, `jaren ${k < 2000 ? String(k).slice(2) : k}`);
+  const decShort = (k) => L(`${String(k).slice(2)}s`, `'${String(k).slice(2)}`);
+  const FLAGS = {
+    nl: `<svg viewBox="0 0 9 6" aria-hidden="true"><rect width="9" height="6" fill="#21468b"/><rect width="9" height="4" fill="#fff"/><rect width="9" height="2" fill="#ae1c28"/></svg>`,
+    en: `<svg viewBox="0 0 60 30" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="60" height="30" fill="#012169"/>
+      <path d="M0,0 L60,30 M60,0 L0,30" stroke="#fff" stroke-width="6"/>
+      <path d="M0,0 L30,15 M60,30 L30,15 M60,0 L30,15 M0,30 L30,15" stroke="#c8102e" stroke-width="2"/>
+      <path d="M30,0 v30 M0,15 h60" stroke="#fff" stroke-width="10"/><path d="M30,0 v30 M0,15 h60" stroke="#c8102e" stroke-width="6"/></svg>`,
+  };
+  function applyLang() {
+    document.documentElement.lang = LANG;
+    document.querySelectorAll("[data-en]").forEach((el) => { el.textContent = el.dataset[LANG]; });
+    document.querySelectorAll("[data-ph-en]").forEach((el) => { el.placeholder = L(el.dataset.phEn, el.dataset.phNl); });
+    document.querySelectorAll("[data-tip-en]").forEach((el) => { el.title = L(el.dataset.tipEn, el.dataset.tipNl); });
+    document.querySelectorAll("[data-aria-en]").forEach((el) => el.setAttribute("aria-label", L(el.dataset.ariaEn, el.dataset.ariaNl)));
+    document.querySelectorAll(".langbox").forEach((box) => {
+      box.innerHTML = `<div class="lang" role="group" aria-label="${L("Language", "Taal")}">${[["nl", "Nederlands"], ["en", "English"]].map(([k, name]) =>
+        `<button type="button" data-lang="${k}" aria-pressed="${k === LANG}" title="${name}" aria-label="${name}">${FLAGS[k]}</button>`).join("")}</div>`;
+    });
+  }
+  function setLang(l) {
+    if (l === LANG) return;
+    LANG = l;
+    try { localStorage.setItem(LANG_STORE, l); } catch {}
+    applyLang();
+    $("#lockMsg").textContent = "";
+    if (S.snap) { $("#made").textContent = madeText(); redraw(); }
+  }
+  document.addEventListener("click", (e) => { const b = e.target.closest(".lang [data-lang]"); if (b) setLang(b.dataset.lang); });
+  applyLang();
 
   // ---------------------------------------------------------------- unlocking
   async function shareKey(password) {
@@ -29,26 +68,27 @@
   }
   class Nope extends Error {}
   async function open(id, raw) {
-    if (!/^[0-9a-f]{32}$/.test(id)) throw new Nope("No list for this password.");
+    if (!/^[0-9a-f]{32}$/.test(id)) throw new Nope(L("No list for this password.", "Geen lijst bij dit wachtwoord."));
     let res;
-    try { res = await fetch(`${id}.json`, { cache: "no-cache" }); } catch { throw new Error("Can't reach the website. Are you online?"); }
-    if (res.status === 404) throw new Nope("No list for this password. Check it (capitals count) or ask who sent it.");
-    if (!res.ok) throw new Error(`The website answered ${res.status}. Try again later.`);
+    try { res = await fetch(`${id}.json`, { cache: "no-cache" }); } catch { throw new Error(L("Can't reach the website. Are you online?", "Kan de website niet bereiken. Ben je online?")); }
+    if (res.status === 404) throw new Nope(L("No list for this password. Check it (capitals count) or ask who sent it.",
+      "Geen lijst bij dit wachtwoord. Kijk het na (hoofdletters tellen mee) of vraag het aan wie het stuurde."));
+    if (!res.ok) throw new Error(L(`The website answered ${res.status}. Try again later.`, `De website antwoordde ${res.status}. Probeer het later nog eens.`));
     const f = await res.json();
-    if (f.v !== 1 || f.cipher !== "AES-256-GCM") throw new Error("This list was made with a newer version. Reload the page.");
+    if (f.v !== 1 || f.cipher !== "AES-256-GCM") throw new Error(L("This list was made with a newer version. Reload the page.", "Deze lijst is gemaakt met een nieuwere versie. Herlaad de pagina."));
     const key = await crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, false, ["decrypt"]);
     let plain;
     try { plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes(f.iv) }, key, bytes(f.data)); }
-    catch { throw new Nope("This list can't be opened with this password."); }
+    catch { throw new Nope(L("This list can't be opened with this password.", "Deze lijst gaat niet open met dit wachtwoord.")); }
     const snap = JSON.parse(new TextDecoder().decode(plain));
-    if (snap.v !== 1 || !Array.isArray(snap.songs)) throw new Error("This list looks damaged.");
+    if (snap.v !== 1 || !Array.isArray(snap.songs)) throw new Error(L("This list looks damaged.", "Deze lijst lijkt beschadigd."));
     return snap;
   }
   $("#lockForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const pw = $("#pw").value, btn = $("#unlock"), msg = $("#lockMsg");
     if (!pw.trim()) return;
-    btn.disabled = true; btn.textContent = "Opening…"; msg.textContent = "";
+    btn.disabled = true; btn.textContent = L("Opening…", "Even geduld…"); msg.textContent = "";
     try {
       const { id, raw } = await shareKey(pw);
       const snap = await open(id, raw);
@@ -56,7 +96,7 @@
       $("#pw").value = "";
       start(snap, id);
     } catch (err) { msg.textContent = err.message; }
-    btn.disabled = false; btn.textContent = "Open";
+    btn.disabled = false; btn.textContent = L("Open", "Openen");
   });
   $("#lockBtn").addEventListener("click", () => {
     store.clear();
@@ -76,14 +116,16 @@
   // ---------------------------------------------------------------- state and ranking
   // years: null = all; view: lijst | stemmers | stats; pick: the voter shown in Stemmers (null = everyone)
   const S = { snap: null, years: null, filter: null, q: "", d: null, view: "lijst", pick: null };
-  const TREND = {
-    rising: ["#1a9e48", "Rising", "Climbed 25+ places in the Top 2000 just before the vote"],
-    steady: ["#9a9aa2", "Steady", "In the Top 2000, within 25 places of the edition before"],
-    dipping: ["#d51007", "Dipping", "Dropped 25+ places in the Top 2000 just before the vote"],
-    fresh: ["#2f6fdf", "Fresh", "Just entered (or returned to) the Top 2000"],
-    dropped: ["#e8a317", "Dropped out", "Was in the Top 2000 before, not in the latest edition before the vote"],
-    outside: ["#8e44ad", "Never in it", "Not in any Top 2000 before the vote"],
+  // Kinds of song, by where it stood in the Top 2000 just before the vote: [colour, name, explanation].
+  const TRENDS = {
+    rising: ["#1a9e48", ["Rising", "Climbed 25+ places in the Top 2000 just before the vote"], ["Stijgend", "25+ plekken gestegen in de Top 2000 vlak voor de stemming"]],
+    steady: ["#9a9aa2", ["Steady", "In the Top 2000, within 25 places of the edition before"], ["Stabiel", "In de Top 2000, binnen 25 plekken van de editie ervoor"]],
+    dipping: ["#d51007", ["Dipping", "Dropped 25+ places in the Top 2000 just before the vote"], ["Dalend", "25+ plekken gezakt in de Top 2000 vlak voor de stemming"]],
+    fresh: ["#2f6fdf", ["Fresh", "Just entered (or returned to) the Top 2000"], ["Nieuw", "Net (weer) binnengekomen in de Top 2000"]],
+    dropped: ["#e8a317", ["Dropped out", "Was in the Top 2000 before, not in the latest edition before the vote"], ["Eruit", "Stond eerder in de Top 2000, niet in de laatste editie voor de stemming"]],
+    outside: ["#8e44ad", ["Never in it", "Not in any Top 2000 before the vote"], ["Nooit erin", "In geen enkele Top 2000 voor de stemming"]],
   };
+  const TREND = new Proxy(TRENDS, { get: (o, k) => (o[k] ? [o[k][0], ...o[k][LANG === "nl" ? 2 : 1]] : undefined) });
   // A page title per list (by its file name), instead of the title stored in the list. Lists not in here show their
   // own title (set under Friends2000 → Share with friends in the app).
   const TITLES = { a5f07bd00d087241c2406055063e863f: "TopWerchter 2026" };
@@ -92,7 +134,7 @@
     : ys.map((y) => `'${String(y).slice(2)}`).join(", "));
   // 2019–2022 when there are no gaps; with gaps and more than 3: "2018–2026 (8 years)"; else listed.
   const yearsText = (ys) => (ys.length > 2 && ys[ys.length - 1] - ys[0] === ys.length - 1 ? `${ys[0]}–${ys[ys.length - 1]}`
-    : ys.length > 3 ? `${ys[0]}–${ys[ys.length - 1]} (${ys.length} years)` : ys.join(", "));
+    : ys.length > 3 ? `${ys[0]}–${ys[ys.length - 1]} (${ys.length} ${L("years", "jaar")})` : ys.join(", "));
 
   // The list for some years: one vote per person per year they picked the song.
   function ballot(years) {
@@ -123,27 +165,31 @@
     const voters = S.snap.people.map((p) => p.name).filter((n) => rows.some((r) => r.voters.some((x) => x.name === n)));
     return { years, latest, single, prev, rows, dropped, voters, all: !S.years };
   }
+  // What the latest year did: "2026" with one year picked, else "the 2026 votes".
+  const byLatest = (d) => (d.single ? d.latest : L(`the ${d.latest} votes`, `de stemmen van ${d.latest}`));
 
 
   // ---------------------------------------------------------------- pieces
   const person = (n) => S.snap.people.find((p) => p.name === n) || { name: n, initials: n.slice(0, 2), color: "#888" };
+  const FIND = () => L("Tap: find it in the list", "Tik: zoek hem op in de lijst");
   function dot(name, { n = 0, free = false, tip = "", cls = "" } = {}) {
     const p = person(name), me = S.filter?.people?.includes(name) ? " me" : "";
-    return `<span class="dot${free ? " free" : ""}${me}${cls ? " " + cls : ""}" style="--c:${esc(p.color)}" data-person="${esc(name)}" title="${esc(tip || name)} · tap: their votes">${esc(p.initials)}${n > 1 ? `<sup>${n}</sup>` : ""}</span>`;
+    return `<span class="dot${free ? " free" : ""}${me}${cls ? " " + cls : ""}" style="--c:${esc(p.color)}" data-person="${esc(name)}" title="${esc(tip || name)} · ${L("tap: their votes", "tik: de stemmen")}">${esc(p.initials)}${n > 1 ? `<sup>${n}</sup>` : ""}</span>`;
   }
-  const voterDots = (vs) => vs.map((x) => dot(x.name, { n: x.years.length, free: x.free, tip: `${x.name}: ${x.years.join(", ")}${x.free ? " (free choice)" : ""}` })).join("");
+  const voterDots = (vs) => vs.map((x) => dot(x.name, { n: x.years.length, free: x.free, tip: `${x.name}: ${x.years.join(", ")}${x.free ? L(" (free choice)", " (vrije keuze)") : ""}` })).join("");
   function chip(c) {
     if (!c) return "";
-    const tip = `Top 2000: ${c.l ? `#${c.l} in ${c.ly}, ` : ""}best #${c.b} (${c.by}), in ${c.e} edition${c.e === 1 ? "" : "s"}`;
+    const tip = L(`Top 2000: ${c.l ? `#${c.l} in ${c.ly}, ` : ""}best #${c.b} (${c.by}), in ${c.e} edition${c.e === 1 ? "" : "s"}`,
+      `Top 2000: ${c.l ? `#${c.l} in ${c.ly}, ` : ""}hoogste #${c.b} (${c.by}), in ${c.e} ${pl(c.e, "editie", "edities")}`);
     return ` <span class="t2k${c.l ? "" : " old"}" title="${esc(tip)}">T2K${c.l ? ` #${c.l}` : ""}</span>`;
   }
   function moveTag(m, d) {
     if (!m) return "";
-    const what = d.single ? `in ${d.prev[0]}` : `without ${d.latest}`;
-    if (m.type === "same") return `<span class="mv same" title="Same place as ${what}">=</span>`;
-    if (m.type === "up") return `<span class="mv up" title="${m.n} higher than ${what} (#${m.was})">▲${m.n}</span>`;
-    if (m.type === "down") return `<span class="mv down" title="${m.n} lower than ${what} (#${m.was})">▼${m.n}</span>`;
-    return `<span class="mv new" title="New thanks to ${d.single ? d.latest : `the ${d.latest} votes`}">✨</span>`;
+    const what = d.single ? `in ${d.prev[0]}` : L(`without ${d.latest}`, `zonder ${d.latest}`);
+    if (m.type === "same") return `<span class="mv same" title="${L("Same place as", "Zelfde plek als")} ${what}">=</span>`;
+    if (m.type === "up") return `<span class="mv up" title="${m.n} ${L("higher than", "hoger dan")} ${what} (#${m.was})">▲${m.n}</span>`;
+    if (m.type === "down") return `<span class="mv down" title="${m.n} ${L("lower than", "lager dan")} ${what} (#${m.was})">▼${m.n}</span>`;
+    return `<span class="mv new" title="${L("New thanks to", "Nieuw dankzij")} ${byLatest(d)}">✨</span>`;
   }
   const songTxt = (r) => `${esc(r.s.t)} <span>· ${esc(r.s.a)}</span>`;
   const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
@@ -157,7 +203,7 @@
       <span class="track${two ? " pair" : ""}"><i style="width:${(100 * x.v) / top}%"></i>${two ? `<i class="theirs" style="width:${(100 * (x.v2 || 0)) / top}%"></i>` : ""}</span>
       <span class="val">${fmtV(x.v)}${two ? `<br>${fmtV(x.v2 || 0)}` : ""}</span></div>`).join("")}</div>`;
   }
-  const miniList = (rows, right) => `<ol class="mini">${rows.map((r) => `<li data-focus="${r.i}" title="Tap: find it in the list"><span class="n">${r.pos}</span><span class="s">${songTxt(r)}</span><span class="r">${right(r)}</span></li>`).join("")}</ol>`;
+  const miniList = (rows, right) => `<ol class="mini">${rows.map((r) => `<li data-focus="${r.i}" title="${FIND()}"><span class="n">${r.pos}</span><span class="s">${songTxt(r)}</span><span class="r">${right(r)}</span></li>`).join("")}</ol>`;
 
   // ---------------------------------------------------------------- views (tab bar / rail)
   const VIEWS = ["lijst", "stemmers", "stats"];
@@ -178,20 +224,21 @@
   window.addEventListener("popstate", () => setView(location.hash.slice(1), { push: false }));
 
   // ---------------------------------------------------------------- filters (one at a time; tap again = off)
+  // label is a function, so a filter that is on follows a language switch.
   const FILTERS = {
-    person: (n) => ({ key: "p:" + n, label: `${n}'s votes`, people: [n], test: (r) => r.voters.some((x) => x.name === n) }),
-    pair: (a, b) => ({ key: `2:${a}|${b}`, label: `picked by both ${a} and ${b}`, people: [a, b],
+    person: (n) => ({ key: "p:" + n, label: () => L(`${n}'s votes`, `stemmen van ${n}`), people: [n], test: (r) => r.voters.some((x) => x.name === n) }),
+    pair: (a, b) => ({ key: `2:${a}|${b}`, label: () => L(`picked by both ${a} and ${b}`, `gekozen door zowel ${a} als ${b}`), people: [a, b],
       test: (r) => r.voters.some((x) => x.name === a) && r.voters.some((x) => x.name === b) }),
-    decade: (dec) => ({ key: "d:" + dec, label: `released in the ${dec}s`, decade: dec, test: (r) => r.s.y && Math.floor(r.s.y / 10) * 10 === dec }),
+    decade: (dec) => ({ key: "d:" + dec, label: () => L(`released in the ${decName(dec)}`, `uit de ${decName(dec)}`), decade: dec, test: (r) => r.s.y && Math.floor(r.s.y / 10) * 10 === dec }),
     trend: (n, k) => {
       const ids = new Set(person(n).trendSongs?.[k] || []);
-      return { key: `t:${n}|${k}`, label: `${n}'s votes for ${TREND[k][1].toLowerCase()} songs`, people: [n], test: (r) => ids.has(r.i) };
+      return { key: `t:${n}|${k}`, label: () => L(`${n}'s votes for ${TREND[k][1].toLowerCase()} songs`, `stemmen van ${n}: ${TREND[k][1].toLowerCase()}`), people: [n], test: (r) => ids.has(r.i) };
     },
-    artist: (a) => ({ key: "a:" + a, label: `songs by ${a}`, test: (r) => r.s.a === a }),
-    new: () => ({ key: "new", label: `new thanks to ${S.d.single ? S.d.latest : `the ${S.d.latest} votes`}`, test: (r) => r.move?.type === "new" }),
-    shared: () => ({ key: "shared", label: "picked by 2 or more people", test: (r) => r.voters.length > 1 }),
-    t2k: () => ({ key: "t2k", label: `in the Top 2000 ${S.snap.t2kYear || ""}`, test: (r) => r.s.c?.l }),
-    never: () => ({ key: "never", label: "never in the Top 2000", test: (r) => !r.s.c }),
+    artist: (a) => ({ key: "a:" + a, label: () => L(`songs by ${a}`, `nummers van ${a}`), test: (r) => r.s.a === a }),
+    new: () => ({ key: "new", label: () => L(`new thanks to ${byLatest(S.d)}`, `nieuw dankzij ${byLatest(S.d)}`), test: (r) => r.move?.type === "new" }),
+    shared: () => ({ key: "shared", label: () => L("picked by 2 or more people", "gekozen door 2 of meer mensen"), test: (r) => r.voters.length > 1 }),
+    t2k: () => ({ key: "t2k", label: () => L(`in the Top 2000 ${S.snap.t2kYear || ""}`, `in de Top 2000 ${S.snap.t2kYear || ""}`), test: (r) => r.s.c?.l }),
+    never: () => ({ key: "never", label: () => L("never in the Top 2000", "nooit in de Top 2000"), test: (r) => !r.s.c }),
   };
   // A filter always shows in De lijst (switching to it when needed).
   function setFilter(f) {
@@ -216,6 +263,7 @@
   }
 
   // ---------------------------------------------------------------- start, header
+  const madeText = () => `${L("updated", "bijgewerkt")} ${new Date(S.snap.made).toLocaleDateString(locale(), { day: "numeric", month: "long", year: "numeric" })}`;
   function start(snap, id) {
     S.snap = snap; S.years = null; S.filter = null; S.q = ""; S.pick = null;
     $("#search").value = "";
@@ -224,7 +272,7 @@
     const title = TITLES[id] || snap.title;
     document.title = TITLES[id] || `${snap.title} · Friends2000`;
     $("#title").textContent = title;
-    $("#made").textContent = `updated ${new Date(snap.made).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}`;
+    $("#made").textContent = madeText();
     const sp = $("#spotify");
     sp.hidden = !snap.playlist;
     if (snap.playlist) sp.href = snap.playlist;
@@ -235,30 +283,35 @@
     S.d = compute();
     if (S.filter?.people?.some((n) => !S.d.voters.includes(n))) S.filter = null;
     if (S.pick && !S.d.voters.includes(S.pick)) S.pick = null;
-    const d = S.d;
-    $("#sub").textContent = `${d.voters.length} friends · ${fmt(d.rows.reduce((n, r) => n + r.votes, 0))} votes · ${fmt(d.rows.length)} songs · votes in ${shortYears(d.all ? S.snap.years : d.years)}`;
-    $("#years").innerHTML = (S.snap.years.length > 1 ? `<button type="button" class="chip${d.all ? " active" : ""}" data-years="all">All years</button>`
+    const d = S.d, nv = d.rows.reduce((n, r) => n + r.votes, 0);
+    $("#sub").textContent = `${d.voters.length} ${L("friends", "vrienden")} · ${fmt(nv)} ${L(pl(nv, "vote", "votes"), pl(nv, "stem", "stemmen"))} · ${fmt(d.rows.length)} ${L(pl(d.rows.length, "song", "songs"), pl(d.rows.length, "nummer", "nummers"))} · ${L("votes in", "stemmen in")} ${shortYears(d.all ? S.snap.years : d.years)}`;
+    $("#years").innerHTML = (S.snap.years.length > 1 ? `<button type="button" class="chip${d.all ? " active" : ""}" data-years="all">${L("All years", "Alle jaren")}</button>`
       + S.snap.years.map((y) => `<button type="button" class="chip${!d.all && d.years.includes(y) ? " active" : ""}" data-year="${y}">${y}</button>`).join("") : "");
-    const cmp = !d.prev.length ? "" : d.single ? ` Colours and arrows: compared with ${d.prev[0]}.` : ` Colours and arrows: what ${d.latest} changed.`;
-    $("#info").innerHTML = `The number on the right = votes. Most votes first (one per person per year); equal votes in the order of the Top 2000 ${esc(S.snap.t2kYear || "")}.${cmp} Tap a circle for someone's votes.`;
-    $("#dropped").innerHTML = d.dropped.length ? `<details class="dropped"><summary>Out since ${d.single ? d.prev[0] : `the ${d.latest} votes`}: ${d.dropped.length} song${d.dropped.length === 1 ? "" : "s"}</summary>
-      <div class="list-window" style="--win:420px"><ol class="list">${d.dropped.map((r) => `<li class="row chg-out"><span class="pos" title="Was #${r.was}">${r.was}</span>
+    const cmp = !d.prev.length ? "" : d.single ? L(` Colours and arrows: compared with ${d.prev[0]}.`, ` Kleuren en pijlen: vergeleken met ${d.prev[0]}.`)
+      : L(` Colours and arrows: what ${d.latest} changed.`, ` Kleuren en pijlen: wat ${d.latest} veranderde.`);
+    const t2k = esc(S.snap.t2kYear || "");
+    $("#info").innerHTML = L(`The number on the right = votes. Most votes first (one per person per year); equal votes in the order of the Top 2000 ${t2k}.${cmp} Tap a circle for someone's votes.`,
+      `Het getal rechts = stemmen. Meeste stemmen eerst (één per persoon per jaar); bij gelijke stand in de volgorde van de Top 2000 ${t2k}.${cmp} Tik op een rondje voor iemands stemmen.`);
+    const nd = d.dropped.length;
+    const since = d.single ? L(`Out since ${d.prev[0]}`, `Eruit sinds ${d.prev[0]}`) : L(`Out since the ${d.latest} votes`, `Eruit door de stemmen van ${d.latest}`);
+    $("#dropped").innerHTML = nd ? `<details class="dropped"><summary>${since}: ${nd} ${L(pl(nd, "song", "songs"), pl(nd, "nummer", "nummers"))}</summary>
+      <div class="list-window" style="--win:420px"><ol class="list">${d.dropped.map((r) => `<li class="row chg-out"><span class="pos" title="${L("Was", "Was")} #${r.was}">${r.was}</span>
         <span><div class="t">${esc(r.s.t)}${chip(r.s.c)}</div><div class="a">${esc(r.s.a)}</div><div class="dots">${voterDots(r.voters)}</div></span>
-        <span class="side"><span class="votes">${r.votes}</span><span class="mv out">out</span></span></li>`).join("")}</ol></div></details>` : "";
+        <span class="side"><span class="votes">${r.votes}</span><span class="mv out">${L("out", "eruit")}</span></span></li>`).join("")}</ol></div></details>` : "";
     drawVoters(); drawCards(); drawList(); drawView();
   }
 
   // ---------------------------------------------------------------- De lijst
   function drawVoters() {
-    $("#voters").innerHTML = S.d.voters.map((n) => `<span class="voter${S.filter?.people?.includes(n) ? " on" : ""}" data-person="${esc(n)}" title="Tap: ${esc(n)}'s votes">${dot(n)}${esc(n)}</span>`).join("");
+    $("#voters").innerHTML = S.d.voters.map((n) => `<span class="voter${S.filter?.people?.includes(n) ? " on" : ""}" data-person="${esc(n)}" title="${esc(L(`Tap: ${n}'s votes`, `Tik: stemmen van ${n}`))}">${dot(n)}${esc(n)}</span>`).join("");
   }
   function drawCards() {
     const d = S.d, rows = d.rows;
     if (!rows.length) { $("#cards").innerHTML = ""; return; }
     const card = (v, l, attr, cls = "") => `<div class="stat${cls}" ${attr}><div class="v">${v}</div><div class="l">${l}</div></div>`;
-    const focus = (r) => `data-focus="${r.i}" title="Tap: find it in the list"`;
-    const filt = (k) => `data-filter="${k}" title="Tap: only these songs"`;
-    const by = d.single ? d.latest : `the ${d.latest} votes`;
+    const focus = (r) => `data-focus="${r.i}" title="${FIND()}"`;
+    const filt = (k) => `data-filter="${k}" title="${L("Tap: only these songs", "Tik: alleen deze nummers")}"`;
+    const by = byLatest(d);
     const shared = rows.filter((r) => r.voters.length > 1).length, inT2k = rows.filter((r) => r.s.c?.l).length;
     const fresh = rows.filter((r) => r.move?.type === "new").length;
     const climber = rows.filter((r) => r.move?.type === "up").sort((a, b) => b.move.n - a.move.n)[0];
@@ -266,30 +319,33 @@
     const oldest = dated.slice().sort((a, b) => a.s.y - b.s.y)[0], newest = dated.slice().sort((a, b) => b.s.y - a.s.y)[0];
     const gem = rows.find((r) => r.voters.length > 1 && !r.s.c);
     const loyal = rows.flatMap((r) => r.voters.map((x) => ({ r, name: x.name, times: x.years.length }))).sort((a, b) => b.times - a.times || a.r.pos - b.r.pos)[0];
+    const t2k = esc(S.snap.t2kYear || ""), r1 = rows[0], n1 = r1.voters.length;
     $("#cards").innerHTML = [
-      card("#1", `${songTxt(rows[0])} · <b>${rows[0].votes} votes</b> from ${rows[0].voters.length}`, focus(rows[0]), " hero"),
-      card(fmt(rows.length), `songs, <b>${fmt(shared)}</b> picked by 2+ people`, filt("shared")),
-      d.prev.length ? card(`✨ ${fresh}`, `new songs thanks to ${by}${d.dropped.length ? ` · ${d.dropped.length} out` : ""}`, filt("new")) : "",
-      climber ? card(`<span class="mv up">▲${climber.move.n}</span>`, `biggest climber with ${by}: ${songTxt(climber)}`, focus(climber)) : "",
-      card(`${pct(inT2k, rows.length)}%`, `in the Top 2000 ${esc(S.snap.t2kYear || "")} (${fmt(inT2k)} songs)`, filt("t2k")),
-      gem ? card("💎", `hidden gem: ${songTxt(gem)} · ${gem.votes} votes, never in the Top 2000`, focus(gem)) : "",
-      oldest ? card(oldest.s.y, `oldest: ${songTxt(oldest)}`, focus(oldest)) : "",
-      newest ? card(newest.s.y, `newest: ${songTxt(newest)}`, focus(newest)) : "",
-      loyal && loyal.times > 1 ? card(`${loyal.times}×`, `most loyal: ${esc(loyal.name)} voted ${songTxt(loyal.r)}`, focus(loyal.r)) : "",
+      card("#1", `${songTxt(r1)} · ${L(`<b>${r1.votes} votes</b> from ${n1}`, `<b>${r1.votes} stemmen</b> van ${n1} ${pl(n1, "persoon", "mensen")}`)}`, focus(r1), " hero"),
+      card(fmt(rows.length), L(`songs, <b>${fmt(shared)}</b> picked by 2+ people`, `nummers, <b>${fmt(shared)}</b> gekozen door 2+ mensen`), filt("shared")),
+      d.prev.length ? card(`✨ ${fresh}`, `${L(`new songs thanks to ${by}`, `nieuwe nummers dankzij ${by}`)}${d.dropped.length ? ` · ${d.dropped.length} ${L("out", "eruit")}` : ""}`, filt("new")) : "",
+      climber ? card(`<span class="mv up">▲${climber.move.n}</span>`, `${L(`biggest climber with ${by}`, `grootste stijger dankzij ${by}`)}: ${songTxt(climber)}`, focus(climber)) : "",
+      card(`${pct(inT2k, rows.length)}%`, L(`in the Top 2000 ${t2k} (${fmt(inT2k)} songs)`, `in de Top 2000 ${t2k} (${fmt(inT2k)} ${pl(inT2k, "nummer", "nummers")})`), filt("t2k")),
+      gem ? card("💎", L(`hidden gem: ${songTxt(gem)} · ${gem.votes} votes, never in the Top 2000`, `verborgen parel: ${songTxt(gem)} · ${gem.votes} stemmen, nooit in de Top 2000`), focus(gem)) : "",
+      oldest ? card(oldest.s.y, `${L("oldest", "oudste")}: ${songTxt(oldest)}`, focus(oldest)) : "",
+      newest ? card(newest.s.y, `${L("newest", "nieuwste")}: ${songTxt(newest)}`, focus(newest)) : "",
+      loyal && loyal.times > 1 ? card(`${loyal.times}×`, L(`most loyal: ${esc(loyal.name)} voted ${songTxt(loyal.r)}`, `trouwste: ${esc(loyal.name)} stemde op ${songTxt(loyal.r)}`), focus(loyal.r)) : "",
     ].join("");
   }
   function drawList() {
     const d = S.d, f = S.filter, q = S.q.trim().toLowerCase();
     let rows = f ? d.rows.filter(f.test) : d.rows;
     if (q) rows = rows.filter((r) => (r.s.t + " " + r.s.a).toLowerCase().includes(q));
-    $("#filter").innerHTML = f ? `<span class="filterchip">Showing: <b>${esc(f.label)}</b> · ${fmt(rows.length)} song${rows.length === 1 ? "" : "s"}
-      <button type="button" data-clear="1">× show all</button></span>` : "";
+    const n = rows.length, songs = (k) => L(pl(k, "song", "songs"), pl(k, "nummer", "nummers"));
+    $("#filter").innerHTML = f ? `<span class="filterchip">${L("Showing", "Je ziet")}: <b>${esc(f.label())}</b> · ${fmt(n)} ${songs(n)}
+      <button type="button" data-clear="1">× ${L("show all", "alles tonen")}</button></span>` : "";
     $("#list").innerHTML = rows.map((r) => `<li class="row${r.move ? ` chg-${r.move.type}` : ""}${r.pos <= 3 ? " top3" : r.pos <= 10 ? " top10" : ""}" data-i="${r.i}">
         <span class="pos">${r.pos}</span>
         <span><div class="t">${esc(r.s.t)}${chip(r.s.c)}</div><div class="a">${esc(r.s.a)}${r.s.y ? ` · ${r.s.y}` : ""}</div><div class="dots">${voterDots(r.voters)}</div></span>
-        <span class="side"><span class="votes" title="${r.votes} vote${r.votes === 1 ? "" : "s"} from ${r.voters.length} ${r.voters.length === 1 ? "person" : "people"}">${r.votes}</span>${moveTag(r.move, d)}</span></li>`).join("")
-      || `<li class="none">${q ? "No song matches your search." : "No songs."}</li>`;
-    $("#winHint").textContent = rows.length > 10 ? `${fmt(rows.length)} songs · scroll inside the list` : "";
+        <span class="side"><span class="votes" title="${L(`${r.votes} vote${r.votes === 1 ? "" : "s"} from ${r.voters.length} ${pl(r.voters.length, "person", "people")}`,
+          `${r.votes} ${pl(r.votes, "stem", "stemmen")} van ${r.voters.length} ${pl(r.voters.length, "persoon", "mensen")}`)}">${r.votes}</span>${moveTag(r.move, d)}</span></li>`).join("")
+      || `<li class="none">${q ? L("No song matches your search.", "Geen nummer gevonden.") : L("No songs.", "Geen nummers.")}</li>`;
+    $("#winHint").textContent = n > 10 ? `${fmt(n)} ${songs(n)} · ${L("scroll inside the list", "scroll binnen de lijst")}` : "";
     if (S.view === "lijst") requestAnimationFrame(sizeWindow);
   }
   // The list window is 10 songs high (rows differ in height), but never taller than 70% of the screen.
@@ -304,7 +360,7 @@
   // ---------------------------------------------------------------- Stemmers
   function drawStemmers() {
     const d = S.d;
-    $("#picker").innerHTML = `<button type="button" class="pick all${S.pick ? "" : " on"}" data-pick=""><span class="dot" style="--c:transparent">All</span><span>Group</span></button>`
+    $("#picker").innerHTML = `<button type="button" class="pick all${S.pick ? "" : " on"}" data-pick=""><span class="dot" style="--c:transparent">${L("All", "Alle")}</span><span>${L("Group", "Groep")}</span></button>`
       + d.voters.map((n) => { const p = person(n);
         return `<button type="button" class="pick${S.pick === n ? " on" : ""}" data-pick="${esc(n)}"><span class="dot" style="--c:${esc(p.color)}">${esc(p.initials)}</span><span>${esc(n)}</span></button>`; }).join("");
     $("#voter").innerHTML = S.pick ? voterPage(S.pick) : everyonePage();
@@ -318,32 +374,35 @@
   // Group: votes per voter, the table per voter and the taste twins.
   function everyonePage() {
     const d = S.d, ps = S.snap.people.filter((p) => d.voters.includes(p.name));
-    const lean = (tr, n) => { const top = Object.keys(TREND).sort((a, b) => tr[b] - tr[a])[0]; return tr[top] / n >= 0.4 ? TREND[top][1].toLowerCase() : "mixed"; };
-    const bar = (p) => `<span class="profile">${Object.keys(TREND).filter((k) => p.trends[k]).map((k) =>
-      `<span style="flex:${p.trends[k]};background:${TREND[k][0]}" title="${TREND[k][1]}: ${p.trends[k]} of ${p.votes} votes (${pct(p.trends[k], p.votes)}%)"></span>`).join("")}</span>`;
+    const lean = (tr, n) => { const top = Object.keys(TRENDS).sort((a, b) => tr[b] - tr[a])[0]; return tr[top] / n >= 0.4 ? TREND[top][1].toLowerCase() : L("mixed", "gemengd"); };
+    const bar = (p) => `<span class="profile">${Object.keys(TRENDS).filter((k) => p.trends[k]).map((k) =>
+      `<span style="flex:${p.trends[k]};background:${TREND[k][0]}" title="${TREND[k][1]}: ${p.trends[k]} ${L("of", "van")} ${p.votes} ${L("votes", "stemmen")} (${pct(p.trends[k], p.votes)}%)"></span>`).join("")}</span>`;
     const tw = (S.snap.twins || []).filter((t) => d.voters.includes(t.a) && d.voters.includes(t.b));
     const byVotes = d.voters.map((n) => ({ n, v: sum(d.rows.map((r) => r.voters.find((x) => x.name === n)?.years.length || 0)) })).sort((a, b) => b.v - a.v);
-    return `<section class="card"><h2>Who brings the most votes</h2>
-        ${hbars(byVotes.map((x) => ({ label: `${dot(x.n)}${esc(x.n)}`, v: x.v, attr: `data-pick="${esc(x.n)}"`, tip: `Tap: ${x.n} in detail` })))}</section>
-      <section class="card"><h2>Per voter</h2><div class="tablewrap"><table>
-        <thead><tr><th>Voter</th><th title="Years with a vote list">Years</th><th title="Votes (and different songs)">Votes</th>
-          <th title="Average age of the songs when voted">Avg age</th><th>Voting profile</th>
-          <th title="Songs only this person voted for">Own picks</th><th title="Songs voted for in 2 or more years">Repeats</th></tr></thead>
-        <tbody>${ps.map((p) => `<tr data-pick="${esc(p.name)}" title="Tap: ${esc(p.name)} in detail">
+    const detail = (n) => esc(L(`Tap: ${n} in detail`, `Tik: ${n} van dichtbij`));
+    return `<section class="card"><h2>${L("Who brings the most votes", "Wie brengt de meeste stemmen")}</h2>
+        ${hbars(byVotes.map((x) => ({ label: `${dot(x.n)}${esc(x.n)}`, v: x.v, attr: `data-pick="${esc(x.n)}"`, tip: L(`Tap: ${x.n} in detail`, `Tik: ${x.n} van dichtbij`) })))}</section>
+      <section class="card"><h2>${L("Per voter", "Per stemmer")}</h2><div class="tablewrap"><table>
+        <thead><tr><th>${L("Voter", "Stemmer")}</th><th title="${L("Years with a vote list", "Jaren met een stemlijst")}">${L("Years", "Jaren")}</th>
+          <th title="${L("Votes (and different songs)", "Stemmen (en verschillende nummers)")}">${L("Votes", "Stemmen")}</th>
+          <th title="${L("Average age of the songs when voted", "Gemiddelde leeftijd van de nummers bij het stemmen")}">${L("Avg age", "Gem. leeftijd")}</th><th>${L("Voting profile", "Stemprofiel")}</th>
+          <th title="${L("Songs only this person voted for", "Nummers waar alleen deze persoon op stemde")}">${L("Own picks", "Eigen keuzes")}</th>
+          <th title="${L("Songs voted for in 2 or more years", "Nummers waarop in 2 of meer jaren gestemd is")}">${L("Repeats", "Herhaald")}</th></tr></thead>
+        <tbody>${ps.map((p) => `<tr data-pick="${esc(p.name)}" title="${detail(p.name)}">
           <td>${dot(p.name)}${esc(p.name)}</td><td title="${p.rounds.join(", ")}">${p.rounds.length}</td>
-          <td>${p.votes} <small class="muted">(${p.songs} songs)</small></td><td>${p.age === null ? "–" : `${p.age} yr`}</td>
+          <td>${p.votes} <small class="muted">(${p.songs} ${L(pl(p.songs, "song", "songs"), pl(p.songs, "nummer", "nummers"))})</small></td><td>${p.age === null ? "–" : `${p.age} ${L("yr", "jr")}`}</td>
           <td>${bar(p)} <small class="muted">${lean(p.trends, p.votes)}</small></td><td>${p.unique}</td><td>${p.repeat}</td></tr>`).join("")}</tbody></table></div>
-        <div class="legend" style="margin-top:10px">${Object.values(TREND).map(([c, n, t]) => `<span title="${esc(t)}"><i style="background:${c}"></i>${n}</span>`).join("")}</div>
-        <p class="note">The table counts all years of this list (${yearsText(S.snap.years)}).</p></section>
-      <section class="card"><h2>Taste twins</h2>${tw.length ? tw.map((t) => `<div class="twin" data-a="${esc(t.a)}" data-b="${esc(t.b)}" title="Tap: songs both picked">${dot(t.a)}${dot(t.b)}
-        <span>${esc(t.a)} &amp; ${esc(t.b)}</span><b>${t.common} in common</b><span class="muted">${t.pct}%</span></div>`).join("") : `<p class="muted">No songs in common.</p>`}</section>`;
+        <div class="legend" style="margin-top:10px">${Object.keys(TRENDS).map((k) => { const [c, n, t] = TREND[k]; return `<span title="${esc(t)}"><i style="background:${c}"></i>${n}</span>`; }).join("")}</div>
+        <p class="note">${L("The table counts all years of this list", "De tabel telt alle jaren van deze lijst")} (${yearsText(S.snap.years)}).</p></section>
+      <section class="card"><h2>${L("Taste twins", "Smaaktweelingen")}</h2>${tw.length ? tw.map((t) => `<div class="twin" data-a="${esc(t.a)}" data-b="${esc(t.b)}" title="${L("Tap: songs both picked", "Tik: nummers die ze allebei kozen")}">${dot(t.a)}${dot(t.b)}
+        <span>${esc(t.a)} &amp; ${esc(t.b)}</span><b>${t.common} ${L("in common", "gedeeld")}</b><span class="muted">${t.pct}%</span></div>`).join("") : `<p class="muted">${L("No songs in common.", "Geen gedeelde nummers.")}</p>`}</section>`;
   }
   // One voter in depth (for the years picked at the top).
   function voterPage(n) {
     const d = S.d, p = person(n);
     const mineOf = (r) => r.voters.find((x) => x.name === n);
     const mine = d.rows.filter((r) => mineOf(r));
-    if (!mine.length) return `<p class="muted">${esc(n)} has no votes in these years.</p>`;
+    if (!mine.length) return `<p class="muted">${esc(L(`${n} has no votes in these years.`, `${n} heeft geen stemmen in deze jaren.`))}</p>`;
     const votes = sum(mine.map((r) => mineOf(r).years.length));
     const yrs = d.years.filter((y) => mine.some((r) => mineOf(r).years.includes(y)));
     const own = mine.filter((r) => r.voters.length === 1);
@@ -367,40 +426,49 @@
       return { o, common, pct: pct(common, mine.length + theirs.length - common) };
     }).sort((a, b) => b.pct - a.pct || b.common - a.common);
     const best = others[0], worst = others[others.length - 1];
-    const trends = Object.keys(TREND).filter((k) => p.trends?.[k]);
-    return `<div class="vhead">${dot(n, { cls: "big" })}<div><h2>${esc(n)}</h2>
-        <p class="muted">${fmt(votes)} votes for ${fmt(mine.length)} songs in ${yrs.length} ${yrs.length === 1 ? "year" : "years"}</p></div>
-        <button type="button" class="btn red" data-person="${esc(n)}">Show in the list</button></div>
+    const trends = Object.keys(TRENDS).filter((k) => p.trends?.[k]);
+    const t2k = esc(S.snap.t2kYear || ""), N = esc(n);
+    return `<div class="vhead">${dot(n, { cls: "big" })}<div><h2>${N}</h2>
+        <p class="muted">${L(`${fmt(votes)} votes for ${fmt(mine.length)} songs in ${yrs.length} ${pl(yrs.length, "year", "years")}`,
+          `${fmt(votes)} ${pl(votes, "stem", "stemmen")} voor ${fmt(mine.length)} ${pl(mine.length, "nummer", "nummers")} in ${yrs.length} jaar`)}</p></div>
+        <button type="button" class="btn red" data-person="${N}">${L("Show in the list", "Toon in de lijst")}</button></div>
       <section class="cards cards4">
-        ${card("Brede smaak", fmt(mine.length), `different songs · <b>${fmt(votes)}</b> votes in total`)}
-        ${card("Hipster", `${pct(notT2k, votes)}%`, `of the votes not in the Top 2000 ${esc(S.snap.t2kYear || "")} · <b>${pct(ownVotes, votes)}%</b> only ${esc(n)} chose`)}
-        ${avgAge !== null ? card("Stemleeftijd", `${avgAge} <small>yr</small>`, `average age of a song when voted · oldest <b>${oldest.s.y}</b>, newest <b>${newest.s.y}</b>`) : ""}
-        ${best ? card("Stembuddy", esc(best.o), `${best.pct}% match${worst && worst !== best ? ` · smallest: <b>${esc(worst.o)}</b> (${worst.pct}%)` : ""}`,
-          `data-pair="${esc(n)}|${esc(best.o)}" title="Tap: songs both picked"`) : ""}
+        ${card(L("Broad taste", "Brede smaak"), fmt(mine.length), L(`different songs · <b>${fmt(votes)}</b> votes in total`, `verschillende nummers · <b>${fmt(votes)}</b> stemmen in totaal`))}
+        ${card("Hipster", `${pct(notT2k, votes)}%`, L(`of the votes not in the Top 2000 ${t2k} · <b>${pct(ownVotes, votes)}%</b> only ${N} chose`,
+          `van de stemmen niet in de Top 2000 ${t2k} · <b>${pct(ownVotes, votes)}%</b> koos alleen ${N}`))}
+        ${avgAge !== null ? card(L("Voting age", "Stemleeftijd"), `${avgAge} <small>${L("yr", "jr")}</small>`, L(`average age of a song when voted · oldest <b>${oldest.s.y}</b>, newest <b>${newest.s.y}</b>`,
+          `gem. leeftijd van een nummer bij het stemmen · oudste <b>${oldest.s.y}</b>, nieuwste <b>${newest.s.y}</b>`)) : ""}
+        ${best ? card(L("Vote buddy", "Stembuddy"), esc(best.o), `${best.pct}% match${worst && worst !== best ? ` · ${L("smallest", "kleinste")}: <b>${esc(worst.o)}</b> (${worst.pct}%)` : ""}`,
+          `data-pair="${N}|${esc(best.o)}" title="${L("Tap: songs both picked", "Tik: nummers die ze allebei kozen")}"`) : ""}
       </section>
-      <section class="card"><h2>Taste match</h2>
-        ${others.length ? hbars(others.map((x) => ({ label: `${dot(x.o)}${esc(x.o)}`, v: x.pct, attr: `data-pair="${esc(n)}|${esc(x.o)}"`, tip: `${x.common} songs in common · tap: those songs` })), { fmtV: (v) => v + "%" }) : `<p class="muted">Nobody else voted in these years.</p>`}
-        <p class="note">Songs in common out of all songs either of them picked; the longest bar is the best match. Tap a bar for the songs.</p></section>
-      <section class="card"><h2>Decades: ${esc(n)} vs the group vs the Top 2000</h2><div id="vDecades">${decadeBars(S.decWant, null)}</div></section>
-      ${trends.length ? `<section class="card"><h2>Voting profile</h2>${donut(n, p, trends)}
-        <p class="note">Where the songs stood in the Top 2000 just before each vote (all years of this list). Tap a part for those songs.</p></section>` : ""}
+      <section class="card"><h2>${L("Taste match", "Smaakmatch")}</h2>
+        ${others.length ? hbars(others.map((x) => ({ label: `${dot(x.o)}${esc(x.o)}`, v: x.pct, attr: `data-pair="${N}|${esc(x.o)}"`,
+          tip: L(`${x.common} songs in common · tap: those songs`, `${x.common} gedeelde nummers · tik: die nummers`) })), { fmtV: (v) => v + "%" })
+          : `<p class="muted">${L("Nobody else voted in these years.", "Niemand anders stemde in deze jaren.")}</p>`}
+        <p class="note">${L("Songs in common out of all songs either of them picked; the longest bar is the best match. Tap a bar for the songs.",
+          "Gedeelde nummers van alle nummers die een van beiden koos; de langste balk is de beste match. Tik op een balk voor de nummers.")}</p></section>
+      <section class="card"><h2>${L(`Decades: ${N} vs the group vs the Top 2000`, `Decennia: ${N} vs de groep vs de Top 2000`)}</h2><div id="vDecades">${decadeBars(S.decWant, null)}</div></section>
+      ${trends.length ? `<section class="card"><h2>${L("Voting profile", "Stemprofiel")}</h2>${donut(n, p, trends)}
+        <p class="note">${L("Where the songs stood in the Top 2000 just before each vote (all years of this list). Tap a part for those songs.",
+          "Waar de nummers in de Top 2000 stonden vlak voor elke stemming (alle jaren van deze lijst). Tik op een deel voor die nummers.")}</p></section>` : ""}
       <div class="grid2">
-        ${loyal.length ? `<section class="card"><h2>Loyal to</h2><ol class="loyal">${loyal.slice(0, 5).map((r) => { const ys = mineOf(r).years;
-          return `<li data-focus="${r.i}" title="Tap: find it in the list"><span class="s"><b>${esc(r.s.t)}</b><span>${esc(r.s.a)}</span></span>
+        ${loyal.length ? `<section class="card"><h2>${L("Loyal to", "Trouw aan")}</h2><ol class="loyal">${loyal.slice(0, 5).map((r) => { const ys = mineOf(r).years;
+          return `<li data-focus="${r.i}" title="${FIND()}"><span class="s"><b>${esc(r.s.t)}</b><span>${esc(r.s.a)}</span></span>
             <span class="frac"><b>${ys.length}</b><i>/</i>${yrs.length}</span>
-            <span class="pips">${yrs.map((y) => `<span class="${ys.includes(y) ? "on" : ""}" title="${y}: ${ys.includes(y) ? "voted" : "not voted"}">'${String(y).slice(2)}</span>`).join("")}</span></li>`; }).join("")}</ol>
-          <p class="note">Voted for in this many of ${esc(n)}'s ${yrs.length} vote lists.</p></section>` : ""}
-        ${own.length ? `<section class="card"><h2>Only ${esc(n)} chose <small class="muted">(${own.length})</small></h2><ol class="mini scroll5">${own.map((r) =>
-          `<li data-focus="${r.i}" title="Tap: find it in the list"><span class="n">${r.pos}</span><span class="s">${songTxt(r)}</span><span class="r">${t2kBadge(r.s.c)}</span></li>`).join("")}</ol></section>` : ""}
+            <span class="pips">${yrs.map((y) => `<span class="${ys.includes(y) ? "on" : ""}" title="${y}: ${ys.includes(y) ? L("voted", "gestemd") : L("not voted", "niet gestemd")}">'${String(y).slice(2)}</span>`).join("")}</span></li>`; }).join("")}</ol>
+          <p class="note">${L(`Voted for in this many of ${N}'s ${yrs.length} vote lists.`, `In zoveel van de ${yrs.length} stemlijsten van ${N}.`)}</p></section>` : ""}
+        ${own.length ? `<section class="card"><h2>${L(`Only ${N} chose`, `Alleen ${N} koos`)} <small class="muted">(${own.length})</small></h2><ol class="mini scroll5">${own.map((r) =>
+          `<li data-focus="${r.i}" title="${FIND()}"><span class="n">${r.pos}</span><span class="s">${songTxt(r)}</span><span class="r">${t2kBadge(r.s.c)}</span></li>`).join("")}</ol></section>` : ""}
       </div>
-      <section class="card"><h2>All of ${esc(n)}'s songs</h2><div class="list-window" style="--win:440px">${miniList(mine, (r) => `${mineOf(r).years.join(", ")}${mineOf(r).free ? " · free" : ""}`)}</div></section>`;
+      <section class="card"><h2>${L(`All of ${N}'s songs`, `Alle nummers van ${N}`)}</h2><div class="list-window" style="--win:440px">${miniList(mine, (r) => `${mineOf(r).years.join(", ")}${mineOf(r).free ? ` · ${L("free", "vrij")}` : ""}`)}</div></section>`;
   }
 
   // A colourful Top 2000 label by how high the song stood: top 100, top 500, the rest, or never in it.
   function t2kBadge(c) {
-    if (!c?.l) return `<span class="tk tk-never" title="${c ? `Not in the latest Top 2000 (best #${c.b} in ${c.by})` : "Never in the Top 2000"}">${c ? "dropped out" : "never in T2K"}</span>`;
+    if (!c?.l) return `<span class="tk tk-never" title="${c ? L(`Not in the latest Top 2000 (best #${c.b} in ${c.by})`, `Niet in de laatste Top 2000 (hoogste #${c.b} in ${c.by})`)
+      : L("Never in the Top 2000", "Nooit in de Top 2000")}">${c ? L("dropped out", "eruit") : L("never in T2K", "nooit in T2K")}</span>`;
     const tier = c.l <= 100 ? "tk-100" : c.l <= 500 ? "tk-500" : "tk-2000";
-    return `<span class="tk ${tier}" title="Top 2000 ${c.ly}: #${c.l} · best #${c.b} (${c.by})">T2K #${c.l}</span>`;
+    return `<span class="tk ${tier}" title="Top 2000 ${c.ly}: #${c.l} · ${L("best", "hoogste")} #${c.b} (${c.by})">T2K #${c.l}</span>`;
   }
   // Decades, three bars each: the voter, the group, and the real Top 2000 (share of its songs; filled in once loaded).
   function decadeBars(w, real) {
@@ -410,11 +478,12 @@
     const share = (m, k, t) => (100 * ((m || {})[k] || 0)) / t;
     const rows = decs.map((k) => ({ k, v: [share(w.mineDec, k, mt), share(w.allDec, k, at), real ? share(real, k, rt) : 0] }));
     const max = Math.max(1e-9, ...rows.flatMap((r) => r.v));
-    const series = [[w.n, "var(--ours)"], ["Group", "var(--group)"], ["Top2000", "var(--theirs)"]];
-    return `<div class="legend">${series.map(([s, c]) => `<span><i style="background:${c}"></i>${esc(s)}</span>`).join("")}${real ? "" : `<span class="muted">(Top2000 loading…)</span>`}</div>
+    const series = [[w.n, "var(--ours)"], [L("Group", "Groep"), "var(--group)"], ["Top2000", "var(--theirs)"]];
+    return `<div class="legend">${series.map(([s, c]) => `<span><i style="background:${c}"></i>${esc(s)}</span>`).join("")}${real ? "" : `<span class="muted">(${L("Top2000 loading…", "Top2000 laden…")})</span>`}</div>
       <div class="hbars">${rows.map((r) => `<div class="hbar${w.mineDec[r.k] || w.allDec[r.k] ? " tap" : ""}" ${w.mineDec[r.k] || w.allDec[r.k] ? `data-decade="${r.k}"` : ""}
-        title="${r.k}s: ${Math.round(r.v[0])}% of ${esc(w.n)}'s votes, ${Math.round(r.v[1])}% of the group's${real ? `, ${Math.round(r.v[2])}% of the Top 2000` : ""}">
-        <span class="lab">${String(r.k).slice(2)}s</span>
+        title="${esc(L(`${decName(r.k)}: ${Math.round(r.v[0])}% of ${w.n}'s votes, ${Math.round(r.v[1])}% of the group's${real ? `, ${Math.round(r.v[2])}% of the Top 2000` : ""}`,
+          `${decName(r.k)}: ${Math.round(r.v[0])}% van de stemmen van ${w.n}, ${Math.round(r.v[1])}% van de groep${real ? `, ${Math.round(r.v[2])}% van de Top 2000` : ""}`))}">
+        <span class="lab">${decShort(r.k)}</span>
         <span class="track trio">${r.v.map((v, k) => `<i style="width:${(100 * v) / max}%;background:${series[k][1]}"></i>`).join("")}</span>
         <span class="val">${Math.round(r.v[0])}%</span></div>`).join("")}</div>`;
   }
@@ -426,9 +495,9 @@
       const s = `<circle r="${R}" cx="70" cy="70" fill="none" stroke="${TREND[k][0]}" stroke-width="24" stroke-dasharray="${(len - gap).toFixed(2)} ${(C - len + gap).toFixed(2)}"
         stroke-dashoffset="${(-at).toFixed(2)}" transform="rotate(-90 70 70)" data-trend="${k}" data-who="${esc(n)}" style="cursor:pointer"><title>${TREND[k][1]}: ${p.trends[k]} (${pct(p.trends[k], total)}%) · ${TREND[k][2]}</title></circle>`;
       at += len; return s; }).join("");
-    return `<div class="donut"><svg viewBox="0 0 140 140" role="img" aria-label="Voting profile of ${esc(n)}">${parts}
-        <text x="70" y="68" text-anchor="middle" class="dn-n">${total}</text><text x="70" y="86" text-anchor="middle" class="dn-l">votes</text></svg>
-      <ul class="dn-legend">${keys.map((k) => `<li data-trend="${k}" data-who="${esc(n)}" title="${esc(TREND[k][2])} · tap: these songs"><i style="background:${TREND[k][0]}"></i>${TREND[k][1]}<b>${p.trends[k]}</b><span>${pct(p.trends[k], total)}%</span></li>`).join("")}</ul></div>`;
+    return `<div class="donut"><svg viewBox="0 0 140 140" role="img" aria-label="${L("Voting profile of", "Stemprofiel van")} ${esc(n)}">${parts}
+        <text x="70" y="68" text-anchor="middle" class="dn-n">${total}</text><text x="70" y="86" text-anchor="middle" class="dn-l">${L(pl(total, "vote", "votes"), pl(total, "stem", "stemmen"))}</text></svg>
+      <ul class="dn-legend">${keys.map((k) => `<li data-trend="${k}" data-who="${esc(n)}" title="${esc(TREND[k][2])} · ${L("tap: these songs", "tik: deze nummers")}"><i style="background:${TREND[k][0]}"></i>${TREND[k][1]}<b>${p.trends[k]}</b><span>${pct(p.trends[k], total)}%</span></li>`).join("")}</ul></div>`;
   }
   // The real Top 2000's songs per decade (edition E), for the voter's decade chart.
   function fillVoterDecades() {
@@ -452,10 +521,10 @@
     return { ...t, at };
   }).catch((e) => { T2K = null; throw e; }));
   function drawStats() {
-    $("#stats").innerHTML = `<p class="loading">Loading the Top 2000…</p>`;
+    $("#stats").innerHTML = `<p class="loading">${L("Loading the Top 2000…", "De Top 2000 laden…")}</p>`;
     const want = S.d;
     loadT2k().then((t) => { if (S.d === want && S.view === "stats") $("#stats").innerHTML = statsPage(t); })
-      .catch(() => { $("#stats").innerHTML = `<section class="card"><p class="muted">Couldn't load the Top 2000 (are you online?). Try again later.</p></section>`; });
+      .catch(() => { $("#stats").innerHTML = `<section class="card"><p class="muted">${L("Couldn't load the Top 2000 (are you online?). Try again later.", "Kon de Top 2000 niet laden (ben je online?). Probeer het later nog eens.")}</p></section>`; });
   }
   function statsPage(t) {
     const d = S.d, rows = d.rows;
@@ -472,7 +541,8 @@
       const n = both.length, d2 = sum(both.map((x, k) => (k + 1 - rank.get(x)) ** 2));
       rho = 1 - (6 * d2) / (n * (n * n - 1));
     }
-    const agreeWord = rho === null ? "" : rho > 0.6 ? "very much like the country" : rho > 0.35 ? "fairly like the country" : rho > 0.1 ? "a little like the country" : "our own way";
+    const agreeWord = rho === null ? "" : rho > 0.6 ? L("very much like the country", "heel erg zoals Nederland") : rho > 0.35 ? L("fairly like the country", "aardig zoals Nederland")
+      : rho > 0.1 ? L("a little like the country", "een beetje zoals Nederland") : L("our own way", "op onze eigen manier");
     const top100 = real.slice(0, 100), have100 = top100.filter((s) => ourBy.has(s.i)).length;
     const skipped = real.filter((s) => !ourBy.has(s.i)).slice(0, 8);
     const ratio = (x) => Math.log(x.s.pos / x.r.pos);
@@ -493,49 +563,57 @@
     const realArt = new Map(); for (const s of real) realArt.set(s.a, (realArt.get(s.a) || 0) + 1);
     const consensus = rows.slice().sort((a, b) => b.voters.length - a.voters.length || a.pos - b.pos).slice(0, 6);
     const card = (v, l, attr = "") => `<div class="stat" ${attr}><div class="v">${v}</div><div class="l">${l}</div></div>`;
+    const only = `title="${L("Tap: only these songs", "Tik: alleen deze nummers")}"`;
     const realLi = (s) => { const r = ourBy.get(s.i);
-      return `<li ${r ? `data-focus="${r.i}" title="Tap: find it in our list"` : ""}><span class="n">${s.pos}</span><span class="s">${esc(s.t)} <span>· ${esc(s.a)}</span></span><span class="r">${r ? `ours #${r.pos}` : "not in ours"}</span></li>`; };
+      return `<li ${r ? `data-focus="${r.i}" title="${L("Tap: find it in our list", "Tik: zoek hem op in onze lijst")}"` : ""}><span class="n">${s.pos}</span><span class="s">${esc(s.t)} <span>· ${esc(s.a)}</span></span><span class="r">${r ? `${L("ours", "bij ons")} #${r.pos}` : L("not in ours", "niet bij ons")}</span></li>`; };
+    const lovedList = (xs) => (xs.length ? `<ol class="mini">${xs.map((x) => `<li data-focus="${x.r.i}"><span class="n">${x.r.pos}</span><span class="s">${songTxt(x.r)}</span><span class="r">T2K #${x.s.pos}</span></li>`).join("")}</ol>` : `<p class="muted">–</p>`);
     return `<section class="cards">
-        <div class="stat hero"><div class="v">${rho === null ? "–" : rho.toFixed(2)}</div><div class="l"><b>Agreement with the Top 2000 ${E}</b>${agreeWord ? `: we rank ${agreeWord}` : ""} (1 = same order, 0 = no link; over ${fmt(both.length)} songs in both)</div></div>
-        ${card(`${pct(both.length, rows.length)}%`, `of our ${fmt(rows.length)} songs are in the Top 2000 ${E}`, `data-filter="t2k" title="Tap: only these songs"`)}
-        ${card(`${have100}<small class="muted" style="font-size:16px"> / 100</small>`, `of the real top 100 are in our list`)}
-        ${card(fmt(never.length), "songs that were never in any Top 2000", `data-filter="never" title="Tap: only these songs"`)}
-        ${ourMed && realMed ? card(`${ourMed} <small class="muted" style="font-size:16px">vs ${realMed}</small>`, `middle release year: ours (by votes) vs the Top 2000 ${E}`) : ""}
+        <div class="stat hero"><div class="v">${rho === null ? "–" : rho.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div><div class="l"><b>${L("Agreement with the Top 2000", "Overeenkomst met de Top 2000")} ${E}</b>${agreeWord ? `: ${L("we rank", "we rangschikken")} ${agreeWord}` : ""}
+          ${L(`(1 = same order, 0 = no link; over ${fmt(both.length)} songs in both)`, `(1 = zelfde volgorde, 0 = geen verband; over ${fmt(both.length)} nummers die in allebei staan)`)}</div></div>
+        ${card(`${pct(both.length, rows.length)}%`, L(`of our ${fmt(rows.length)} songs are in the Top 2000 ${E}`, `van onze ${fmt(rows.length)} nummers staan in de Top 2000 ${E}`), `data-filter="t2k" ${only}`)}
+        ${card(`${have100}<small class="muted" style="font-size:16px"> / 100</small>`, L("of the real top 100 are in our list", "van de echte top 100 staan in onze lijst"))}
+        ${card(fmt(never.length), L("songs that were never in any Top 2000", "nummers die nooit in een Top 2000 stonden"), `data-filter="never" ${only}`)}
+        ${ourMed && realMed ? card(`${ourMed} <small class="muted" style="font-size:16px">vs ${realMed}</small>`, L(`middle release year: ours (by votes) vs the Top 2000 ${E}`, `middelste releasejaar: wij (naar stemmen) vs de Top 2000 ${E}`)) : ""}
       </section>
-      <section class="card"><h2>Top 10: us vs the country</h2><div class="vs">
-        <div><h3 class="ours">Friends2000</h3>${miniList(rows.slice(0, 10), (r) => (r.s.c?.l ? `T2K #${r.s.c.l}` : "not in T2K"))}</div>
+      <section class="card"><h2>${L("Top 10: us vs the country", "Top 10: wij vs Nederland")}</h2><div class="vs">
+        <div><h3 class="ours">Friends2000</h3>${miniList(rows.slice(0, 10), (r) => (r.s.c?.l ? `T2K #${r.s.c.l}` : L("not in T2K", "niet in T2K")))}</div>
         <div><h3 class="theirs">Top 2000 ${E}</h3><ol class="mini">${real.slice(0, 10).map(realLi).join("")}</ol></div></div></section>
-      ${both.length > 2 ? `<section class="card"><h2>Our position vs the country's</h2>${scatter(both, E)}
-        <p class="note">Each dot is a song in both lists. On the dashed line we agree; above it the country ranks it higher than we do, below it lower. Both scales are logarithmic (the top is spread out). Hover or tap a dot for the song.</p></section>` : ""}
+      ${both.length > 2 ? `<section class="card"><h2>${L("Our position vs the country's", "Onze positie vs die van Nederland")}</h2>${scatter(both, E)}
+        <p class="note">${L("Each dot is a song in both lists. On the dashed line we agree; above it the country ranks it higher than we do, below it lower. Both scales are logarithmic (the top is spread out). Hover or tap a dot for the song.",
+          "Elke stip is een nummer dat in allebei de lijsten staat. Op de stippellijn zijn we het eens; erboven zet Nederland het hoger dan wij, eronder lager. Beide schalen zijn logaritmisch (de top is uitgerekt). Wijs of tik een stip aan voor het nummer.")}</p></section>` : ""}
       <div class="grid2">
-        <section class="card"><h2>We love it more</h2>${weLove.length ? `<ol class="mini">${weLove.map((x) => `<li data-focus="${x.r.i}"><span class="n">${x.r.pos}</span><span class="s">${songTxt(x.r)}</span><span class="r">T2K #${x.s.pos}</span></li>`).join("")}</ol>` : `<p class="muted">–</p>`}</section>
-        <section class="card"><h2>The country loves it more</h2>${theyLove.length ? `<ol class="mini">${theyLove.map((x) => `<li data-focus="${x.r.i}"><span class="n">${x.r.pos}</span><span class="s">${songTxt(x.r)}</span><span class="r">T2K #${x.s.pos}</span></li>`).join("")}</ol>` : `<p class="muted">–</p>`}</section>
+        <section class="card"><h2>${L("We love it more", "Wij vinden het mooier")}</h2>${lovedList(weLove)}</section>
+        <section class="card"><h2>${L("The country loves it more", "Nederland vindt het mooier")}</h2>${lovedList(theyLove)}</section>
       </div>
-      <section class="card"><h2>Decades: us vs the Top 2000 ${E}</h2>
-        <div class="legend"><span><i style="background:var(--ours)"></i>Our votes</span><span><i style="background:var(--theirs)"></i>Songs in the Top 2000 ${E}</span></div>
-        ${hbars(decs.map((k) => ({ label: `${String(k).slice(2)}s`, v: (100 * (ourDec[k] || 0)) / ourTot, v2: (100 * (realDec[k] || 0)) / realTot, attr: ourDec[k] ? `data-decade="${k}"` : "",
-          tip: `${k}s: ${Math.round((100 * (ourDec[k] || 0)) / ourTot)}% of our votes, ${Math.round((100 * (realDec[k] || 0)) / realTot)}% of the Top 2000 · tap: our songs from then` })), { two: true, fmtV: (v) => Math.round(v) + "%" })}</section>
+      <section class="card"><h2>${L(`Decades: us vs the Top 2000 ${E}`, `Decennia: wij vs de Top 2000 ${E}`)}</h2>
+        <div class="legend"><span><i style="background:var(--ours)"></i>${L("Our votes", "Onze stemmen")}</span><span><i style="background:var(--theirs)"></i>${L(`Songs in the Top 2000 ${E}`, `Nummers in de Top 2000 ${E}`)}</span></div>
+        ${hbars(decs.map((k) => { const a = Math.round((100 * (ourDec[k] || 0)) / ourTot), b = Math.round((100 * (realDec[k] || 0)) / realTot);
+          return { label: decShort(k), v: (100 * (ourDec[k] || 0)) / ourTot, v2: (100 * (realDec[k] || 0)) / realTot, attr: ourDec[k] ? `data-decade="${k}"` : "",
+            tip: L(`${decName(k)}: ${a}% of our votes, ${b}% of the Top 2000${ourDec[k] ? " · tap: our songs from then" : ""}`, `${decName(k)}: ${a}% van onze stemmen, ${b}% van de Top 2000${ourDec[k] ? " · tik: onze nummers uit die tijd" : ""}`) }; }),
+          { two: true, fmtV: (v) => Math.round(v) + "%" })}</section>
       <div class="grid2">
-        <section class="card"><h2>Our biggest artists</h2>${hbars(artists.map((a) => ({ label: esc(a.a), v: a.v, attr: `data-artist="${esc(a.a)}"`, tip: `${a.v} votes for ${a.n} song${a.n === 1 ? "" : "s"}; ${realArt.get(a.a) || 0} in the Top 2000 ${E} · tap: their songs` })))}
-          <p class="note">Votes per artist (hover for the number of songs and how many are in the Top 2000).</p></section>
-        <section class="card"><h2>The country's favourites we skipped</h2><ol class="mini">${skipped.map(realLi).join("")}</ol></section>
+        <section class="card"><h2>${L("Our biggest artists", "Onze grootste artiesten")}</h2>${hbars(artists.map((a) => ({ label: esc(a.a), v: a.v, attr: `data-artist="${esc(a.a)}"`,
+          tip: L(`${a.v} votes for ${a.n} song${a.n === 1 ? "" : "s"}; ${realArt.get(a.a) || 0} in the Top 2000 ${E} · tap: their songs`,
+            `${a.v} ${pl(a.v, "stem", "stemmen")} voor ${a.n} ${pl(a.n, "nummer", "nummers")}; ${realArt.get(a.a) || 0} in de Top 2000 ${E} · tik: hun nummers`) })))}
+          <p class="note">${L("Votes per artist (hover for the number of songs and how many are in the Top 2000).", "Stemmen per artiest (wijs aan voor het aantal nummers en hoeveel er in de Top 2000 staan).")}</p></section>
+        <section class="card"><h2>${L("The country's favourites we skipped", "Favorieten van Nederland die wij oversloegen")}</h2><ol class="mini">${skipped.map(realLi).join("")}</ol></section>
       </div>
-      <section class="card"><h2>Most agreed on</h2>${miniList(consensus, (r) => `${r.voters.length} of ${d.voters.length} friends`)}</section>`;
+      <section class="card"><h2>${L("Most agreed on", "Waar we het meest over eens zijn")}</h2>${miniList(consensus, (r) => L(`${r.voters.length} of ${d.voters.length} friends`, `${r.voters.length} van ${d.voters.length} vrienden`))}</section>`;
   }
   // Scatter: our position (x) vs the Top 2000's (y), both log scale; the diagonal = same position.
   function scatter(both, E) {
-    const W = 640, H = 360, L = 42, R = 12, T = 10, B = 34;
+    const W = 640, H = 360, L0 = 42, R = 12, T = 10, B = 34;
     const maxX = Math.max(10, ...both.map((x) => x.r.pos)), maxY = 2000;
-    const sx = (v) => L + (Math.log10(v) / Math.log10(maxX)) * (W - L - R), sy = (v) => T + (Math.log10(v) / Math.log10(maxY)) * (H - T - B);
+    const sx = (v) => L0 + (Math.log10(v) / Math.log10(maxX)) * (W - L0 - R), sy = (v) => T + (Math.log10(v) / Math.log10(maxY)) * (H - T - B);
     const ticksX = [1, 3, 10, 30, 100, 300, 1000].filter((v) => v <= maxX), ticksY = [1, 10, 100, 1000, 2000];
     const diag = `M${sx(1)},${sy(1)} L${sx(Math.min(maxX, maxY))},${sy(Math.min(maxX, maxY))}`;
-    return `<svg class="svgchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Our positions against the Top 2000 positions">
+    return `<svg class="svgchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${L("Our positions against the Top 2000 positions", "Onze posities tegen die in de Top 2000")}">
       ${ticksX.map((v) => `<line class="grid" x1="${sx(v)}" x2="${sx(v)}" y1="${T}" y2="${H - B}"/><text class="axis" x="${sx(v)}" y="${H - B + 16}" text-anchor="middle">${v}</text>`).join("")}
-      ${ticksY.map((v) => `<line class="grid" x1="${L}" x2="${W - R}" y1="${sy(v)}" y2="${sy(v)}"/><text class="axis" x="${L - 6}" y="${sy(v) + 4}" text-anchor="end">${v}</text>`).join("")}
+      ${ticksY.map((v) => `<line class="grid" x1="${L0}" x2="${W - R}" y1="${sy(v)}" y2="${sy(v)}"/><text class="axis" x="${L0 - 6}" y="${sy(v) + 4}" text-anchor="end">${v}</text>`).join("")}
       <path class="diag" d="${diag}" fill="none"/>
-      <text class="axis" x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">Our position →</text>
-      <text class="axis" x="12" y="${(T + H - B) / 2}" text-anchor="middle" transform="rotate(-90 12 ${(T + H - B) / 2})">Top 2000 ${E} position →</text>
-      ${both.map((x) => `<circle cx="${sx(x.r.pos).toFixed(1)}" cy="${sy(x.s.pos).toFixed(1)}" r="5" fill="var(--ours)" data-focus="${x.r.i}" style="cursor:pointer"><title>${esc(x.r.s.t)} · ${esc(x.r.s.a)}: ours #${x.r.pos}, Top 2000 #${x.s.pos}</title></circle>`).join("")}
+      <text class="axis" x="${(L0 + W - R) / 2}" y="${H - 4}" text-anchor="middle">${L("Our position →", "Onze positie →")}</text>
+      <text class="axis" x="12" y="${(T + H - B) / 2}" text-anchor="middle" transform="rotate(-90 12 ${(T + H - B) / 2})">${L(`Top 2000 ${E} position →`, `Positie in de Top 2000 ${E} →`)}</text>
+      ${both.map((x) => `<circle cx="${sx(x.r.pos).toFixed(1)}" cy="${sy(x.s.pos).toFixed(1)}" r="5" fill="var(--ours)" data-focus="${x.r.i}" style="cursor:pointer"><title>${esc(x.r.s.t)} · ${esc(x.r.s.a)}: ${L("ours", "bij ons")} #${x.r.pos}, Top 2000 #${x.s.pos}</title></circle>`).join("")}
     </svg>`;
   }
 
@@ -543,6 +621,7 @@
   document.querySelector(".tabs").addEventListener("click", (e) => { const b = e.target.closest(".tab"); if (b) { setView(b.dataset.view); scrollTo({ top: 0 }); } });
   $("#app").addEventListener("click", (e) => {
     const t = e.target;
+    if (t.closest(".lang")) return;                         // the flags (handled above)
     const pk = t.closest("[data-pick]");
     if (pk) { S.pick = pk.dataset.pick || null; drawStemmers(); return; }
     const tr = t.closest("[data-trend]");

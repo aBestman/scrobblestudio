@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="nl">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -8,31 +8,34 @@
   <meta name="theme-color" content="#0b0b10">
   <title>Friends2000</title>
   <link rel="icon" href="../icon-192.png">
-  <link rel="stylesheet" href="share.css?v=58">
+  <link rel="stylesheet" href="share.css?v=59">
 </head>
 <body>
   <!-- Friends2000 share page: a Top 2000 made from friends' votes, shared by Scrobble Studio.
        The list is encrypted; the password picks which list opens and unlocks it (see share.js).
        Three views (tab bar at the bottom on phones, a rail on the left on bigger screens):
-       De lijst (cards + the list), Stemmers (one voter in depth), Stats (the list vs the real Top 2000). -->
+       De lijst (cards + the list), Stemmers (one voter in depth), Stats (the list vs the real Top 2000).
+       Dutch by default, English with the flag toggle (.langbox; filled in by share.js). Static text carries both
+       languages: data-nl/data-en (text), data-ph-nl/-en (placeholder), data-tip-nl/-en (title), data-aria-nl/-en. -->
   <main id="lock" class="lock">
+    <div class="langbox lock-lang"></div>
     <form id="lockForm" class="lock-card" autocomplete="off">
       <div class="logo"><span>Friends</span><b>2000</b></div>
-      <p class="muted">Our own Top 2000, from our votes. Type the password you got.</p>
-      <input type="password" id="pw" placeholder="Password" autocomplete="current-password" autocapitalize="off" spellcheck="false" required>
-      <label class="remember"><input type="checkbox" id="remember" checked> Remember on this device</label>
-      <button type="submit" id="unlock">Open</button>
+      <p class="muted" data-nl="Onze eigen Top 2000, uit onze stemmen. Typ het wachtwoord dat je kreeg." data-en="Our own Top 2000, from our votes. Type the password you got.">Onze eigen Top 2000, uit onze stemmen. Typ het wachtwoord dat je kreeg.</p>
+      <input type="password" id="pw" placeholder="Wachtwoord" data-ph-nl="Wachtwoord" data-ph-en="Password" autocomplete="current-password" autocapitalize="off" spellcheck="false" required>
+      <label class="remember"><input type="checkbox" id="remember" checked> <span data-nl="Onthoud op dit apparaat" data-en="Remember on this device">Onthoud op dit apparaat</span></label>
+      <button type="submit" id="unlock" data-nl="Openen" data-en="Open">Openen</button>
       <p class="err" id="lockMsg" role="alert"></p>
     </form>
   </main>
 
   <div id="app" hidden>
-    <nav class="tabs" aria-label="Views">
+    <nav class="tabs" aria-label="Weergaven" data-aria-nl="Weergaven" data-aria-en="Views">
       <div class="tabs-brand" aria-hidden="true"><b>2000</b></div>
       <button type="button" class="tab" data-view="lijst" aria-current="page">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg><span>De lijst</span></button>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg><span data-nl="De lijst" data-en="The list">De lijst</span></button>
       <button type="button" class="tab" data-view="stemmers">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M15.5 14.2A4.6 4.6 0 0 1 22 18.5"/></svg><span>Stemmers</span></button>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M15.5 14.2A4.6 4.6 0 0 1 22 18.5"/></svg><span data-nl="Stemmers" data-en="Voters">Stemmers</span></button>
       <button type="button" class="tab" data-view="stats">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M22 20H2"/></svg><span>Stats</span></button>
     </nav>
@@ -46,8 +49,11 @@
             <p class="muted" id="sub"></p>
           </div>
           <div class="head-actions">
+            <div class="langbox"></div>
             <a id="spotify" class="btn spotify" target="_blank" rel="noopener" hidden>▶ Spotify</a>
-            <button type="button" class="btn ghost" id="lockBtn" title="Close this list (and forget the password on this device)">Lock</button>
+            <button type="button" class="btn ghost" id="lockBtn" data-nl="Sluiten" data-en="Lock"
+              data-tip-nl="Sluit deze lijst (en vergeet het wachtwoord op dit apparaat)" data-tip-en="Close this list (and forget the password on this device)"
+              title="Sluit deze lijst (en vergeet het wachtwoord op dit apparaat)">Sluiten</button>
           </div>
         </div>
         <div class="years" id="years"></div>
@@ -60,7 +66,7 @@
         <div class="voters" id="voters"></div>
         <section class="cards" id="cards"></section>
         <section class="card list-card">
-          <input type="search" id="search" placeholder="Search a song or artist" autocomplete="off">
+          <input type="search" id="search" placeholder="Zoek een nummer of artiest" data-ph-nl="Zoek een nummer of artiest" data-ph-en="Search a song or artist" autocomplete="off">
           <p class="muted small" id="info"></p>
           <div id="filter"></div>
           <div class="list-window" id="listWindow"><ol class="list" id="list"></ol></div>
@@ -71,7 +77,7 @@
 
       <!-- Stemmers -->
       <section class="view" id="v-stemmers" hidden>
-        <div class="picker" id="picker" aria-label="Voters"></div>
+        <div class="picker" id="picker" aria-label="Stemmers" data-aria-nl="Stemmers" data-aria-en="Voters"></div>
         <div id="voter"></div>
       </section>
 
@@ -80,9 +86,9 @@
         <div id="stats"></div>
       </section>
 
-      <p class="foot muted small">Made with Scrobble Studio · <span id="made"></span></p>
+      <p class="foot muted small"><span data-nl="Gemaakt met Scrobble Studio" data-en="Made with Scrobble Studio">Gemaakt met Scrobble Studio</span> · <span id="made"></span></p>
     </main>
   </div>
-  <script src="share.js?v=58"></script>
+  <script src="share.js?v=59"></script>
 </body>
 </html>

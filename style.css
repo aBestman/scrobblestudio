@@ -703,3 +703,9 @@ a.btn { text-decoration: none; display: inline-block; }
 .fr-shstate.ok { color: #1a9e48; border-color: currentColor; }
 .fr-shstate.warn { color: #e8a317; border-color: currentColor; }
 .fr-shstate.wait { color: var(--accent); border-color: currentColor; }
+
+/* Spotify playlist in the making (spotifyProgress in app.js) */
+.sp-progress { display: grid; gap: 6px; font-size: 13px; }
+.sp-bar { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.sp-bar i { display: block; height: 100%; width: 0; background: var(--spotify); border-radius: inherit; transition: width .3s ease; }
+.sp-now { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

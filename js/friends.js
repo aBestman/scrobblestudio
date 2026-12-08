@@ -338,14 +338,16 @@ $("#frPlCreate").addEventListener("click", async () => {
     msg.innerHTML = sp?.configured ? "Connect Spotify first (top of the page)." : 'Set up Spotify first in <a href="settings.html">Settings → 3</a>.';
     return;
   }
-  btn.disabled = true; btn.textContent = `Looking up ${tracks.length} songs…`;
-  msg.className = "msg"; msg.textContent = "Finding each song on Spotify; this takes a moment.";
+  btn.disabled = true; btn.textContent = "Making the playlist…";
+  const prog = spotifyProgress(msg, tracks.length);
   try {
     const r = await api("/api/spotify/create", { method: "POST", body: JSON.stringify({
-      name: $("#frPlName").value, max: 500, tracks,
+      name: $("#frPlName").value, max: 500, tracks, job: prog.job,
       description: `${d.group.name}: ${d.voters.join(", ")} · Top 2000 votes ${d.all ? "all years" : yearsText(d.years)}${size === "shown" && fr.filter ? ` (${fr.filter.label})` : ""}, most votes first (made with Scrobble Studio)` }) });
+    prog.stop();
     msg.innerHTML = spotifyReport(r);
-  } catch (e) { msg.className = "msg err"; msg.textContent = e.message; }
+    if (!$("#frShPlaylist").value) $("#frShPlaylist").value = r.url;      // ready for "Share with friends"
+  } catch (e) { prog.stop(); msg.className = "msg err"; msg.textContent = e.message; }
   btn.disabled = false; btn.textContent = "Create on Spotify";
 });
 

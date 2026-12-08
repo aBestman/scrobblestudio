@@ -1091,42 +1091,61 @@
     return failed ? { error: failed } : null;
   }
 
-  // body { name, description, tracks: [{ artist, track }], max }. Reports every song: added, the same Spotify song
-  // as an earlier one (added once), added with a different title (check), or not added (not found / search failed),
-  // and how many songs the playlist really holds afterwards.
+  // body { name, description, tracks: [{ artist, track }], max, job }. The (empty) playlist is made first, so its link
+  // is there straight away; songs are then looked up one by one and added in small batches as they're found, in list
+  // order. Progress goes out as window events "ss-spotify" { job, phase: "created" | "search" | "done", url, done,
+  // total, added, missing, song } (shown by spotifyProgress in app.js).
+  // Reports every song: added, the same Spotify song as an earlier one (added once), added with a different title
+  // (check), or not added (not found / search failed / refused), and how many songs the playlist really holds.
   async function spotifyCreate(body) {
     const tracks = (body.tracks || []).slice(0, Math.min(500, Number(body.max) || 200));
     if (!tracks.length) fail("The playlist is empty.");
-    const uris = [], firstOf = new Map(), missing = [], duplicates = [], approx = [];
-    for (const t of tracks) {
-      const label = `${t.artist} – ${t.track}`;
-      const f = await findOnSpotify(t.artist, t.track);
-      if (!f) { missing.push({ song: label, why: "not found on Spotify" }); continue; }
-      if (f.error) { missing.push({ song: label, why: `search failed (${f.error})` }); continue; }
-      if (firstOf.has(f.uri)) { duplicates.push({ song: label, same: firstOf.get(f.uri) }); continue; }
-      firstOf.set(f.uri, label);
-      uris.push(f.uri);
-      if (!f.exact) approx.push({ song: label, found: `${f.artists} – ${f.name}` });
-    }
-    if (!uris.length) fail(`None of the ${tracks.length} songs could be found on Spotify.`);
+    const job = body.job || null, total = tracks.length;
+    const tell = (d) => { try { window.dispatchEvent(new CustomEvent("ss-spotify", { detail: { job, total, ...d } })); } catch {} };
     const meta = { name: (body.name || "Scrobble Studio playlist").slice(0, 100), public: false, description: (body.description || "").slice(0, 300) };
     let pl;
     try { pl = await sp("me/playlists", { method: "POST", body: meta }); }
     catch { const me = await sp("me"); pl = await sp(`users/${encodeURIComponent(me.id)}/playlists`, { method: "POST", body: meta }); }
-    let failedAdd = 0;
-    for (let i = 0; i < uris.length; i += 100) {
-      const batch = uris.slice(i, i + 100);
-      try { await sp(`playlists/${pl.id}/items`, { method: "POST", body: { uris: batch } }); }
+    const url = pl.external_urls.spotify;
+    tell({ phase: "created", url, done: 0, added: 0, missing: 0 });
+
+    const firstOf = new Map(), missing = [], duplicates = [], approx = [];
+    let added = 0, failedAdd = 0, waiting = [];
+    const flush = async () => {
+      const batch = waiting;
+      waiting = [];
+      if (!batch.length) return;
+      try { await sp(`playlists/${pl.id}/items`, { method: "POST", body: { uris: batch } }); added += batch.length; }
       catch {
-        try { await sp(`playlists/${pl.id}/tracks`, { method: "POST", body: { uris: batch } }); }
+        try { await sp(`playlists/${pl.id}/tracks`, { method: "POST", body: { uris: batch } }); added += batch.length; }
         catch { failedAdd += batch.length; }
       }
+    };
+    for (let i = 0; i < total; i++) {
+      const t = tracks[i], label = `${t.artist} – ${t.track}`;
+      const f = await findOnSpotify(t.artist, t.track);
+      if (!f) missing.push({ song: label, why: "not found on Spotify" });
+      else if (f.error) missing.push({ song: label, why: `search failed (${f.error})` });
+      else if (firstOf.has(f.uri)) duplicates.push({ song: label, same: firstOf.get(f.uri) });
+      else {
+        firstOf.set(f.uri, label);
+        waiting.push(f.uri);
+        if (!f.exact) approx.push({ song: label, found: `${f.artists} – ${f.name}` });
+      }
+      if (waiting.length >= 20) await flush();           // the playlist fills up while you watch
+      tell({ phase: "search", url, done: i + 1, added: added + waiting.length, missing: missing.length, song: label });
+    }
+    await flush();
+    if (!firstOf.size) {                                  // nothing found: don't leave an empty playlist behind
+      try { await sp(`playlists/${pl.id}/followers`, { method: "DELETE" }); } catch {}
+      tell({ phase: "done", url: null, done: total, added: 0, missing: missing.length });
+      fail(`None of the ${total} songs could be found on Spotify${missing.some((m) => m.why.startsWith("search failed")) ? " (searching failed: try again later)" : ""}. The empty playlist was removed again.`);
     }
     // What the playlist really holds now (Spotify's own count).
     let inPlaylist = null;
     try { inPlaylist = (await sp(`playlists/${pl.id}?fields=tracks.total`)).tracks.total; } catch {}
-    return { url: pl.external_urls.spotify, requested: tracks.length, added: uris.length - failedAdd, failedAdd, inPlaylist,
-      missing, duplicates, approx };
+    tell({ phase: "done", url, done: total, added, missing: missing.length });
+    return { url, requested: total, added, failedAdd, inPlaylist, missing, duplicates, approx };
   }
 
   // ------------------------------------------------------------------ weather (Open-Meteo, free, no key)

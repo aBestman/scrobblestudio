@@ -253,6 +253,28 @@ function spotifyReport(r) {
     ${list(r.approx, (a) => `${esc(a.song)} <span class="hint">→ ${esc(a.found)}</span>`)}</div>`);
   return parts.join("<br>");
 }
+// While a Spotify playlist is being made: a progress bar in `el`, the playlist's link as soon as it exists (it
+// fills up while you wait), counts so far and roughly how long it still takes. Listens to the engine's "ss-spotify"
+// events for this job. Returns { job, stop }; pass job in the create body, call stop() when the answer is in.
+function spotifyProgress(el, total) {
+  const job = "j" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t0 = Date.now();
+  let url = null;
+  const draw = (d) => {
+    const pct = Math.round((100 * d.done) / Math.max(1, total));
+    const secs = d.done ? ((Date.now() - t0) / 1000 / d.done) * (total - d.done) : null;
+    const left = secs === null ? "" : secs < 60 ? " · less than a minute to go" : ` · about ${Math.round(secs / 60)} min to go`;
+    el.className = "msg";
+    el.innerHTML = `<div class="sp-progress"><div class="sp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${d.done}"><i style="width:${pct}%"></i></div>
+      <div>${url ? `<b>The playlist is there:</b> <a href="${esc(url)}" target="_blank" rel="noopener">open in Spotify</a> <span class="hint">(it fills up while you wait)</span>`
+        : "Making the playlist on Spotify…"}</div>
+      <div class="hint">${fmt(d.done)} of ${fmt(total)} songs looked up (${pct}%) · ${fmt(d.added)} found${d.missing ? ` · ${fmt(d.missing)} not found` : ""}${d.done < total ? left : ""}</div>
+      ${d.song && d.done < total ? `<div class="hint sp-now">Last: ${esc(d.song)}</div>` : ""}</div>`;
+  };
+  const on = (e) => { if (e.detail?.job !== job) return; if (e.detail.url) url = e.detail.url; draw(e.detail); };
+  window.addEventListener("ss-spotify", on);
+  draw({ done: 0, added: 0, missing: 0 });
+  return { job, stop: () => window.removeEventListener("ss-spotify", on) };
+}
 document.addEventListener("click", async (e) => {
   const b = e.target.closest(".sp-copy[data-copy]");
   if (!b) return;
@@ -791,17 +813,18 @@ $("#createBtn").addEventListener("click", async () => {
   const btn = $("#createBtn");
   const msg = $("#createMsg");
   btn.disabled = true;
-  btn.textContent = "Finding songs on Spotify…";
-  msg.className = "msg";
-  msg.textContent = `Searching Spotify for ${playlist.length} songs. This takes a few seconds per 10 songs.`;
+  btn.textContent = "Making the playlist…";
+  const prog = spotifyProgress(msg, Math.min(playlist.length, 200));
   try {
     const r = await api("/api/spotify/create", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: $("#plName").value, description: $("#plName").dataset.description || "", tracks: playlist }),
+      body: JSON.stringify({ name: $("#plName").value, description: $("#plName").dataset.description || "", tracks: playlist, job: prog.job }),
     });
+    prog.stop();
     msg.innerHTML = spotifyReport(r);
   } catch (e) {
+    prog.stop();
     msg.className = "msg err";
     msg.textContent = e.message;
   } finally {

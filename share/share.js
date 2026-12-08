@@ -682,10 +682,13 @@
     // Top 10 vs top 10: the same song at the same place = bright green ("hit"), in both top 10s elsewhere = light green.
     const match10 = (ourPos, realPos) => (ourPos > 10 || !realPos || realPos > 10 ? "" : ourPos === realPos ? "hit" : "near");
     const realPos = (r) => { const id = S.tid?.[r.i] ?? tidOf(t, r.s.c); return id === null ? 0 : t.songs[id][3][ei] || 0; };
+    // A song between two bubbles: WIJ (our place) and NEDERLAND (its place in the Top 2000 E); no place = a grey "–".
+    const bub = (who, pos) => `<span class="bub ${who}${pos ? "" : " off"}"><small>${who === "us" ? L("us", "wij") : L("NL", "Nederland")}</small><b>${pos ? `#${pos}` : "–"}</b></span>`;
+    // Top 10 rows in the same bubble style: ours (WIJ · song · NL) and, mirrored, the Top 2000's (WIJ · song · NL too,
+    // so the columns line up); the green "hit"/"near" tint stays.
+    const ourLi = (r) => `<li class="${match10(r.pos, realPos(r))}" data-focus="${r.i}" title="${FIND()}">${bub("us", r.pos)}${songMid(r.s.t, r.s.a)}${bub("nl", t2kAt(r.i, d.latest).pos)}</li>`;
     const realLi = (s) => { const r = ourBy.get(s.i);
-      return `<li class="${r ? match10(r.pos, s.pos) : ""}" ${r ? `data-focus="${r.i}" title="${L("Tap: find it in our list", "Tik: zoek hem op in onze lijst")}"` : `data-find="t:${s.i}" title="${L("Tap: look it up", "Tik: zoek het op")}"`}><span class="n">${s.pos}</span><span class="s">${esc(s.t)} <span>· ${esc(s.a)}</span></span><span class="r">${r ? `${L("ours", "bij ons")} #${r.pos}` : L("not in ours", "niet bij ons")}</span></li>`; };
-    // A song between two bubbles: WIJ (our place) and NEDERLAND (its place in the Top 2000 E).
-    const bub = (who, pos) => `<span class="bub ${who}"><small>${who === "us" ? L("us", "wij") : L("NL", "Nederland")}</small><b>#${pos}</b></span>`;
+      return `<li class="${r ? match10(r.pos, s.pos) : ""}" ${r ? `data-focus="${r.i}" title="${FIND()}"` : `data-find="t:${s.i}" title="${L("Tap: look it up", "Tik: zoek het op")}"`}>${bub("us", r ? r.pos : 0)}${songMid(s.t, s.a)}${bub("nl", s.pos)}</li>`; };
     const songMid = (title, artist) => `<span class="song"><b>${esc(title)}</b><span>${esc(artist)}</span></span>`;
     const loveHalf = (title, xs, mirror) => `<div class="love-half${mirror ? " mirror" : ""}"><h3>${title}</h3>${xs.length ? `<ol class="love">${xs.map((x) =>
       `<li data-focus="${x.r.i}" title="${FIND()}">${mirror ? bub("nl", x.s.pos) : bub("us", x.r.pos)}${songMid(x.r.s.t, x.r.s.a)}${mirror ? bub("us", x.r.pos) : bub("nl", x.s.pos)}</li>`).join("")}</ol>` : `<p class="muted">–</p>`}</div>`;
@@ -701,11 +704,10 @@
           `<span class="duo"><small class="who">${L("us", "wij")}</small><b>${ourAge}</b><i>/</i><b>${realAge}</b><small>NL</small></span>`,
           L("average age of the votes", "gemiddelde leeftijd van stemmen")) : ""}
       </section>
-      <section class="card"><h2>${L("Top 10: us vs the country", "Top 10: wij vs Nederland")}</h2><div class="vs">
-        <div><h3 class="ours">Friends2000</h3>${miniList(rows.slice(0, 10), (r) => { const p = t2kAt(r.i, d.latest).pos; return p ? `T2K #${p}` : L("not in T2K", "niet in T2K"); },
-          (r) => match10(r.pos, realPos(r)))}</div>
-        <div><h3 class="theirs">Top 2000 ${E}</h3><ol class="mini">${real.slice(0, 10).map(realLi).join("")}</ol></div></div>
-        <div class="legend" style="margin-top:10px"><span><i class="hit"></i>${L("same place in both", "op dezelfde plek")}</span><span><i class="near"></i>${L("in both top 10s", "in allebei de top 10")}</span></div></section>
+      <section class="card love2 top10"><div class="love-grid">
+        <div class="love-half"><h3>${L("Our top 10", "Onze top 10")}</h3><ol class="love">${rows.slice(0, 10).map(ourLi).join("")}</ol></div>
+        <div class="love-half mirror"><h3>Top 2000 ${E}</h3><ol class="love">${real.slice(0, 10).map(realLi).join("")}</ol></div></div>
+        <div class="legend top10-legend"><span><i class="hit"></i>${L("same place in both", "op dezelfde plek")}</span><span><i class="near"></i>${L("in both top 10s", "in allebei de top 10")}</span></div></section>
       <section class="card" id="finder"><h2>${L("Look up a song", "Zoek een nummer")}</h2>
         <div class="finder-box"><input type="search" id="songSearch" autocomplete="off"
           placeholder="${L("A song or artist, from our list or the Top 2000", "Een nummer of artiest, uit onze lijst of de Top 2000")}"><ol class="sugg" id="songSugg"></ol></div>
@@ -773,22 +775,7 @@
       </div>
       ${row ? `<div class="si-voters"><span class="muted small">${L("Voted for by", "Gestemd door")}</span>${row.voters.map((x) =>
         `<span class="voter" data-person="${esc(x.name)}" title="${esc(L(`Tap: ${x.name}'s votes`, `Tik: stemmen van ${x.name}`))}">${dot(x.name)}${esc(x.name)} <small class="muted">${x.years.map((y) => `'${String(y).slice(2)}`).join(" ")}</small></span>`).join("")}</div>`
-        : `<p class="muted small">${L("Nobody in our group voted for it in these years.", "Niemand uit onze groep stemde erop in deze jaren.")}</p>`}
-      ${ins.length > 1 ? spark(t, p, ei) : ""}`;
-  }
-  // Its position in every edition (square-root scale, so the top gets more room; gaps = not in that edition).
-  function spark(t, p, ei) {
-    const W = 600, H = 84, P = 10, n = t.years.length;
-    const x = (k) => P + (k / (n - 1)) * (W - 2 * P), y = (v) => P + (Math.sqrt(v - 1) / Math.sqrt(1999)) * (H - 2 * P);
-    let path = "", on = false;
-    p.forEach((v, k) => { if (v) { path += `${on ? "L" : "M"}${x(k).toFixed(1)},${y(v).toFixed(1)}`; on = true; } else on = false; });
-    return `<div class="spark"><p class="muted small">${L("Position per edition (#1 at the top)", "Positie per editie (#1 bovenaan)")}</p>
-      <svg viewBox="0 0 ${W} ${H + 16}" role="img" aria-label="${L("Position per edition", "Positie per editie")}">
-        <line class="base" x1="${P}" x2="${W - P}" y1="${y(1)}" y2="${y(1)}"/><line class="base" x1="${P}" x2="${W - P}" y1="${y(2000)}" y2="${y(2000)}"/>
-        <path d="${path}" fill="none"/>
-        ${p.map((v, k) => (v ? `<circle cx="${x(k).toFixed(1)}" cy="${y(v).toFixed(1)}" r="${k === ei ? 5 : 2.6}" class="${k === ei ? "now" : ""}"><title>${t.years[k]}: #${v}</title></circle>` : "")).join("")}
-        <text x="${P}" y="${H + 14}">${t.years[0]}</text><text x="${W - P}" y="${H + 14}" text-anchor="end">${t.years[n - 1]}</text>
-      </svg></div>`;
+        : `<p class="muted small">${L("Nobody in our group voted for it in these years.", "Niemand uit onze groep stemde erop in deze jaren.")}</p>`}`;
   }
 
   // ---------------------------------------------------------------- under De lijst: decades, artists, most agreed on
@@ -873,11 +860,17 @@
   });
   $("#app").addEventListener("change", (e) => { if (e.target.id === "decNL") { S.decNL = e.target.checked; drawExtra(); } });
   // Zoek een nummer (on Vergelijk): suggestions from our list first, then the whole Top 2000.
-  $("#app").addEventListener("input", (e) => {
-    if (e.target.id !== "songSearch") return;
-    const q = e.target.value.trim().toLowerCase(), box = $("#songSugg");
-    box.innerHTML = q.length < 2 ? "" : findMatches(q).map((m) => `<li class="${m.cls}" data-find="${m.key}"><span class="s">${esc(m.t)} <span>· ${esc(m.a)}</span></span><span class="r">${m.tag}</span></li>`).join("")
-      || `<li class="none">${L("Nothing found.", "Niets gevonden.")}</li>`;
+  // Empty box: our whole list as suggestions (scrolls); 1 letter: nothing yet; 2+: matches.
+  const suggLi = (m) => `<li class="${m.cls}" data-find="${m.key}"><span class="s">${esc(m.t)} <span>· ${esc(m.a)}</span></span><span class="r">${m.tag}</span></li>`;
+  function showSugg(input) {
+    const q = input.value.trim().toLowerCase(), box = $("#songSugg");
+    if (!q) { box.innerHTML = S.d.rows.map((r) => suggLi({ key: `o:${r.i}`, t: r.s.t, a: r.s.a, tag: `${L("ours", "bij ons")} #${r.pos}`, cls: "us" })).join(""); box.scrollTop = 0; return; }
+    box.innerHTML = q.length < 2 ? "" : findMatches(q).map(suggLi).join("") || `<li class="none">${L("Nothing found.", "Niets gevonden.")}</li>`;
+  }
+  $("#app").addEventListener("input", (e) => { if (e.target.id === "songSearch") showSugg(e.target); });
+  $("#app").addEventListener("focusin", (e) => { if (e.target.id === "songSearch") showSugg(e.target); });
+  document.addEventListener("click", (e) => {               // a click outside the search box closes the suggestions
+    if (!e.target.closest(".finder-box") && $("#songSugg")) $("#songSugg").innerHTML = "";
   });
   $("#search").addEventListener("input", (e) => { S.q = e.target.value; drawList(); $("#listWindow").scrollTop = 0; });
 })();

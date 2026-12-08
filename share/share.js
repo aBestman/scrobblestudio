@@ -1,13 +1,13 @@
-// Friends2000 share page: a Top 2000 made from friends' votes, made in Scrobble Studio (Friends2000 → Share with
+// Friends2000 share page: a Top2000 made from friends' votes, made in Scrobble Studio (Friends2000 → Share with
 // friends) and published here as share/<id>.json, encrypted (AES-256-GCM).
 // The password picks the list: one slow PBKDF2-SHA256 step turns it into 64 bytes; a hash of the first half is the
 // file name, the second half is the key. So every password opens its own list and the file names give nothing
 // away. KEEP IN STEP with shareKey() in js/engine-friends.js.
 // "Remember on this device" keeps the derived key (not the password) in localStorage; "Lock" forgets it.
 // The list is ranked here from who voted in which year, the same way as in the app: most votes first, equal votes
-// in the order of the latest Top 2000, then its best position ever, then the title. So the year chips work here too.
+// in the order of the latest Top2000, then its best position ever, then the title. So the year chips work here too.
 // Three views (#lijst, #stemmers, #stats; tab bar on phones, rail on bigger screens). The year chips at the top count
-// for all three. Stats compares with the real Top 2000 from ../data/top2000.json (public; loaded when opened).
+// for all three. Stats compares with the real Top2000 from ../data/top2000.json (public; loaded when opened).
 // Two languages: Dutch (default) and English, picked with the flags (remembered in localStorage). Every text is
 // written as L(english, dutch); static text in index.html carries data-nl/data-en. Switching redraws everything.
 (() => {
@@ -117,25 +117,25 @@
   // ---------------------------------------------------------------- state and ranking
   // years: null = all; view: lijst | stemmers | stats; picks: the voters shown in Stemmers ([] = everyone, 1 = that voter, 2 = side by side)
   const S = { snap: null, years: null, filter: null, q: "", d: null, view: "lijst", picks: [] };
-  // Kinds of song, by where it stood in the Top 2000 just before the vote: [colour, name, explanation].
-  // A vote counts against the Top 2000 of its own year (votes in 2025 → the 2025 list); while that one isn't out
+  // Kinds of song, by where it stood in the Top2000 just before the vote: [colour, name, explanation].
+  // A vote counts against the Top2000 of its own year (votes in 2025 → the 2025 list); while that one isn't out
   // yet, against the latest edition. See edIdx below.
   const TRENDS = {
-    rising: ["#1a9e48", ["Rising", "Climbed 25+ places in the Top 2000 of the vote's year"], ["Stijgend", "25+ plekken gestegen in de Top 2000 van het stemjaar"]],
-    steady: ["#9a9aa2", ["Steady", "In the Top 2000 of the vote's year, within 25 places of the edition before"], ["Stabiel", "In de Top 2000 van het stemjaar, binnen 25 plekken van de editie ervoor"]],
-    dipping: ["#d51007", ["Dipping", "Dropped 25+ places in the Top 2000 of the vote's year"], ["Dalend", "25+ plekken gezakt in de Top 2000 van het stemjaar"]],
-    fresh: ["#2f6fdf", ["Fresh", "Entered (or returned to) the Top 2000 in the vote's year"], ["Nieuw", "(Weer) binnengekomen in de Top 2000 van het stemjaar"]],
-    dropped: ["#e8a317", ["Dropped out", "Was in the Top 2000 before, not in the one of the vote's year"], ["Eruit", "Stond eerder in de Top 2000, niet in die van het stemjaar"]],
-    outside: ["#8e44ad", ["Never in it", "Not in any Top 2000 up to the vote's year"], ["Nooit erin", "In geen enkele Top 2000 tot en met het stemjaar"]],
+    rising: ["#1a9e48", ["Rising", "Climbed 25+ places in the Top2000 of the vote's year"], ["Stijgend", "25+ plekken gestegen in de Top2000 van het stemjaar"]],
+    steady: ["#9a9aa2", ["Steady", "In the Top2000 of the vote's year, within 25 places of the edition before"], ["Stabiel", "In de Top2000 van het stemjaar, binnen 25 plekken van de editie ervoor"]],
+    dipping: ["#d51007", ["Dipping", "Dropped 25+ places in the Top2000 of the vote's year"], ["Dalend", "25+ plekken gezakt in de Top2000 van het stemjaar"]],
+    fresh: ["#2f6fdf", ["Fresh", "Entered (or returned to) the Top2000 in the vote's year"], ["Nieuw", "(Weer) binnengekomen in de Top2000 van het stemjaar"]],
+    dropped: ["#e8a317", ["Dropped out", "Was in the Top2000 before, not in the one of the vote's year"], ["Eruit", "Stond eerder in de Top2000, niet in die van het stemjaar"]],
+    outside: ["#8e44ad", ["Never in it", "Not in any Top2000 up to the vote's year"], ["Nooit erin", "In geen enkele Top2000 tot en met het stemjaar"]],
   };
   const TREND = new Proxy(TRENDS, { get: (o, k) => (o[k] ? [o[k][0], ...o[k][LANG === "nl" ? 2 : 1]] : undefined) });
-  // ---- the Top 2000 per vote year (../data/top2000.json, loaded as soon as a list opens; S.t2k once it's there)
+  // ---- the Top2000 per vote year (../data/top2000.json, loaded as soon as a list opens; S.t2k once it's there)
   // The edition that goes with votes in `year`: that year's own, or the latest before it while it isn't out yet.
   // KEEP IN STEP with edIndex() in js/engine-friends.js.
   const edIdx = (t, year) => { let i = -1; t.years.forEach((y, k) => { if (y <= year) i = k; }); return i; };
   const edYear = (year) => (S.t2k ? S.t2k.years[edIdx(S.t2k, year)] ?? null : Number(S.snap.t2kYear) || null);
-  // Our song i in the Top 2000 of vote year `year`: { pos (0 = not in it), ey (that edition), before (in an earlier one) }.
-  // Until the Top 2000 has loaded: the facts stored in the list (its latest edition).
+  // Our song i in the Top2000 of vote year `year`: { pos (0 = not in it), ey (that edition), before (in an earlier one) }.
+  // Until the Top2000 has loaded: the facts stored in the list (its latest edition).
   function t2kAt(i, year) {
     const c = S.snap.songs[i].c, t = S.t2k;
     if (!t) return { pos: c?.l || 0, ey: c?.ly || Number(S.snap.t2kYear) || null, before: !!c };
@@ -185,7 +185,7 @@
       const votes = voters.reduce((n, x) => n + x.years.length, 0);
       if (votes) out.push({ i, s, votes, voters });
     });
-    const last = Math.max(...years);                            // equal votes: in the order of that year's Top 2000
+    const last = Math.max(...years);                            // equal votes: in the order of that year's Top2000
     const real = (e) => (!e.s.c ? 1e6 : (S.t2k ? t2kAt(e.i, last).pos : e.s.r) || 1e5), best = (e) => (e.s.c ? e.s.c.b || 1e5 : 1e6);
     return out.sort((a, b) => b.votes - a.votes || real(a) - real(b) || best(a) - best(b) || a.s.t.localeCompare(b.s.t));
   }
@@ -219,16 +219,16 @@
     return `<span class="dot${free ? " free" : ""}${me}${cls ? " " + cls : ""}" style="--c:${esc(p.color)}" data-person="${esc(name)}" title="${esc(tip || name)} · ${L("tap: their votes", "tik: de stemmen")}">${esc(p.initials)}${n > 1 ? `<sup>${n}</sup>` : ""}</span>`;
   }
   const voterDots = (vs) => vs.map((x) => dot(x.name, { n: x.years.length, free: x.free, tip: `${x.name}: ${x.years.join(", ")}${x.free ? L(" (free choice)", " (vrije keuze)") : ""}` })).join("");
-  // Where song r stood in the Top 2000 of vote year `year` (see t2kAt): its tier class, and a tooltip.
+  // Where song r stood in the Top2000 of vote year `year` (see t2kAt): its tier class, and a tooltip.
   const tierOf = (pos, before) => (!pos ? (before ? "tk-out" : "tk-never") : pos <= 100 ? "tk-100" : pos <= 500 ? "tk-500" : "tk-2000");
   function t2kTip(r, a) {
     const c = r.s.c;
-    if (!c) return L("Never in the Top 2000", "Nooit in de Top 2000");
-    return L(`Top 2000 ${a.ey}: ${a.pos ? `#${a.pos}` : "not in it"} · best #${c.b} (${c.by}), in ${c.e} edition${c.e === 1 ? "" : "s"}`,
-      `Top 2000 ${a.ey}: ${a.pos ? `#${a.pos}` : "niet erin"} · hoogste #${c.b} (${c.by}), in ${c.e} ${pl(c.e, "editie", "edities")}`);
+    if (!c) return L("Never in the Top2000", "Nooit in de Top2000");
+    return L(`Top2000 ${a.ey}: ${a.pos ? `#${a.pos}` : "not in it"} · best #${c.b} (${c.by}), in ${c.e} edition${c.e === 1 ? "" : "s"}`,
+      `Top2000 ${a.ey}: ${a.pos ? `#${a.pos}` : "niet erin"} · hoogste #${c.b} (${c.by}), in ${c.e} ${pl(c.e, "editie", "edities")}`);
   }
-  // The Top 2000 column of a list row: a coloured block (as the Top 2000 labels in Stemmers) with the position in the
-  // Top 2000 of the latest year shown; grey "uit" when it dropped out, grey "–" when it hasn't been in it.
+  // The Top2000 column of a list row: a coloured block (as the Top2000 labels in Stemmers) with the position in the
+  // Top2000 of the latest year shown; grey "uit" when it dropped out, grey "–" when it hasn't been in it.
   function t2kCell(r, year) {
     const a = t2kAt(r.i, year);
     return `<span class="t2kc ${a.pos ? tierOf(a.pos) : "tk-out"}" title="${esc(t2kTip(r, a))}"><b>${a.pos || (a.before ? L("out", "uit") : "–")}</b></span>`;
@@ -245,7 +245,7 @@
   const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
   const sum = (xs) => xs.reduce((n, x) => n + x, 0);
   const median = (xs) => { const s = xs.slice().sort((a, b) => a - b); return s.length ? s[Math.floor((s.length - 1) / 2)] : null; };
-  // Horizontal bars, one series (or two: ours + the real Top 2000). items: [{ label (html), v, v2?, attr?, on? }]
+  // Horizontal bars, one series (or two: ours + the real Top2000). items: [{ label (html), v, v2?, attr?, on? }]
   function hbars(items, { two = false, ab = false, fmtV = (x) => fmt(x), max } = {}) {   // ab: two voters (red, blue)
     const top = max ?? Math.max(1e-9, ...items.map((x) => Math.max(x.v, x.v2 ?? 0)));
     return `<div class="hbars">${items.map((x) => `<div class="hbar${x.attr ? " tap" : ""}${x.on ? " on" : ""}" ${x.attr || ""} title="${esc(x.tip || "")}">
@@ -289,8 +289,8 @@
     up: () => ({ key: "up", label: () => L(`climbed with ${byLatest(S.d)}`, `gestegen dankzij ${byLatest(S.d)}`), test: (r) => r.move?.type === "up" }),
     down: () => ({ key: "down", label: () => L(`fell with ${byLatest(S.d)}`, `gedaald door ${byLatest(S.d)}`), test: (r) => r.move?.type === "down" }),
     shared: () => ({ key: "shared", label: () => L("picked by 2 or more people", "gekozen door 2 of meer mensen"), test: (r) => r.voters.length > 1 }),
-    t2k: () => ({ key: "t2k", label: () => L(`in the Top 2000 ${edYear(S.d.latest) || ""}`, `in de Top 2000 ${edYear(S.d.latest) || ""}`), test: (r) => t2kAt(r.i, S.d.latest).pos > 0 }),
-    never: () => ({ key: "never", label: () => L("never in the Top 2000", "nooit in de Top 2000"), test: (r) => !r.s.c }),
+    t2k: () => ({ key: "t2k", label: () => L(`in the Top2000 ${edYear(S.d.latest) || ""}`, `in de Top2000 ${edYear(S.d.latest) || ""}`), test: (r) => t2kAt(r.i, S.d.latest).pos > 0 }),
+    never: () => ({ key: "never", label: () => L("never in the Top2000", "nooit in de Top2000"), test: (r) => !r.s.c }),
   };
   // A filter always shows in De lijst (switching to it when needed).
   function setFilter(f) {
@@ -317,7 +317,7 @@
   // ---------------------------------------------------------------- start, header
   function start(snap, id) {
     S.snap = snap; S.years = null; S.filter = null; S.q = ""; S.picks = []; S.find = null; S.decNL = false; S.t2k = null; S.tid = null;
-    // The real Top 2000 (public): once it's in, every analysis uses the edition of each vote's own year.
+    // The real Top2000 (public): once it's in, every analysis uses the edition of each vote's own year.
     loadT2k().then((t) => {
       if (S.snap !== snap) return;
       S.tid = snap.songs.map((s) => tidOf(t, s.c));
@@ -458,7 +458,7 @@
     const dated = mine.filter((r) => r.s.y);
     const oldest = dated.slice().sort((a, b) => a.s.y - b.s.y)[0], newest = dated.slice().sort((a, b) => b.s.y - a.s.y)[0];
     const loyal = mine.filter((r) => mineOf(r).years.length > 1).sort((a, b) => mineOf(b).years.length - mineOf(a).years.length || a.pos - b.pos);
-    // Hipster: every vote against the Top 2000 of its own year; the average position of the votes that are in it.
+    // Hipster: every vote against the Top2000 of its own year; the average position of the votes that are in it.
     const inIt = mine.flatMap((r) => mineOf(r).years.map((y) => t2kAt(r.i, y).pos)).filter(Boolean);
     const ages = mine.flatMap((r) => (r.s.y ? mineOf(r).years.map((y) => y - r.s.y) : []));
     return { n, p, mineOf, mine, votes, yrs, own, oldest, newest, loyal,
@@ -486,8 +486,8 @@
   const loyalTitle = (st) => `${L("Loyal to", "Trouw aan")}`;
   const onlyTitle = (st) => `${L(`Only ${esc(st.n)} chose`, `Alleen ${esc(st.n)} koos`)} <small class="muted">(${st.own.length})</small>`;
   const allTitle = (st) => L(`All of ${esc(st.n)}'s songs`, `Alle nummers van ${esc(st.n)}`);
-  const profileNote = () => `<p class="note">${L("How the songs did in the Top 2000 of each vote's year (the latest one while that isn't out yet), compared with the edition before. All years of this list. Tap a part for those songs.",
-    "Hoe de nummers het deden in de Top 2000 van elk stemjaar (de laatste, zolang die er nog niet is), vergeleken met de editie ervoor. Alle jaren van deze lijst. Tik op een deel voor die nummers.")}</p>`;
+  const profileNote = () => `<p class="note">${L("How the songs did in the Top2000 of each vote's year (the latest one while that isn't out yet), compared with the edition before. All years of this list. Tap a part for those songs.",
+    "Hoe de nummers het deden in de Top2000 van elk stemjaar (de laatste, zolang die er nog niet is), vergeleken met de editie ervoor. Alle jaren van deze lijst. Tik op een deel voor die nummers.")}</p>`;
 
   // One voter in depth.
   function voterPage(n) {
@@ -495,7 +495,7 @@
     if (!st.mine.length) return `<p class="muted">${esc(L(`${n} has no votes in these years.`, `${n} heeft geen stemmen in deze jaren.`))}</p>`;
     // The four cards: a flashy title, a big number, a small line.
     const card = (k, v, l, attr = "") => `<div class="stat titled" ${attr}><div class="k">${k}</div><div class="v">${v}</div><div class="l">${l}</div></div>`;
-    // Decades: share of this voter's votes vs the group's (and the real Top 2000's, once loaded).
+    // Decades: share of this voter's votes vs the group's (and the real Top2000's, once loaded).
     S.decWant = { n, d, mineDec: st.dec, allDec: decOf(d.rows, (r) => r.votes) };
     const others = d.voters.filter((o) => o !== n).map((o) => matchOf(st, o)).sort((a, b) => b.pct - a.pct || b.common - a.common);
     const best = others[0], worst = others[others.length - 1];
@@ -506,8 +506,8 @@
         <button type="button" class="btn red" data-person="${N}">${L("Show in the list", "Toon in de lijst")}</button></div>
       <section class="cards cards4">
         ${card(L("Broad taste", "Brede smaak"), fmt(st.mine.length), L(`different songs · <b>${fmt(st.votes)}</b> votes in total`, `verschillende nummers · <b>${fmt(st.votes)}</b> stemmen in totaal`))}
-        ${card("Hipster", `${pct(st.notT2k, st.votes)}%`, L(`of the votes not in that year's Top 2000${st.avgPos ? ` · the rest stand at <b>#${fmt(st.avgPos)}</b> on average` : ""}`,
-          `van de stemmen niet in de Top 2000 van dat jaar${st.avgPos ? ` · de rest staat gemiddeld op <b>#${fmt(st.avgPos)}</b>` : ""}`))}
+        ${card("Hipster", `${pct(st.notT2k, st.votes)}%`, L(`of the votes not in that year's Top2000${st.avgPos ? ` · the rest stand at <b>#${fmt(st.avgPos)}</b> on average` : ""}`,
+          `van de stemmen niet in de Top2000 van dat jaar${st.avgPos ? ` · de rest staat gemiddeld op <b>#${fmt(st.avgPos)}</b>` : ""}`))}
         ${st.avgAge !== null ? card(L("Voting age", "Stemleeftijd"), `${st.avgAge} <small>${L("yr", "jr")}</small>`, L(`average age of a song when voted · oldest <b>${st.oldest.s.y}</b>, newest <b>${st.newest.s.y}</b>`,
           `gem. leeftijd van een nummer bij het stemmen · oudste <b>${st.oldest.s.y}</b>, nieuwste <b>${st.newest.s.y}</b>`)) : ""}
         ${best ? card(L("Vote buddy", "Stembuddy"), esc(best.o), `${best.pct}% match${worst && worst !== best ? ` · ${L("smallest", "kleinste")}: <b>${esc(worst.o)}</b> (${worst.pct}%)` : ""}`,
@@ -519,7 +519,7 @@
           : `<p class="muted">${L("Nobody else voted in these years.", "Niemand anders stemde in deze jaren.")}</p>`}
         <p class="note">${L("Songs in common out of all songs either of them picked; the longest bar is the best match. Tap a bar for the songs.",
           "Gedeelde nummers van alle nummers die een van beiden koos; de langste balk is de beste match. Tik op een balk voor de nummers.")}</p></section>
-      <section class="card"><h2>${L(`Decades: ${N} vs the group vs the Top 2000`, `Decennia: ${N} vs de groep vs de Top 2000`)}</h2><div id="vDecades">${decadeBars(S.decWant, null)}</div></section>
+      <section class="card"><h2>${L(`Decades: ${N} vs the group vs the Top2000`, `Decennia: ${N} vs de groep vs de Top2000`)}</h2><div id="vDecades">${decadeBars(S.decWant, null)}</div></section>
       ${trends.length ? `<section class="card"><h2>${L("Voting profile", "Stemprofiel")}</h2>${donut(n, p, trends)}${profileNote()}</section>` : ""}
       <div class="grid2">
         ${st.loyal.length ? `<section class="card"><h2>${loyalTitle(st)}</h2>${loyalBlock(st)}</section>` : ""}
@@ -549,7 +549,7 @@
       <section class="cards cards4">
         ${card(L("Broad taste", "Brede smaak"), fmt(A.mine.length), fmt(B.mine.length),
           `${L("different songs", "verschillende nummers")} · ${ahead(A.mine.length, B.mine.length, (w, n) => L(`${w} has <b>${n}</b> more`, `${w} heeft er <b>${n}</b> meer`))}`)}
-        ${card("Hipster", `${hip(A)}%`, `${hip(B)}%`, `${L("of the votes not in that year's Top 2000", "van de stemmen niet in de Top 2000 van dat jaar")}${A.avgPos && B.avgPos
+        ${card("Hipster", `${hip(A)}%`, `${hip(B)}%`, `${L("of the votes not in that year's Top2000", "van de stemmen niet in de Top2000 van dat jaar")}${A.avgPos && B.avgPos
           ? ` · ${L("the rest on average", "de rest gemiddeld")} <b class="pa">#${fmt(A.avgPos)}</b> vs <b class="pb">#${fmt(B.avgPos)}</b>` : ""}`)}
         ${A.avgAge !== null && B.avgAge !== null ? card(L("Voting age", "Stemleeftijd"), A.avgAge, `${B.avgAge}<small> ${L("yr", "jr")}</small>`,
           `${L("average age of a song when voted", "gem. leeftijd van een nummer bij het stemmen")} · ${ahead(A.avgAge, B.avgAge, (w, n) => L(`${w} votes <b>${n} yr</b> older`, `${w} stemt <b>${n} jr</b> ouder`))}`) : ""}
@@ -560,7 +560,7 @@
         <div class="legend"><span><i style="background:var(--ours)"></i>${NA}</span><span><i style="background:var(--group)"></i>${NB}</span></div>
         ${hbars(others.map(({ o, x, y }) => ({ label: `${dot(o)}${esc(o)}`, v: x.pct, v2: y.pct,
           tip: L(`${o}: ${x.common} songs in common with ${a}, ${y.common} with ${b}`, `${o}: ${x.common} gedeelde nummers met ${a}, ${y.common} met ${b}`) })), { two: true, ab: true, fmtV: (v) => v + "%" })}</section>` : ""}
-      <section class="card"><h2>${L(`Decades: ${NA} vs ${NB} vs the Top 2000`, `Decennia: ${NA} vs ${NB} vs de Top 2000`)}</h2><div id="vDecades">${decadeBars(S.decWant, null)}</div></section>
+      <section class="card"><h2>${L(`Decades: ${NA} vs ${NB} vs the Top2000`, `Decennia: ${NA} vs ${NB} vs de Top2000`)}</h2><div id="vDecades">${decadeBars(S.decWant, null)}</div></section>
       <section class="card"><h2>${L("Voting profile", "Stemprofiel")}</h2>${profile2(A, B)}${profileNote()}</section>
       ${pair(loyalTitle, loyalBlock)}
       ${pair(onlyTitle, onlyBlock)}
@@ -584,14 +584,14 @@
       ${ring(B, "pb")}</div>`;
   }
 
-  // A colourful Top 2000 label by how high the song stood: top 100, top 500, the rest, or never in it.
-  // (In the Top 2000 of vote year `year`, see t2kAt.)
+  // A colourful Top2000 label by how high the song stood: top 100, top 500, the rest, or never in it.
+  // (In the Top2000 of vote year `year`, see t2kAt.)
   function t2kBadge(r, year) {
     const a = t2kAt(r.i, year);
     const txt = a.pos ? `T2K #${a.pos}` : a.before ? L("dropped out", "eruit") : L("never in T2K", "nooit in T2K");
     return `<span class="tk ${a.pos ? tierOf(a.pos) : "tk-never"}" title="${esc(t2kTip(r, a))}">${txt}</span>`;
   }
-  // Decades, three bars each: the voter, the group, and the real Top 2000 (share of its songs; filled in once loaded).
+  // Decades, three bars each: the voter, the group, and the real Top2000 (share of its songs; filled in once loaded).
   function decadeBars(w, real) {
     const tot = (m) => sum(Object.values(m || {})) || 1;
     const mt = tot(w.mineDec), at = tot(w.allDec), rt = tot(real);
@@ -602,8 +602,8 @@
     const series = [[w.n, "var(--ours)"], [w.n2 || L("Group", "Groep"), "var(--group)"], ["Top2000", "var(--theirs)"]];   // n2: a second voter instead of the group
     return `<div class="legend">${series.map(([s, c]) => `<span><i style="background:${c}"></i>${esc(s)}</span>`).join("")}${real ? "" : `<span class="muted">(${L("Top2000 loading…", "Top2000 laden…")})</span>`}</div>
       <div class="hbars">${rows.map((r) => `<div class="hbar${w.mineDec[r.k] || w.allDec[r.k] ? " tap" : ""}" ${w.mineDec[r.k] || w.allDec[r.k] ? `data-decade="${r.k}"` : ""}
-        title="${esc(L(`${decName(r.k)}: ${Math.round(r.v[0])}% of ${w.n}'s votes, ${Math.round(r.v[1])}% of ${w.n2 ? `${w.n2}'s` : "the group's"}${real ? `, ${Math.round(r.v[2])}% of the Top 2000` : ""}`,
-          `${decName(r.k)}: ${Math.round(r.v[0])}% van de stemmen van ${w.n}, ${Math.round(r.v[1])}% van ${w.n2 ? `die van ${w.n2}` : "de groep"}${real ? `, ${Math.round(r.v[2])}% van de Top 2000` : ""}`))}">
+        title="${esc(L(`${decName(r.k)}: ${Math.round(r.v[0])}% of ${w.n}'s votes, ${Math.round(r.v[1])}% of ${w.n2 ? `${w.n2}'s` : "the group's"}${real ? `, ${Math.round(r.v[2])}% of the Top2000` : ""}`,
+          `${decName(r.k)}: ${Math.round(r.v[0])}% van de stemmen van ${w.n}, ${Math.round(r.v[1])}% van ${w.n2 ? `die van ${w.n2}` : "de groep"}${real ? `, ${Math.round(r.v[2])}% van de Top2000` : ""}`))}">
         <span class="lab">${decShort(r.k)}</span>
         <span class="track trio">${r.v.map((v, k) => `<i style="width:${(100 * v) / max}%;background:${series[k][1]}"></i>`).join("")}</span>
         <span class="val">${Math.round(r.v[0])}%</span></div>`).join("")}</div>`;
@@ -620,7 +620,7 @@
         <text x="70" y="68" text-anchor="middle" class="dn-n">${total}</text><text x="70" y="86" text-anchor="middle" class="dn-l">${L(pl(total, "vote", "votes"), pl(total, "stem", "stemmen"))}</text></svg>${legend ? `
       <ul class="dn-legend">${keys.map((k) => `<li data-trend="${k}" data-who="${esc(n)}" title="${esc(TREND[k][2])} · ${L("tap: these songs", "tik: deze nummers")}"><i style="background:${TREND[k][0]}"></i>${TREND[k][1]}<b>${p.trends[k]}</b><span>${pct(p.trends[k], total)}%</span></li>`).join("")}</ul>` : ""}</div>`;
   }
-  // The real Top 2000's songs per decade (edition E), for the voter's decade chart.
+  // The real Top2000's songs per decade (edition E), for the voter's decade chart.
   function fillVoterDecades() {
     const w = S.decWant;
     loadT2k().then((t) => {
@@ -631,8 +631,8 @@
     }).catch(() => {});
   }
 
-  // ---------------------------------------------------------------- Stats: the list vs the real Top 2000
-  // ../data/top2000.json (public, from the app): every song ever in the Top 2000 with its position per edition.
+  // ---------------------------------------------------------------- Stats: the list vs the real Top2000
+  // ../data/top2000.json (public, from the app): every song ever in the Top2000 with its position per edition.
   // A song of ours is matched exactly by where it stood: its latest position (c.l in c.ly) or its best (c.b in c.by).
   let T2K = null;
   const loadT2k = () => (T2K ||= fetch("../data/top2000.json").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((t) => {
@@ -641,10 +641,10 @@
     return { ...t, at };
   }).catch((e) => { T2K = null; throw e; }));
   function drawStats() {
-    $("#stats").innerHTML = `<p class="loading">${L("Loading the Top 2000…", "De Top 2000 laden…")}</p>`;
+    $("#stats").innerHTML = `<p class="loading">${L("Loading the Top2000…", "De Top2000 laden…")}</p>`;
     const want = S.d;
     loadT2k().then((t) => { if (S.d === want && S.view === "stats") $("#stats").innerHTML = statsPage(t); })
-      .catch(() => { $("#stats").innerHTML = `<section class="card"><p class="muted">${L("Couldn't load the Top 2000 (are you online?). Try again later.", "Kon de Top 2000 niet laden (ben je online?). Probeer het later nog eens.")}</p></section>`; });
+      .catch(() => { $("#stats").innerHTML = `<section class="card"><p class="muted">${L("Couldn't load the Top2000 (are you online?). Try again later.", "Kon de Top2000 niet laden (ben je online?). Probeer het later nog eens.")}</p></section>`; });
   }
   function statsPage(t) {
     const d = S.d, rows = d.rows;
@@ -655,7 +655,7 @@
     for (const r of rows) { const id = S.tid?.[r.i] ?? tidOf(t, r.s.c); if (id !== null && !ourBy.has(id)) ourBy.set(id, r); }
     const real = t.songs.map((s, i) => ({ i, a: s[0], t: s[1], y: s[2], pos: s[3][ei] })).filter((s) => s.pos).sort((a, b) => a.pos - b.pos);
     const both = real.filter((s) => ourBy.has(s.i)).map((s) => ({ s, r: ourBy.get(s.i) }));
-    // Volgorde: the most songs of both lists that stand in the same order in both (longest increasing run of Top 2000
+    // Volgorde: the most songs of both lists that stand in the same order in both (longest increasing run of Top2000
     // positions, going down our list).
     const tails = [];
     for (const x of both.slice().sort((a, b) => a.r.pos - b.r.pos)) {
@@ -663,7 +663,7 @@
       while (lo < hi) { const mid = (lo + hi) >> 1; if (tails[mid] < x.s.pos) lo = mid + 1; else hi = mid; }
       tails[lo] = x.s.pos;
     }
-    // Stemleeftijd: the average age of a song at our votes (vote year − release year) and in the Top 2000 E.
+    // Stemleeftijd: the average age of a song at our votes (vote year − release year) and in the Top2000 E.
     const avg = (xs) => (xs.length ? Math.round(sum(xs) / xs.length) : null);
     const ourAge = avg(rows.flatMap((r) => (r.s.y ? r.voters.flatMap((x) => x.years.map((y) => y - r.s.y)) : [])));
     const realAge = avg(real.filter((s) => s.y).map((s) => E - s.y));
@@ -672,7 +672,7 @@
     const weLove = both.filter((x) => x.s.pos > x.r.pos).sort((a, b) => ratio(b) - ratio(a)).slice(0, 6);
     const theyLove = both.filter((x) => x.s.pos < x.r.pos).sort((a, b) => ratio(a) - ratio(b)).slice(0, 6);
     // Overgeslagen favorieten, taking turns: the country's highest song we don't have, our highest song that isn't in
-    // the Top 2000 E.
+    // the Top2000 E.
     const notOurs = real.filter((s) => !ourBy.has(s.i)).slice(0, 6);
     const notTheirs = rows.filter((r) => !t2kAt(r.i, d.latest).pos).slice(0, 6);
     const skipped = [];
@@ -682,13 +682,13 @@
     // Top 10 vs top 10: the same song at the same place = bright green ("hit"), in both top 10s elsewhere = light green.
     const match10 = (ourPos, realPos) => (ourPos > 10 || !realPos || realPos > 10 ? "" : ourPos === realPos ? "hit" : "near");
     const realPos = (r) => { const id = S.tid?.[r.i] ?? tidOf(t, r.s.c); return id === null ? 0 : t.songs[id][3][ei] || 0; };
-    // A song between two bubbles: WIJ (our place) and NEDERLAND (its place in the Top 2000 E); no place = a grey "–".
-    const bub = (who, pos) => `<span class="bub ${who}${pos ? "" : " off"}"><small>${who === "us" ? L("us", "wij") : L("NL", "Nederland")}</small><b>${pos ? `#${pos}` : "–"}</b></span>`;
-    // Top 10 rows in the same bubble style: ours (WIJ · song · NL) and, mirrored, the Top 2000's (WIJ · song · NL too,
+    // A song between two bubbles: WIJ (our place) and NEDERLAND (its place in the Top2000 E); no place = a grey "–".
+    const bub = (who, pos, short) => `<span class="bub ${who}${pos ? "" : " off"}"><small>${who === "us" ? L("us", "wij") : short ? "NL" : L("NL", "Nederland")}</small><b>${pos ? `#${pos}` : "–"}</b></span>`;
+    // Top 10 rows in the same bubble style: ours (WIJ · song · NL) and, mirrored, the Top2000's (WIJ · song · NL too,
     // so the columns line up); the green "hit"/"near" tint stays.
-    const ourLi = (r) => `<li class="${match10(r.pos, realPos(r))}" data-focus="${r.i}" title="${FIND()}">${bub("us", r.pos)}${songMid(r.s.t, r.s.a)}${bub("nl", t2kAt(r.i, d.latest).pos)}</li>`;
+    const ourLi = (r) => `<li class="${match10(r.pos, realPos(r))}" data-focus="${r.i}" title="${FIND()}">${bub("us", r.pos)}${songMid(r.s.t, r.s.a)}${bub("nl", t2kAt(r.i, d.latest).pos, true)}</li>`;
     const realLi = (s) => { const r = ourBy.get(s.i);
-      return `<li class="${r ? match10(r.pos, s.pos) : ""}" ${r ? `data-focus="${r.i}" title="${FIND()}"` : `data-find="t:${s.i}" title="${L("Tap: look it up", "Tik: zoek het op")}"`}>${bub("us", r ? r.pos : 0)}${songMid(s.t, s.a)}${bub("nl", s.pos)}</li>`; };
+      return `<li class="${r ? match10(r.pos, s.pos) : ""}" ${r ? `data-focus="${r.i}" title="${FIND()}"` : `data-find="t:${s.i}" title="${L("Tap: look it up", "Tik: zoek het op")}"`}>${bub("us", r ? r.pos : 0)}${songMid(s.t, s.a)}${bub("nl", s.pos, true)}</li>`; };
     const songMid = (title, artist) => `<span class="song"><b>${esc(title)}</b><span>${esc(artist)}</span></span>`;
     const loveHalf = (title, xs, mirror) => `<div class="love-half${mirror ? " mirror" : ""}"><h3>${title}</h3>${xs.length ? `<ol class="love">${xs.map((x) =>
       `<li data-focus="${x.r.i}" title="${FIND()}">${mirror ? bub("nl", x.s.pos) : bub("us", x.r.pos)}${songMid(x.r.s.t, x.r.s.a)}${mirror ? bub("us", x.r.pos) : bub("nl", x.s.pos)}</li>`).join("")}</ol>` : `<p class="muted">–</p>`}</div>`;
@@ -696,33 +696,33 @@
       ? `<li class="sk-nl" data-find="t:${x.nl.i}" title="${L("Tap: look it up", "Tik: zoek het op")}">${bub("nl", x.nl.pos)}${songMid(x.nl.t, x.nl.a)}<span class="tag">${L("not in ours", "niet bij ons")}</span></li>`
       : `<li class="sk-us" data-focus="${x.us.i}" title="${FIND()}">${bub("us", x.us.pos)}${songMid(x.us.s.t, x.us.s.a)}<span class="tag">${L("not in the country's", "niet bij Nederland")}</span></li>`);
     return `<section class="cards cards3">
-        ${card(L("Like-minded", "Gelijkgestemd"), `${pct(ever, rows.length)}%`, L(`of our songs were ever in the Top 2000 · <b>${pct(both.length, rows.length)}%</b> are in the ${E} edition`,
-          `van onze nummers stond ooit in de Top 2000 · <b>${pct(both.length, rows.length)}%</b> staat in die van ${E}`), `data-filter="t2k" ${only}`)}
+        ${card(L("Like-minded", "Gelijkgestemd"), `${pct(ever, rows.length)}%`, L(`of our songs were ever in the Top2000 · <b>${pct(both.length, rows.length)}%</b> are in the ${E} edition`,
+          `van onze nummers stond ooit in de Top2000 · <b>${pct(both.length, rows.length)}%</b> staat in die van ${E}`), `data-filter="t2k" ${only}`)}
         ${card(L("Order", "Volgorde"), both.length ? `${tails.length}<small>/${both.length}</small>` : "–",
-          L("of the songs in our list in the same order in the Top 2000", "van de nummers in onze lijst op dezelfde volgorde in de Top 2000"))}
+          L("of the songs in our list in the same order in the Top2000", "van de nummers in onze lijst op dezelfde volgorde in de Top2000"))}
         ${ourAge !== null && realAge !== null ? card(L("Voting age", "Stemleeftijd"),
           `<span class="duo"><small class="who">${L("us", "wij")}</small><b>${ourAge}</b><i>/</i><b>${realAge}</b><small>NL</small></span>`,
           L("average age of the votes", "gemiddelde leeftijd van stemmen")) : ""}
       </section>
       <section class="card love2 top10"><div class="love-grid">
         <div class="love-half"><h3>${L("Our top 10", "Onze top 10")}</h3><ol class="love">${rows.slice(0, 10).map(ourLi).join("")}</ol></div>
-        <div class="love-half mirror"><h3>Top 2000 ${E}</h3><ol class="love">${real.slice(0, 10).map(realLi).join("")}</ol></div></div>
+        <div class="love-half mirror"><h3>Top2000 ${E}</h3><ol class="love">${real.slice(0, 10).map(realLi).join("")}</ol></div></div>
         <div class="legend top10-legend"><span><i class="hit"></i>${L("same place in both", "op dezelfde plek")}</span><span><i class="near"></i>${L("in both top 10s", "in allebei de top 10")}</span></div></section>
       <section class="card" id="finder"><h2>${L("Look up a song", "Zoek een nummer")}</h2>
         <div class="finder-box"><input type="search" id="songSearch" autocomplete="off"
-          placeholder="${L("A song or artist, from our list or the Top 2000", "Een nummer of artiest, uit onze lijst of de Top 2000")}"><ol class="sugg" id="songSugg"></ol></div>
+          placeholder="${L("A song or artist, from our list or the Top2000", "Een nummer of artiest, uit onze lijst of de Top2000")}"><ol class="sugg" id="songSugg"></ol></div>
         <div id="songInfo">${songInfo(t, ei)}</div></section>
       <section class="card love2"><div class="love-grid">
         ${loveHalf(L("We love it more", "Wij vinden het mooier"), weLove, false)}
         ${loveHalf(L("The country loves it more", "Nederland vindt het mooier"), theyLove, true)}</div></section>
       <section class="card"><h2>${L("Skipped favourites", "Overgeslagen favorieten")}</h2>
-        <div class="legend"><span><i style="background:var(--theirs)"></i>${L(`The Top 2000 ${E}'s highest that we didn't pick`, `Het hoogst in de Top 2000 ${E}, niet bij ons`)}</span>
-          <span><i style="background:var(--ours)"></i>${L(`Our highest that aren't in the Top 2000 ${E}`, `Het hoogst bij ons, niet in de Top 2000 ${E}`)}</span></div>
+        <div class="legend"><span><i style="background:var(--theirs)"></i>${L(`The Top2000 ${E}'s highest that we didn't pick`, `Het hoogst in de Top2000 ${E}, niet bij ons`)}</span>
+          <span><i style="background:var(--ours)"></i>${L(`Our highest that aren't in the Top2000 ${E}`, `Het hoogst bij ons, niet in de Top2000 ${E}`)}</span></div>
         <ol class="love skip">${skipped.map(skipLi).join("")}</ol></section>`;
   }
 
-  // ---- Zoek een nummer: one song (from our list or any Top 2000) with its numbers in both lists.
-  // S.find = { i: our song (index in the list) or null, id: its Top 2000 song or null }; default our #1.
+  // ---- Zoek een nummer: one song (from our list or any Top2000) with its numbers in both lists.
+  // S.find = { i: our song (index in the list) or null, id: its Top2000 song or null }; default our #1.
   function findMatches(q) {
     const t = S.t2k, d = S.d, out = [], seen = new Set();
     const hit = (title, artist) => (title + " " + artist).toLowerCase().includes(q);
@@ -731,7 +731,7 @@
       for (let id = 0; id < t.songs.length && out.length < 10; id++) { const s = t.songs[id];
         if (seen.has(id) || !hit(s[1], s[0])) continue;
         const i = S.tid ? S.tid.indexOf(id) : -1;
-        out.push({ key: i >= 0 ? `o:${i}` : `t:${id}`, t: s[1], a: s[0], tag: s[3][ei] ? `T2K #${s[3][ei]}` : L("Top 2000 earlier", "eerder in de Top 2000"), cls: "nl" }); } }
+        out.push({ key: i >= 0 ? `o:${i}` : `t:${id}`, t: s[1], a: s[0], tag: s[3][ei] ? `T2K #${s[3][ei]}` : L("Top2000 earlier", "eerder in de Top2000"), cls: "nl" }); } }
     return out;
   }
   function pickFind(key) {
@@ -755,7 +755,7 @@
     const ins = p.map((x, k) => [x, t.years[k]]).filter(([x]) => x);
     const hi = ins.length ? ins.reduce((a, b) => (b[0] < a[0] ? b : a)) : null, lo = ins.length ? ins.reduce((a, b) => (b[0] > a[0] ? b : a)) : null;
     const age = year ? new Date().getFullYear() - year : null;
-    // How it moved in the Top 2000 E compared with the edition before.
+    // How it moved in the Top2000 E compared with the edition before.
     const t2kMove = !ts || ei < 1 ? "" : !now ? (prev ? L(`dropped out (was #${prev})`, `eruit (was #${prev})`) : "")
       : !prev ? (p.slice(0, ei).some(Boolean) ? L("back in", "terug") : L("new", "nieuw"))
       : prev === now ? L("same place", "zelfde plek") : prev > now ? `<span class="upc">▲${prev - now}</span>` : `<span class="downc">▼${now - prev}</span>`;
@@ -768,7 +768,7 @@
         ${tile(L("Position", "Positie"), `<span class="duo"><small class="who">${L("us", "wij")}</small><b>${row ? `#${row.pos}` : "–"}</b><i>/</i><b>${now ? `#${now}` : "–"}</b><small>NL</small></span>`,
           `${L("us", "wij")}: ${row ? `${row.votes} ${L(pl(row.votes, "vote", "votes"), pl(row.votes, "stem", "stemmen"))}${ourMove ? ` · ${ourMove}` : ""}` : L("not in our list", "niet in onze lijst")}<br>`
           + `NL ${E}: ${ts ? (t2kMove ? `${L("vs", "t.o.v.")} ${t.years[ei - 1]}: ${t2kMove}` : now ? "–" : L("not in it", "staat er niet in")) : L("never in it", "er nooit in gestaan")}`, " pos")}
-        ${tile(L("Entries", "Noteringen"), ins.length, ins.length ? L(`of ${t.years.length} editions, since ${ins[0][1]}`, `van de ${t.years.length} edities, sinds ${ins[0][1]}`) : L("never in the Top 2000", "nooit in de Top 2000"))}
+        ${tile(L("Entries", "Noteringen"), ins.length, ins.length ? L(`of ${t.years.length} editions, since ${ins[0][1]}`, `van de ${t.years.length} edities, sinds ${ins[0][1]}`) : L("never in the Top2000", "nooit in de Top2000"))}
         ${tile(L("Highest", "Hoogste"), hi ? `#${hi[0]}` : "–", hi ? `in ${hi[1]}` : "", " hi")}
         ${tile(L("Lowest", "Laagste"), lo ? `#${lo[0]}` : "–", lo ? `in ${lo[1]}` : "", " lo")}
         ${tile(L("Age", "Leeftijd"), age !== null ? `${age} <small>${L("yr", "jr")}</small>` : "–", year ? L(`released in ${year}`, `uitgebracht in ${year}`) : "")}
@@ -779,7 +779,7 @@
   }
 
   // ---------------------------------------------------------------- under De lijst: decades, artists, most agreed on
-  // Decades show our votes; the Top 2000 (of the latest year shown) comes in with the checkbox (S.decNL).
+  // Decades show our votes; the Top2000 (of the latest year shown) comes in with the checkbox (S.decNL).
   function drawExtra() {
     const d = S.d, rows = d.rows, t = S.t2k;
     if (!rows.length) { $("#lijstExtra").innerHTML = ""; return; }
@@ -797,17 +797,17 @@
     const consensus = rows.slice().sort((a, b) => b.voters.length - a.voters.length || a.pos - b.pos).slice(0, 8);
     $("#lijstExtra").innerHTML = `<div class="grid2">
       <section class="card"><h2>${L("Decades", "Decennia")}</h2>
-        <div class="dec-top"><div class="legend"><span><i style="background:var(--ours)"></i>${L("Our votes", "Onze stemmen")}</span>${nl ? `<span><i style="background:var(--theirs)"></i>${L(`Songs in the Top 2000 ${E}`, `Nummers in de Top 2000 ${E}`)}</span>` : ""}</div>
+        <div class="dec-top"><div class="legend"><span><i style="background:var(--ours)"></i>${L("Our votes", "Onze stemmen")}</span>${nl ? `<span><i style="background:var(--theirs)"></i>${L(`Songs in the Top2000 ${E}`, `Nummers in de Top2000 ${E}`)}</span>` : ""}</div>
           <label class="chk"><input type="checkbox" id="decNL"${S.decNL ? " checked" : ""}${t ? "" : " disabled"}> ${L("The country", "Nederland")}</label></div>
         ${hbars(decs.map((k) => { const a = Math.round((100 * (ourDec[k] || 0)) / ourTot), b = Math.round((100 * (realDec[k] || 0)) / realTot);
           return { label: decShort(k), v: (100 * (ourDec[k] || 0)) / ourTot, v2: nl ? (100 * (realDec[k] || 0)) / realTot : undefined, attr: ourDec[k] ? `data-decade="${k}"` : "",
-            tip: L(`${decName(k)}: ${a}% of our votes${nl ? `, ${b}% of the Top 2000 ${E}` : ""}${ourDec[k] ? " · tap: our songs from then" : ""}`,
-              `${decName(k)}: ${a}% van onze stemmen${nl ? `, ${b}% van de Top 2000 ${E}` : ""}${ourDec[k] ? " · tik: onze nummers uit die tijd" : ""}`) }; }),
+            tip: L(`${decName(k)}: ${a}% of our votes${nl ? `, ${b}% of the Top2000 ${E}` : ""}${ourDec[k] ? " · tap: our songs from then" : ""}`,
+              `${decName(k)}: ${a}% van onze stemmen${nl ? `, ${b}% van de Top2000 ${E}` : ""}${ourDec[k] ? " · tik: onze nummers uit die tijd" : ""}`) }; }),
           { two: nl, fmtV: (v) => Math.round(v) + "%" })}</section>
       <section class="card"><h2>${L("Our biggest artists", "Onze grootste artiesten")}</h2>${hbars(artists.map((a) => ({ label: esc(a.a), v: a.v, attr: `data-artist="${esc(a.a)}"`,
-          tip: L(`${a.v} votes for ${a.n} song${a.n === 1 ? "" : "s"}${t ? `; ${realArt.get(a.a) || 0} in the Top 2000 ${E}` : ""} · tap: their songs`,
-            `${a.v} ${pl(a.v, "stem", "stemmen")} voor ${a.n} ${pl(a.n, "nummer", "nummers")}${t ? `; ${realArt.get(a.a) || 0} in de Top 2000 ${E}` : ""} · tik: hun nummers`) })))}
-        <p class="note">${L("Votes per artist (hover for the number of songs and how many are in the Top 2000).", "Stemmen per artiest (wijs aan voor het aantal nummers en hoeveel er in de Top 2000 staan).")}</p></section>
+          tip: L(`${a.v} votes for ${a.n} song${a.n === 1 ? "" : "s"}${t ? `; ${realArt.get(a.a) || 0} in the Top2000 ${E}` : ""} · tap: their songs`,
+            `${a.v} ${pl(a.v, "stem", "stemmen")} voor ${a.n} ${pl(a.n, "nummer", "nummers")}${t ? `; ${realArt.get(a.a) || 0} in de Top2000 ${E}` : ""} · tik: hun nummers`) })))}
+        <p class="note">${L("Votes per artist (hover for the number of songs and how many are in the Top2000).", "Stemmen per artiest (wijs aan voor het aantal nummers en hoeveel er in de Top2000 staan).")}</p></section>
     </div>
     <section class="card"><h2>${L("Most agreed on", "Waar we het meest over eens zijn")}</h2>${miniList(consensus, (r) => `<span class="dots">${voterDots(r.voters)}</span>`, () => "agree")}</section>`;
   }
@@ -817,7 +817,7 @@
   $("#app").addEventListener("click", (e) => {
     const t = e.target;
     if (t.closest(".lang")) return;
-    const fd = t.closest("[data-find]");                    // Zoek een nummer: a suggestion, or a song from the Top 2000
+    const fd = t.closest("[data-find]");                    // Zoek een nummer: a suggestion, or a song from the Top2000
     if (fd) return pickFind(fd.dataset.find);                         // the flags (handled above)
     const pk = t.closest("[data-pick]");
     if (pk) {
@@ -859,7 +859,7 @@
     }
   });
   $("#app").addEventListener("change", (e) => { if (e.target.id === "decNL") { S.decNL = e.target.checked; drawExtra(); } });
-  // Zoek een nummer (on Vergelijk): suggestions from our list first, then the whole Top 2000.
+  // Zoek een nummer (on Vergelijk): suggestions from our list first, then the whole Top2000.
   // Empty box: our whole list as suggestions (scrolls); 1 letter: nothing yet; 2+: matches.
   const suggLi = (m) => `<li class="${m.cls}" data-find="${m.key}"><span class="s">${esc(m.t)} <span>· ${esc(m.a)}</span></span><span class="r">${m.tag}</span></li>`;
   function showSugg(input) {

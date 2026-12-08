@@ -8,9 +8,9 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=52">
+  <link rel="stylesheet" href="style.css?v=53">
   <!-- Chart.js 4.4.1 (official npm release), stored in this repository so no outside code runs in the app -->
-  <script src="js/chart.umd.min.js?v=52"></script>
+  <script src="js/chart.umd.min.js?v=53"></script>
 </head>
 <body>
   <div class="sticky-top">
@@ -272,7 +272,7 @@
             <label><input type="checkbox" value="9">Sep</label><label><input type="checkbox" value="10">Oct</label>
             <label><input type="checkbox" value="11">Nov</label><label><input type="checkbox" value="12">Dec</label>
           </div>
-          <p class="hint" id="wHint">Uses the weather from your <a href="locations.html">Weather locations</a> and the period above.</p>
+          <p class="hint" id="wHint">Uses the weather from your <a href="settings.html#weather">Settings → Weather locations</a> and the period above.</p>
         </div>
         <div class="param-group" data-for="obsession" hidden>
           <label>Within <input type="number" id="obDays" value="7" min="1" max="3650"> days</label>
@@ -290,6 +290,7 @@
         <div class="param-row">
           <label class="wide">Playlist name <input type="text" id="plName"></label>
           <button class="btn spotify" id="createBtn">Create on Spotify</button>
+          <button class="btn ghost" id="sdzBtn" title="Download a file to import on soundiiz.com: Soundiiz makes the playlist on Spotify or another service">Export to Soundiiz</button>
         </div>
         <p id="createMsg" class="msg"></p>
         <ol id="plList" class="ranklist removable"></ol>
@@ -387,10 +388,11 @@
           <aside class="fr-side">
             <section class="card fr-spotify">
               <h2>Spotify playlist</h2>
-              <p class="hint">The list in this order. Songs are looked up one by one; afterwards you see how many were added.</p>
+              <p class="hint">The list in this order. Songs are looked up one by one; afterwards you see how many were added. Or export it to Soundiiz, which makes the playlist for you.</p>
               <label class="fr-field">Name <input type="text" id="frPlName"></label>
               <label class="fr-field">Songs <select id="frPlSize"></select></label>
               <button type="button" class="btn spotify" id="frPlCreate">Create on Spotify</button>
+              <button type="button" class="btn ghost" id="frPlSoundiiz" title="Download a file to import on soundiiz.com: Soundiiz makes the playlist on Spotify or another service">Export to Soundiiz</button>
               <p class="msg" id="frPlMsg"></p>
             </section>
             <section class="card fr-share">
@@ -508,17 +510,17 @@
   </div>
 
   <div id="toast" class="toast" hidden></div>
-  <script src="js/engine.js?v=52"></script>
-  <script src="js/engine-tidy.js?v=52"></script>
-  <script src="js/engine-top2000.js?v=52"></script>
-  <script src="js/engine-library.js?v=52"></script>
-  <script src="js/engine-friends.js?v=52"></script>
-  <script src="js/nav.js?v=52"></script>
-  <script src="js/app.js?v=52"></script>
-  <script src="js/race.js?v=52"></script>
-  <script src="js/song.js?v=52"></script>
-  <script src="js/top2000.js?v=52"></script>
-  <script src="js/friends.js?v=52"></script>
-  <script src="js/songlab.js?v=52"></script>
+  <script src="js/engine.js?v=53"></script>
+  <script src="js/engine-tidy.js?v=53"></script>
+  <script src="js/engine-top2000.js?v=53"></script>
+  <script src="js/engine-library.js?v=53"></script>
+  <script src="js/engine-friends.js?v=53"></script>
+  <script src="js/nav.js?v=53"></script>
+  <script src="js/app.js?v=53"></script>
+  <script src="js/race.js?v=53"></script>
+  <script src="js/song.js?v=53"></script>
+  <script src="js/top2000.js?v=53"></script>
+  <script src="js/friends.js?v=53"></script>
+  <script src="js/songlab.js?v=53"></script>
 </body>
 </html>

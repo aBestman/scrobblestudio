@@ -1,4 +1,6 @@
-// Weather locations page: edit where you lived when (stored on this device by engine.js).
+// Weather locations (a section of the Settings page): edit where you lived when (stored on this device by engine.js).
+// Wrapped in a function: settings.js on the same page has its own $, esc, toast and fmt.
+(() => {
 
 const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -200,3 +202,4 @@ api("/api/locations").then((d) => {
   $("#range").textContent = d.first ? `Your scrobbles run from ${d.first} to ${d.last}.` : "";
   render();
 }).catch((e) => toast("Couldn't load locations: " + e.message, 8000));
+})();

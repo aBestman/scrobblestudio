@@ -240,7 +240,7 @@ async function openDetail(li) {
     if (tk.chart) { tk.chart.data.datasets[1].hidden = !t2kAvgLine; tk.chart.update(); }
   });
 }
-// Friends who voted for it (vote lists, Settings → 5): a circle per friend with their years; tap one = their votes
+// Friends who voted for it (vote lists, Settings → Top 2000 vote lists): a circle per friend with their years; tap one = their votes
 // on the Friends2000 page.
 async function showFriendVotes(id, el) {
   let f;

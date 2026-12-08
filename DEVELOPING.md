@@ -9,7 +9,7 @@ Each person's data and keys stay in their own browser (IndexedDB + localStorage)
 ```
 index.html            the app: all pages, switched by the address (#scrobbles, #song=…, #top2000, …)
 settings.html         Last.fm / Spotify details, import, experimental pages switch
-locations.html        weather locations
+locations.html        forwards to settings.html#weather (old links); weather locations are a Settings section
 sw.js                 service worker: offline copy of the app files (list + version number)
 style.css             all styling (colours as variables, phone rules in @media blocks)
 data/top2000.json     every Top 2000 edition (built by tools/top2000_import.py)
@@ -19,11 +19,11 @@ js/engine.js          the "server": data in IndexedDB, Last.fm/Spotify/weather f
                       answer the pages need, asked as  await api("/api/<route>?…")
 js/engine-tidy.js     engine add-on: one name per song / album / artist when the scrobbles load (remaster and
                       radio-edit labels, feat. credits, deluxe editions, singles and compilations to the own
-                      album). Stored scrobbles are untouched; Settings → 2 shows what changed and switches it off
+                      album). Stored scrobbles are untouched; Settings → Your scrobbles shows what changed and switches it off
 js/engine-top2000.js  engine add-on: Top 2000 lists, matching with your scrobbles, /api/t2k/* routes
 js/engine-library.js  engine add-on: data library (Last.fm tags, covers, durations, bios per artist/album/song),
                       filled in the background; /api/library/* routes, Engine.library.item(kind, key)
-js/engine-votes.js    engine add-on: Top 2000 vote lists (Settings → 5), read-only. Decrypts data/votes.enc.json
+js/engine-votes.js    engine add-on: Top 2000 vote lists (Settings → Top 2000 vote lists), read-only. Decrypts data/votes.enc.json
                       with the password (WebCrypto) and keeps it in IndexedDB "votes"; songs linked with
                       Engine.t2k.pair(artist, title). Built on the PC with tools/votes_builder.py (see below)
 js/engine-friends.js  engine add-on: Friends2000 — groups of friends (IndexedDB "friends"), a list from the ticked
@@ -38,7 +38,7 @@ share/                the Friends2000 share page for friends: stand-alone (own s
                       the app), not cached by sw.js. Lists are share/<id>.json, encrypted (see below)
 js/race.js            Bar race page
 js/songlab.js         Song visual test page (experimental, hidden unless switched on in Settings)
-js/settings.js, js/locations.js   their pages
+js/settings.js        Settings page (collapsible sections, Check Spotify); js/locations.js = its Weather section
 ```
 
 Pages never touch the data directly: they ask the engine (`api(...)`) and draw the answer. New features
@@ -136,7 +136,7 @@ py -I toolsotes_builder.py people                       # who has which edition
 py -I toolsotes_builder.py alias "Chat name" Person     # merge names (e.g. a WhatsApp name with the table name)
 py -I toolsotes_builder.py publish                      # asks the password, writes data/votes.enc.json
 ```
-Then commit and push `data/votes.enc.json`. On each device: Settings → 5 → password → Update.
+Then commit and push `data/votes.enc.json`. On each device: Settings → Top 2000 vote lists → password → Update.
 Encryption: AES-256-GCM, key = PBKDF2-SHA256 (600,000 rounds) of the password, random salt and iv per publish.
 The password is never stored, not in the file and not in the app; a forgotten password means publishing again
 with a new one. Each year: `url` (or a new `whatsapp` export) → `fetch` → `people` → `publish`.

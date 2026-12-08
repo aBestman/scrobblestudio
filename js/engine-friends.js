@@ -1,5 +1,5 @@
 // Scrobble Studio engine add-on: Friends2000. Your own Top 2000 from the vote lists of the friends you pick.
-// Reads the vote lists that Settings → 5 loaded (IndexedDB "votes", see engine-votes.js). Groups of friends and who's
+// Reads the vote lists that Settings → Top 2000 vote lists loaded (IndexedDB "votes", see engine-votes.js). Groups of friends and who's
 // ticked in each are kept on this device (IndexedDB "friends").
 // The list: every vote of the ticked people over all years (or the years you pick), one vote per person per year;
 // most votes first, equal votes in the order of the real Top 2000 (latest edition), then its best position ever.
@@ -87,7 +87,7 @@
   }
   async function needVotes() {
     const v = await votes();
-    if (!v) fail("No vote lists on this device yet. Load them in Settings → 5 · Top 2000 vote lists (with the password).");
+    if (!v) fail("No vote lists on this device yet. Load them in Settings → Top 2000 vote lists (with the password).");
     return v;
   }
   // ?t2k=<Top 2000 song id>: who of your friends voted for it, in which years (for the Top 2000 page).

@@ -996,6 +996,7 @@
       access_token: t.access_token,
       refresh_token: t.refresh_token || old?.refresh_token,
       expires_at: Date.now() + (t.expires_in - 60) * 1000,
+      scope: t.scope || old?.scope || "",
     };
     localStorage.setItem(TOKEN_KEY, JSON.stringify(token));
     return token;
@@ -1061,6 +1062,70 @@
       try { const me = await sp("me"); connected = true; user = me.display_name || me.id; } catch {}
     }
     return { configured, connected, user, redirect_uri: redirectUri() };
+  }
+
+  // Settings → "Check Spotify": every step once, no retries, with what Spotify answered. Only reads (no playlist is
+  // made). Returns { steps: [{ name, ok, warn, detail, status, ms }], verdict, cache }.
+  async function spotifyCheck() {
+    const steps = [];
+    const add = (name, ok, detail, extra = {}) => { steps.push({ name, ok, detail, ...extra }); return ok; };
+    const done = (verdict) => ({ steps, verdict, cache: spotifyCacheInfo() });
+    const id = settings().spotify_client_id;
+    if (!add("Client ID", !!id, id ? `set (…${id.slice(-4)})` : "not set: paste it above")) return done("Set up Spotify first.");
+    const raw = JSON.parse(localStorage.getItem(TOKEN_KEY) || "null");
+    if (!add("Login", !!raw, raw ? "this device is connected" : "not connected: press Save & connect")) return done("Connect Spotify first.");
+    let token;
+    try { token = await spotifyToken(); } catch {}
+    const mins = raw && Math.round((raw.expires_at - Date.now()) / 60000);
+    if (!add("Access token", !!token, token ? (mins > 0 ? `valid for ${mins} more min` : "renewed just now")
+      : "couldn't be renewed: connect again")) return done("Connect Spotify again (Save & connect).");
+    const granted = (JSON.parse(localStorage.getItem(TOKEN_KEY) || "{}").scope || "").split(" ").filter(Boolean);
+    const lacks = SP_SCOPES.split(" ").filter((s) => !granted.includes(s));
+    add("Permissions", true, !granted.length ? "not recorded (connected before this check existed)"
+      : lacks.length ? `missing ${lacks.join(", ")}: connect again` : "may make playlists", { warn: !granted.length || lacks.length > 0 });
+
+    // One request, no retries: status, Spotify's own message and reason, and the wait it asks for.
+    const ask = async (path) => {
+      const t0 = performance.now();
+      try {
+        const r = await fetch("https://api.spotify.com/v1/" + path, { headers: { Authorization: "Bearer " + token } });
+        const data = await r.json().catch(() => ({}));
+        return { status: r.status, ok: r.ok, data, ms: Math.round(performance.now() - t0),
+          retry: r.headers.get("Retry-After"), reason: data?.error?.reason || "", message: data?.error?.message || "" };
+      } catch (e) { return { status: 0, ok: false, data: {}, ms: Math.round(performance.now() - t0), message: e.message }; }
+    };
+    const explain = (a) => {
+      if (a.status === 0) return `no answer (${a.message}): offline, or blocked by the network`;
+      if (a.status === 429) {
+        const wait = a.retry ? (a.retry > 120 ? `about ${Math.ceil(a.retry / 60)} min` : `${a.retry} s`) : "not given (the browser can't see it)";
+        return `429 ${a.reason === "QUOTA_EXCEEDED" ? "quota used up (QUOTA_EXCEEDED): the budget for your developer account is spent"
+          : "too many requests in a short time (rate limit)"} · wait: ${wait}${a.message ? ` · “${a.message}”` : ""}`;
+      }
+      if (a.status === 401) return `401: the login isn't accepted (${a.message || "token"}): connect again`;
+      if (a.status === 403) return `403 forbidden${a.message ? ` · “${a.message}”` : ""}: the app may not do this (user not added to the app in the dashboard, or the app owner has no Premium)`;
+      return `${a.status}${a.message ? ` · “${a.message}”` : ""}`;
+    };
+    const me = await ask("me");
+    add("Account", me.ok, me.ok ? `${me.data.display_name || me.data.id}${me.data.product ? ` · ${me.data.product}` : ""}` : explain(me), { status: me.status, ms: me.ms });
+    const lists = await ask("me/playlists?limit=1");
+    add("Playlists", lists.ok, lists.ok ? `readable (${fmtN(lists.data.total)} playlists)` : explain(lists), { status: lists.status, ms: lists.ms });
+    const s = await ask("search?" + new URLSearchParams({ q: 'track:"Bohemian Rhapsody" artist:"Queen"', type: "track", limit: 1 }));
+    const hit = s.ok && s.data.tracks?.items?.[0];
+    add("Search", s.ok && !!hit, s.ok ? (hit ? `works: found “${hit.artists.map((a) => a.name).join(", ")} – ${hit.name}”` : "answered, but found nothing for Queen – Bohemian Rhapsody")
+      : explain(s), { status: s.status, ms: s.ms });
+
+    let verdict;
+    if (s.status === 429 && s.reason === "QUOTA_EXCEEDED") verdict = "Spotify's quota for your developer account is used up. It isn't a block: it refills by itself, but Spotify doesn't always say when (see wait). Try again later, start with a small playlist, or use Export to Soundiiz meanwhile.";
+    else if (s.status === 429) verdict = "Spotify asks to slow down (rate limit over the last 30 seconds). Wait a minute and check again.";
+    else if (!me.ok && me.status === 403) verdict = "Spotify refuses this account for the app: in the dashboard, check the app's User Management (your Spotify e-mail must be listed) and that the app owner has Premium.";
+    else if (steps.every((x) => x.ok)) verdict = "Everything works: playlists can be made.";
+    else verdict = "Something isn't right: see the red line(s).";
+    return done(verdict);
+  }
+  const fmtN = (n) => Number(n || 0).toLocaleString("en");
+  function spotifyCacheInfo() {
+    const c = foundStore(), v = Object.values(c);
+    return { found: v.filter((x) => x.uri).length, missing: v.filter((x) => !x.uri).length };
   }
 
   const CLEAN = [
@@ -1552,6 +1617,16 @@
       case "refresh/status": return refreshStatus();
 
       case "spotify/status": return spotifyStatus();
+      case "spotify/check": return spotifyCheck();
+      case "spotify/check-cache": return spotifyCacheInfo();
+      case "spotify/known": {               // body { tracks: [{ artist, track }] } → Spotify track ids already looked up (no network)
+        const c = foundStore();
+        return { ids: (body?.tracks || []).map((t) => {
+          const hit = c[spFold(t.artist) + "|" + spFold(cleanTitle(t.track))];
+          return hit?.uri?.startsWith("spotify:track:") ? hit.uri.slice(14) : null;
+        }) };
+      }
+      case "spotify/forget": foundCache = {}; localStorage.removeItem(FOUND_KEY); return spotifyCacheInfo();
       case "spotify/create": return spotifyCreate(body);
 
       case "locations":

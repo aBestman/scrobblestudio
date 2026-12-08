@@ -254,6 +254,32 @@ function spotifyReport(r) {
     ${list(r.approx, (a) => `${esc(a.song)} <span class="hint">→ ${esc(a.found)}</span>`)}</div>`);
   return parts.join("<br>");
 }
+// Export to Soundiiz (Playlist Studio, Friends2000): a CSV file in Soundiiz's own playlist format, to import there
+// ("Import playlist" → "From file"); Soundiiz then makes the playlist on Spotify (or elsewhere) with its own
+// matching, so Spotify's limit for this app doesn't matter. Songs this device already found on Spotify carry their
+// Spotify link, so Soundiiz matches those exactly. (Soundiiz's import API can't be called from a web page: no CORS.)
+async function soundiizExport(name, tracks, el) {
+  if (!tracks.length) return;
+  let ids = [];
+  try { ids = (await api("/api/spotify/known", { method: "POST", body: JSON.stringify({ tracks }) })).ids; } catch {}
+  const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const lines = ["title,artist,album,isrc,platform,trackId,duration,addedDate,addedBy,url"].concat(tracks.map((t, i) => {
+    const id = ids[i];
+    return [q(t.track), q(t.artist), q(t.album || ""), "", id ? "spotify" : "", id || "", "", "", "", id ? `https://open.spotify.com/track/${id}` : ""].join(",");
+  }));
+  const file = (name || "Scrobble Studio playlist").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) + ".csv";
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([lines.join("\r\n")], { type: "text/csv;charset=utf-8" }));
+  a.download = file;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  const known = ids.filter(Boolean).length;
+  el.className = "msg";
+  el.innerHTML = `<b>Saved “${esc(file)}”</b> (${fmt(tracks.length)} songs${known ? `, ${fmt(known)} with their Spotify link` : ""}). Now:
+    <ol class="sdz-steps"><li><a href="https://soundiiz.com/webapp" target="_blank" rel="noopener">Open Soundiiz</a> and log in.</li>
+    <li>Choose <b>Import playlist</b> → <b>From file</b> and pick this file (in your downloads).</li>
+    <li>Check the songs, give it a name, pick <b>Spotify</b> (or any service) and start.</li></ol>`;
+}
 // While a Spotify playlist is being made: a progress bar in `el`, the playlist's link as soon as it exists (it
 // fills up while you wait), counts so far and roughly how long it still takes. Listens to the engine's "ss-spotify"
 // events for this job. Returns { job, stop }; pass job in the create body, call stop() when the answer is in.
@@ -834,6 +860,8 @@ $("#createBtn").addEventListener("click", async () => {
     btn.textContent = "Create on Spotify";
   }
 });
+
+$("#sdzBtn").addEventListener("click", () => soundiizExport($("#plName").value, playlist, $("#createMsg")));
 
 // ---------------------------------------------------------------- Playlist Studio period
 $("#plRange").addEventListener("change", () => {

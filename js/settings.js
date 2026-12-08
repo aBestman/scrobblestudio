@@ -217,6 +217,29 @@ $("#spDisconnect").addEventListener("click", () => {
   localStorage.removeItem("ss-spotify-token");
   showSpotify();
 });
+// Check Spotify: each step once (engine: spotify/check), with Spotify's own answer per step and a verdict.
+$("#spCheck").addEventListener("click", async () => {
+  const btn = $("#spCheck"), out = $("#spCheckOut");
+  btn.disabled = true; btn.textContent = "Checking…";
+  out.hidden = false; out.innerHTML = '<p class="hint">Asking Spotify…</p>';
+  try {
+    const r = await api("/api/spotify/check");
+    const icon = (s) => (s.ok ? (s.warn ? "⚠️" : "✅") : "❌");
+    out.innerHTML = `<ul class="checks">${r.steps.map((s) => `<li class="${s.ok ? (s.warn ? "warn" : "ok") : "err"}">${icon(s)} <b>${esc(s.name)}</b>: ${esc(s.detail)}${
+      s.status ? ` <span class="hint">· HTTP ${s.status}${s.ms !== undefined ? `, ${fmt(s.ms)} ms` : ""}</span>` : ""}</li>`).join("")}</ul>
+      <p class="sp-verdict"><b>${esc(r.verdict)}</b></p>
+      <p class="hint">Checked ${new Date().toLocaleTimeString()}.</p>`;
+    showSpCache(r.cache);
+  } catch (e) { out.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+  btn.disabled = false; btn.textContent = "Check Spotify";
+});
+// Songs already looked up on Spotify are remembered (so a new playlist needs fewer searches); can be cleared.
+function showSpCache(c) {
+  if (!c) return;
+  $("#spCache").innerHTML = c.found || c.missing ? `Remembered on this device: ${fmt(c.found)} songs found on Spotify${c.missing ? `, ${fmt(c.missing)} not there (looked up again after 3 days)` : ""}.
+    <button type="button" class="link-btn" id="spForget">forget</button>` : "";
+  $("#spForget")?.addEventListener("click", async () => { showSpCache(await api("/api/spotify/forget", { method: "POST" })); toast("Forgotten: songs will be looked up again."); });
+}
 
 // ---------------------------------------------------------------- 7 · start over
 $("#wipeBtn").addEventListener("click", async () => {
@@ -226,9 +249,49 @@ $("#wipeBtn").addEventListener("click", async () => {
   showData();
 });
 
+// ---------------------------------------------------------------- collapsible sections
+// Tap a section's title to open or close it; which ones are open is remembered. A link like settings.html#weather
+// opens that section and scrolls to it.
+const OPEN_KEY = "ss-settings-open";
+const openSet = () => { try { return new Set(JSON.parse(localStorage.getItem(OPEN_KEY) || "[]")); } catch { return new Set(); } };
+function setOpen(sec, open, remember = true) {
+  sec.classList.toggle("collapsed", !open);
+  sec.querySelector(".card-head").setAttribute("aria-expanded", open);
+  if (!remember) return;
+  const s = openSet();
+  open ? s.add(sec.id) : s.delete(sec.id);
+  try { localStorage.setItem(OPEN_KEY, JSON.stringify([...s])); } catch {}
+}
+function openFromHash() {
+  const sec = location.hash && document.getElementById(location.hash.slice(1));
+  if (!sec || !sec.classList.contains("fold")) return;
+  setOpen(sec, true);
+  sec.scrollIntoView({ block: "start" });
+}
+{
+  const open = openSet();
+  $$("main.settings > section.card[id]").forEach((sec) => {
+    const head = sec.querySelector(".card-head");
+    sec.classList.add("fold");
+    head.setAttribute("role", "button");
+    head.tabIndex = 0;
+    setOpen(sec, open.has(sec.id), false);
+    const toggle = (e) => { if (e.target.closest("a, button, input")) return; setOpen(sec, sec.classList.contains("collapsed")); };
+    head.addEventListener("click", toggle);
+    head.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(e); } });
+  });
+  $("main.settings").insertAdjacentHTML("afterbegin", `<div class="fold-all"><button type="button" class="link-btn" id="foldOpen">open all</button> ·
+    <button type="button" class="link-btn" id="foldClose">close all</button></div>`);
+  $("#foldOpen").addEventListener("click", () => $$("section.fold").forEach((s) => setOpen(s, true)));
+  $("#foldClose").addEventListener("click", () => $$("section.fold").forEach((s) => setOpen(s, false)));
+  window.addEventListener("hashchange", openFromHash);
+  openFromHash();
+}
+
 // ---------------------------------------------------------------- start
 (async () => {
   try { await Studio.spotifyCallback(); } catch (e) { toast(e.message, 8000); }
   showData();
   showSpotify();
+  api("/api/spotify/check-cache").then(showSpCache).catch(() => {});
 })();

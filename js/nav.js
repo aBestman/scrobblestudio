@@ -29,7 +29,6 @@
     ["friends", "Friends2000", onIndex ? "#friends" : "./#friends"],
     ["playlists", "Playlist Studio", onIndex ? "#playlists" : "./#playlists"],
     null,
-    ["weather", "Weather locations", "locations.html"],
     ["settings", "Settings", "settings.html"],
   ].filter((it) => it !== undefined);
 
@@ -72,8 +71,7 @@
 
   // Highlight the current page.
   function mark() {
-    const page = /locations\.html$/.test(location.pathname) ? "weather"
-      : /settings\.html$/.test(location.pathname) ? "settings"
+    const page = /(settings|locations)\.html$/.test(location.pathname) ? "settings"
       : (location.hash.slice(1).split("=")[0].replace("trends", "scrobbles") || "scrobbles");
     nav.querySelectorAll(".side-link[data-page]").forEach((a) => a.classList.toggle("active", a.dataset.page === page));
   }

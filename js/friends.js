@@ -38,7 +38,7 @@ async function loadFriends() {
   } catch (e) { $("#frGroups").innerHTML = `<p class="hint">${esc(e.message)}</p>`; return; }
   if (!fr.state.loaded) {
     $("#frGroups").innerHTML = `<h2>Friends2000</h2><p class="hint">No vote lists on this device yet. Load them in
-      <a href="settings.html#votes">Settings → 5 · Top 2000 vote lists</a> with the password, then come back.</p>`;
+      <a href="settings.html#votes">Settings → Top 2000 vote lists</a> with the password, then come back.</p>`;
     $("#frBody").hidden = true;
     return;
   }
@@ -324,18 +324,27 @@ function frSpotifyDefaults(d) {
     .map(([v, l]) => `<option value="${v}">${l}</option>`).join("");
   $("#frPlMsg").textContent = "";
 }
+// The songs for a playlist, in list order, as chosen under "Songs" (top N, all, voted by 2+, or what's shown).
+function frPlaylistTracks(d) {
+  const size = $("#frPlSize").value;
+  const rows = size === "all" ? d.rows : size === "two" ? d.rows.filter((r) => r.voters.length > 1)
+    : size === "shown" ? (fr.filter ? d.rows.filter(fr.filter.test) : d.rows) : d.rows.slice(0, Number(size));
+  return rows.slice(0, 500).map((r) => ({ artist: r.artist, track: r.title }));
+}
+$("#frPlSoundiiz").addEventListener("click", () => {
+  const d = fr.data;
+  if (d?.rows.length) soundiizExport($("#frPlName").value, frPlaylistTracks(d), $("#frPlMsg"));
+});
 $("#frPlCreate").addEventListener("click", async () => {
   const d = fr.data;
   if (!d?.rows.length) return;
   const size = $("#frPlSize").value;
-  const rows = size === "all" ? d.rows : size === "two" ? d.rows.filter((r) => r.voters.length > 1)
-    : size === "shown" ? (fr.filter ? d.rows.filter(fr.filter.test) : d.rows) : d.rows.slice(0, Number(size));
-  const tracks = rows.slice(0, 500).map((r) => ({ artist: r.artist, track: r.title }));
+  const tracks = frPlaylistTracks(d);
   const btn = $("#frPlCreate"), msg = $("#frPlMsg");
   const sp = await api("/api/spotify/status").catch(() => null);
   if (!sp?.connected) {
     msg.className = "msg err";
-    msg.innerHTML = sp?.configured ? "Connect Spotify first (top of the page)." : 'Set up Spotify first in <a href="settings.html">Settings → 3</a>.';
+    msg.innerHTML = sp?.configured ? "Connect Spotify first (top of the page)." : 'Set up Spotify first in <a href="settings.html#spotify">Settings → Spotify</a>.';
     return;
   }
   btn.disabled = true; btn.textContent = "Making the playlist…";

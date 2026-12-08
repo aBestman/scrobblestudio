@@ -2,21 +2,22 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
-  <meta name="theme-color" content="#d51007">
+  <meta name="theme-color" content="#0b0b10">
   <title>Friends2000</title>
   <link rel="icon" href="../icon-192.png">
-  <link rel="stylesheet" href="share.css?v=55">
+  <link rel="stylesheet" href="share.css?v=56">
 </head>
 <body>
   <!-- Friends2000 share page: a Top 2000 made from friends' votes, shared by Scrobble Studio.
-       The list is encrypted; the password picks which list opens and unlocks it (see share.js). -->
+       The list is encrypted; the password picks which list opens and unlocks it (see share.js).
+       Three views (tab bar at the bottom on phones, a rail on the left on bigger screens):
+       De lijst (cards + the list), Stemmers (one voter in depth), Stats (the list vs the real Top 2000). -->
   <main id="lock" class="lock">
     <form id="lockForm" class="lock-card" autocomplete="off">
-      <div class="logo">2000</div>
-      <h1>Friends2000</h1>
+      <div class="logo"><span>Friends</span><b>2000</b></div>
       <p class="muted">Our own Top 2000, from our votes. Type the password you got.</p>
       <input type="password" id="pw" placeholder="Password" autocomplete="current-password" autocapitalize="off" spellcheck="false" required>
       <label class="remember"><input type="checkbox" id="remember" checked> Remember on this device</label>
@@ -26,10 +27,21 @@
   </main>
 
   <div id="app" hidden>
+    <nav class="tabs" aria-label="Views">
+      <div class="tabs-brand" aria-hidden="true"><b>2000</b></div>
+      <button type="button" class="tab" data-view="lijst" aria-current="page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg><span>De lijst</span></button>
+      <button type="button" class="tab" data-view="stemmers">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M15.5 14.2A4.6 4.6 0 0 1 22 18.5"/></svg><span>Stemmers</span></button>
+      <button type="button" class="tab" data-view="stats">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M22 20H2"/></svg><span>Stats</span></button>
+    </nav>
+
     <header class="top">
       <div class="wrap">
         <div class="head-row">
-          <div>
+          <div class="head-title">
+            <p class="kicker">Friends2000</p>
             <h1 id="title">Friends2000</h1>
             <p class="muted" id="sub"></p>
           </div>
@@ -38,35 +50,39 @@
             <button type="button" class="btn ghost" id="lockBtn" title="Close this list (and forget the password on this device)">Lock</button>
           </div>
         </div>
-        <div class="voters" id="voters"></div>
+        <div class="years" id="years"></div>
       </div>
     </header>
 
     <main class="wrap">
-      <section class="cards" id="cards"></section>
-
-      <section class="card">
-        <div class="years" id="years"></div>
-        <input type="search" id="search" placeholder="Search a song or artist" autocomplete="off">
-        <p class="muted small" id="info"></p>
-        <div id="filter"></div>
-        <ol class="list" id="list"></ol>
-        <div id="dropped"></div>
+      <!-- De lijst -->
+      <section class="view" id="v-lijst">
+        <div class="voters" id="voters"></div>
+        <section class="cards" id="cards"></section>
+        <section class="card list-card">
+          <input type="search" id="search" placeholder="Search a song or artist" autocomplete="off">
+          <p class="muted small" id="info"></p>
+          <div id="filter"></div>
+          <div class="list-window" id="listWindow"><ol class="list" id="list"></ol></div>
+          <p class="muted small win-hint" id="winHint"></p>
+          <div id="dropped"></div>
+        </section>
       </section>
 
-      <section class="card">
-        <h2>Per voter</h2>
-        <div id="people"></div>
+      <!-- Stemmers -->
+      <section class="view" id="v-stemmers" hidden>
+        <div class="picker" id="picker" aria-label="Voters"></div>
+        <div id="voter"></div>
       </section>
 
-      <div class="two">
-        <section class="card"><h2>Taste twins</h2><div id="twins"></div></section>
-        <section class="card"><h2>Votes per decade</h2><div id="decades"></div></section>
-      </div>
+      <!-- Stats -->
+      <section class="view" id="v-stats" hidden>
+        <div id="stats"></div>
+      </section>
 
       <p class="foot muted small">Made with Scrobble Studio · <span id="made"></span></p>
     </main>
   </div>
-  <script src="share.js?v=55"></script>
+  <script src="share.js?v=56"></script>
 </body>
 </html>

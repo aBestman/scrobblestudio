@@ -108,6 +108,12 @@ and the file names give nothing away. `shareKey()` in engine-friends.js and shar
 - The app remembers which shares it made (IndexedDB "shares", no passwords) and checks whether each is online.
 - The share page ranks the list itself from the votes (same rules as `ballot()` in engine-friends.js), so its year
   chips work. Friends can tick "Remember on this device" (keeps the derived key in localStorage; "Lock" forgets it).
+- Three views (#lijst, #stemmers, #stats): a bottom tab bar on phones, a rail on the left from 760px. De lijst = cards
+  + the list in its own scroll window (10 songs high, at most 70% of the screen); Stemmers = one voter in depth (or
+  everyone); Stats = the list against the real Top 2000, from `../data/top2000.json` (public, loaded when Stats
+  opens). Our songs are matched to it exactly by where they stood (latest position in its year, else the best).
+- Testing without a real password: build a snapshot in the console, encrypt it with a throwaway password the same
+  way, and answer the page's fetch of `<id>.json` from memory (nothing written to share/).
 
 ### House rules
 - Every script/style link in the HTML has `?v=<version>`; every app file is listed in `sw.js` FILES.

@@ -454,12 +454,13 @@ td .dot { vertical-align: middle; margin-right: 6px; }
 .si-title { flex: 1; min-width: 0; }
 .si-title h3 { font-size: 20px; margin: 0; overflow-wrap: anywhere; }
 .si-title p { margin: 2px 0 0; }
-.si-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.si-tiles { grid-template-columns: 1.6fr repeat(4, minmax(0, 1fr)); }
+.stat.si .k { letter-spacing: .06em; overflow-wrap: anywhere; }
 .stat.si .v { font-size: 24px; }
-.stat.si.us .v { color: var(--ours); }
-.stat.si.nl .v { color: var(--theirs); }
-@media (max-width: 1000px) { .si-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 520px) { .si-tiles { grid-template-columns: 1fr 1fr; } }
+.stat.si.pos .duo b:first-of-type { color: var(--ours); }
+.stat.si.hi .v { color: #3ddc84; }
+.stat.si.lo .v { color: #ff4d5a; }
+@media (max-width: 1000px) { .si-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .stat.si.pos { grid-column: 1 / -1; } }
 .si-voters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
 .spark svg { width: 100%; height: auto; display: block; }
 .spark path { stroke: var(--theirs); stroke-width: 2; stroke-linejoin: round; }

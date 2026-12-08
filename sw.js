@@ -2,7 +2,7 @@
 // The app's own files are cached; your data lives in the browser's storage, not here.
 // After changing files run tools/release.ps1: it bumps VERSION here AND the ?v= number on every script/style
 // link in the HTML pages (so a new page never runs with old cached scripts) and checks this list is complete.
-const VERSION = "ss-v64";
+const VERSION = "ss-v65";
 const FILES = [
   "./", "index.html", "settings.html", "locations.html", "style.css",
   "js/engine.js", "js/engine-tidy.js", "js/engine-top2000.js", "js/engine-library.js", "js/engine-friends.js", "js/engine-votes.js", "js/app.js", "js/settings.js", "js/locations.js", "js/chart.umd.min.js",

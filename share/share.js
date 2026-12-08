@@ -347,11 +347,6 @@
     $("#sub").textContent = `${d.voters.length} ${L("friends", "vrienden")} · ${fmt(nv)} ${L(pl(nv, "vote", "votes"), pl(nv, "stem", "stemmen"))} · ${fmt(d.rows.length)} ${L(pl(d.rows.length, "song", "songs"), pl(d.rows.length, "nummer", "nummers"))} · ${L("votes in", "stemmen in")} ${shortYears(d.all ? S.snap.years : d.years)}`;
     $("#years").innerHTML = (S.snap.years.length > 1 ? `<button type="button" class="chip${d.all ? " active" : ""}" data-years="all">${L("All years", "Alle jaren")}</button>`
       + S.snap.years.map((y) => `<button type="button" class="chip${!d.all && d.years.includes(y) ? " active" : ""}" data-year="${y}">${y}</button>`).join("") : "");
-    const cmp = !d.prev.length ? "" : d.single ? L(` Colours and arrows: compared with ${d.prev[0]}.`, ` Kleuren en pijlen: vergeleken met ${d.prev[0]}.`)
-      : L(` Colours and arrows: what ${d.latest} changed.`, ` Kleuren en pijlen: wat ${d.latest} veranderde.`);
-    const t2k = esc(edYear(d.latest) || "");
-    $("#info").innerHTML = L(`The number on the right = votes. Most votes first (one per person per year); equal votes in the order of the Top 2000 ${t2k}.${cmp} Tap a circle for someone's votes.`,
-      `Het getal rechts = stemmen. Meeste stemmen eerst (één per persoon per jaar); bij gelijke stand in de volgorde van de Top 2000 ${t2k}.${cmp} Tik op een rondje voor iemands stemmen.`);
     const nd = d.dropped.length;
     const since = d.single ? L(`Out since ${d.prev[0]}`, `Eruit sinds ${d.prev[0]}`) : L(`Out since the ${d.latest} votes`, `Eruit door de stemmen van ${d.latest}`);
     $("#dropped").innerHTML = nd ? `<details class="dropped"><summary>${since}: ${nd} ${L(pl(nd, "song", "songs"), pl(nd, "nummer", "nummers"))}</summary>
@@ -439,14 +434,14 @@
     const tw = (S.snap.twins || []).filter((t) => d.voters.includes(t.a) && d.voters.includes(t.b));
     const detail = (n) => esc(L(`Tap: ${n} in detail`, `Tik: ${n} van dichtbij`));
     return `<section class="card"><h2>${L("Per voter", "Per stemmer")}</h2><div class="tablewrap"><table>
-        <thead><tr><th>${L("Voter", "Stemmer")}</th><th title="${L("Years with a vote list", "Jaren met een stemlijst")}">${L("Years", "Jaren")}</th>
-          <th title="${L("Votes (and different songs)", "Stemmen (en verschillende nummers)")}">${L("Votes", "Stemmen")}</th>
+        <thead><tr><th>${L("Voter", "Stemmer")}</th><th title="${L("Years with a vote list", "Jaren met een stemlijst")}">${L("Lists", "Lijstjes")}</th>
+          <th title="${L("Different songs (and votes)", "Verschillende nummers (en stemmen)")}">${L("Songs", "Nummers")}</th>
           <th title="${L("Average age of the songs when voted", "Gemiddelde leeftijd van de nummers bij het stemmen")}">${L("Avg age", "Gem. leeftijd")}</th><th>${L("Voting profile", "Stemprofiel")}</th>
           <th title="${L("Songs only this person voted for", "Nummers waar alleen deze persoon op stemde")}">${L("Own picks", "Eigen keuzes")}</th>
           <th title="${L("Songs voted for in 2 or more years", "Nummers waarop in 2 of meer jaren gestemd is")}">${L("Repeats", "Herhaald")}</th></tr></thead>
         <tbody>${ps.map((p) => `<tr data-pick="${esc(p.name)}" title="${detail(p.name)}">
           <td>${dot(p.name)}${esc(p.name)}</td><td title="${p.rounds.join(", ")}">${p.rounds.length}</td>
-          <td>${p.votes} <small class="muted">(${p.songs} ${L(pl(p.songs, "song", "songs"), pl(p.songs, "nummer", "nummers"))})</small></td><td>${p.age === null ? "–" : `${p.age} ${L("yr", "jr")}`}</td>
+          <td>${p.songs} <small class="muted">(${p.votes} ${L(pl(p.votes, "vote", "votes"), pl(p.votes, "stem", "stemmen"))})</small></td><td>${p.age === null ? "–" : `${Math.round(p.age)} ${L("yr", "jr")}`}</td>
           <td>${bar(p)} <small class="muted">${lean(p.trends, p.votes)}</small></td><td>${p.unique}</td><td>${p.repeat}</td></tr>`).join("")}</tbody></table></div>
         <div class="legend" style="margin-top:10px">${Object.keys(TRENDS).map((k) => { const [c, n, t] = TREND[k]; return `<span title="${esc(t)}"><i style="background:${c}"></i>${n}</span>`; }).join("")}</div>
         <p class="note">${L("The table counts all years of this list", "De tabel telt alle jaren van deze lijst")} (${yearsText(S.snap.years)}).</p></section>
@@ -770,12 +765,12 @@
     return `<div class="si-head"><div class="si-title"><h3>${esc(title)}</h3><p class="muted">${esc(artist)}${year ? ` · ${year}` : ""}</p></div>
         ${row ? `<button type="button" class="btn red" data-focus="${row.i}">${L("In our list", "In onze lijst")}</button>` : ""}</div>
       <div class="cards si-tiles">
-        ${tile(L("Ours", "Bij ons"), row ? `#${row.pos}` : "–", row ? `${row.votes} ${L(pl(row.votes, "vote", "votes"), pl(row.votes, "stem", "stemmen"))}${ourMove ? ` · ${ourMove}` : ""}`
-          : L("not in our list (these years)", "niet in onze lijst (deze jaren)"), " us")}
-        ${tile(`Top 2000 ${E}`, now ? `#${now}` : "–", ts ? (t2kMove ? `${L("vs", "t.o.v.")} ${t.years[ei - 1]}: ${t2kMove}` : "") : L("never in it", "er nooit in gestaan"), " nl")}
+        ${tile(L("Position", "Positie"), `<span class="duo"><small class="who">${L("us", "wij")}</small><b>${row ? `#${row.pos}` : "–"}</b><i>/</i><b>${now ? `#${now}` : "–"}</b><small>NL</small></span>`,
+          `${L("us", "wij")}: ${row ? `${row.votes} ${L(pl(row.votes, "vote", "votes"), pl(row.votes, "stem", "stemmen"))}${ourMove ? ` · ${ourMove}` : ""}` : L("not in our list", "niet in onze lijst")}<br>`
+          + `NL ${E}: ${ts ? (t2kMove ? `${L("vs", "t.o.v.")} ${t.years[ei - 1]}: ${t2kMove}` : now ? "–" : L("not in it", "staat er niet in")) : L("never in it", "er nooit in gestaan")}`, " pos")}
         ${tile(L("Entries", "Noteringen"), ins.length, ins.length ? L(`of ${t.years.length} editions, since ${ins[0][1]}`, `van de ${t.years.length} edities, sinds ${ins[0][1]}`) : L("never in the Top 2000", "nooit in de Top 2000"))}
-        ${tile(L("Highest", "Hoogste"), hi ? `#${hi[0]}` : "–", hi ? L(`in ${hi[1]}`, `in ${hi[1]}`) : "")}
-        ${tile(L("Lowest", "Laagste"), lo ? `#${lo[0]}` : "–", lo ? L(`in ${lo[1]}`, `in ${lo[1]}`) : "")}
+        ${tile(L("Highest", "Hoogste"), hi ? `#${hi[0]}` : "–", hi ? `in ${hi[1]}` : "", " hi")}
+        ${tile(L("Lowest", "Laagste"), lo ? `#${lo[0]}` : "–", lo ? `in ${lo[1]}` : "", " lo")}
         ${tile(L("Age", "Leeftijd"), age !== null ? `${age} <small>${L("yr", "jr")}</small>` : "–", year ? L(`released in ${year}`, `uitgebracht in ${year}`) : "")}
       </div>
       ${row ? `<div class="si-voters"><span class="muted small">${L("Voted for by", "Gestemd door")}</span>${row.voters.map((x) =>

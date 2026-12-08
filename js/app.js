@@ -243,6 +243,7 @@ function spotifyReport(r) {
   const sum = [`${fmt(r.added)} added`, r.missing.length && `${r.missing.length} not found`, r.duplicates.length && `${r.duplicates.length} the same song as another`,
     r.failedAdd && `${r.failedAdd} couldn't be added`].filter(Boolean).join(" + ");
   parts.push(`<span class="hint">${sum} = ${fmt(r.requested)}${r.inPlaylist !== null && r.inPlaylist !== r.added ? ` · Spotify counts ${fmt(r.inPlaylist)} in the playlist` : ""}</span>`);
+  if (r.stopped) parts.push(`<div class="sp-group err"><b>Stopped early: ${esc(r.stopped)}.</b> Songs already looked up are remembered, so a new try only searches the rest.</div>`);
   if (r.missing.length) parts.push(`<div class="sp-group"><b>Not in the playlist (${r.missing.length})</b>
     <button type="button" class="link-btn sp-copy" data-copy="${esc(r.missing.map((m) => m.song).join("\n"))}">copy list</button>
     ${list(r.missing, (m) => `${esc(m.song)} <span class="hint">· ${esc(m.why)}</span>`)}</div>`);
@@ -268,7 +269,8 @@ function spotifyProgress(el, total) {
       <div>${url ? `<b>The playlist is there:</b> <a href="${esc(url)}" target="_blank" rel="noopener">open in Spotify</a> <span class="hint">(it fills up while you wait)</span>`
         : "Making the playlist on Spotify…"}</div>
       <div class="hint">${fmt(d.done)} of ${fmt(total)} songs looked up (${pct}%) · ${fmt(d.added)} found${d.missing ? ` · ${fmt(d.missing)} not found` : ""}${d.done < total ? left : ""}</div>
-      ${d.song && d.done < total ? `<div class="hint sp-now">Last: ${esc(d.song)}</div>` : ""}</div>`;
+      ${d.phase === "wait" ? `<div class="hint sp-now">Spotify asks to slow down: waiting ${fmt(d.wait)} seconds…</div>`
+        : d.song && d.done < total ? `<div class="hint sp-now">Last: ${esc(d.song)}</div>` : ""}</div>`;
   };
   const on = (e) => { if (e.detail?.job !== job) return; if (e.detail.url) url = e.detail.url; draw(e.detail); };
   window.addEventListener("ss-spotify", on);

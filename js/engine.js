@@ -1026,6 +1026,7 @@
     return t.access_token;
   }
 
+  let spWaiting = null;                                // set while a playlist is made: shows "Spotify asks to wait…"
   async function sp(path, { method = "GET", body } = {}) {
     const token = await spotifyToken();
     if (!token) fail("Connect Spotify first (button at the top right).");
@@ -1034,8 +1035,20 @@
         method, headers: { Authorization: "Bearer " + token, ...(body ? { "Content-Type": "application/json" } : {}) },
         body: body ? JSON.stringify(body) : undefined,
       });
-      if (r.status === 429 && attempt < 4) { await sleep(1000 * (parseInt(r.headers.get("Retry-After") || "2", 10) + 1)); continue; }
       const data = r.status === 204 ? {} : await r.json().catch(() => ({}));
+      if (r.status === 429) {
+        // Spotify's limit (counted per developer account, over a rolling 30 seconds). Short waits are sat out; a long
+        // one, or a used-up quota, stops here so the caller can say so instead of sleeping for minutes per song.
+        const wait = parseInt(r.headers.get("Retry-After") || "5", 10) || 5;
+        if (data?.error?.reason !== "QUOTA_EXCEEDED" && wait <= 30 && attempt < 4) {
+          try { spWaiting?.(wait); } catch {}
+          await sleep(1000 * (wait + 1));
+          continue;
+        }
+        const e = new Error(`Spotify's limit was reached: try again ${wait < 120 ? "in a few minutes" : `in about ${Math.ceil(wait / 60)} minutes`}`);
+        e.status = 429; e.limit = true;
+        throw e;
+      }
       if (!r.ok) { const e = new Error(data?.error?.message || `Spotify error ${r.status}`); e.status = r.status; throw e; }
       return data;
     }
@@ -1071,13 +1084,39 @@
   }
   // One song on Spotify: { uri, name, artists, exact } (exact = same title), { error } when searching failed,
   // or null when it isn't there. The artist must fit; a different title is only accepted when one starts with the other.
+  // Found songs are remembered (localStorage "ss-sp-found", 90 days; "not there" for 3 days), so the next playlist
+  // with the same songs costs no searches: Spotify's request limit is small and shared by every app of the account.
+  const FOUND_KEY = "ss-sp-found", FOUND_DAYS = 90, MISS_DAYS = 3;
+  let foundCache = null;
+  const foundStore = () => {
+    if (!foundCache) { try { foundCache = JSON.parse(localStorage.getItem(FOUND_KEY) || "{}") || {}; } catch { foundCache = {}; } }
+    return foundCache;
+  };
+  const foundSave = () => {
+    const c = foundStore(), now = Date.now(), keys = Object.keys(c);
+    for (const k of keys) if (now - c[k].at > (c[k].uri ? FOUND_DAYS : MISS_DAYS) * 864e5) delete c[k];
+    const left = Object.keys(c);
+    if (left.length > 5000) left.sort((x, y) => c[x].at - c[y].at).slice(0, left.length - 5000).forEach((k) => delete c[k]);
+    try { localStorage.setItem(FOUND_KEY, JSON.stringify(c)); } catch {}
+  };
   async function findOnSpotify(artist, track) {
+    const key = spFold(artist) + "|" + spFold(cleanTitle(track)), c = foundStore(), hit = c[key];
+    if (hit && Date.now() - hit.at < (hit.uri ? FOUND_DAYS : MISS_DAYS) * 864e5) {
+      return hit.uri ? { uri: hit.uri, name: hit.name, artists: hit.artists, exact: hit.exact, cached: true } : null;
+    }
+    const f = await searchSpotify(artist, track);
+    if (!f?.error) c[key] = f ? { uri: f.uri, name: f.name, artists: f.artists, exact: f.exact, at: Date.now() } : { at: Date.now() };
+    return f;
+  }
+  // Two searches at most: field search first (almost always enough), then a plain one for odd spellings.
+  // Spotify's limit stops the whole run (the error is thrown on), other errors count as "search failed".
+  async function searchSpotify(artist, track) {
     const title = cleanTitle(track), ft = spFold(title);
     let failed = null, near = null;
-    for (const q of [`track:"${title}" artist:"${artist}"`, `${title} ${artist}`, `track:"${title}"`]) {
+    for (const q of [`track:"${title}" artist:"${artist}"`, `${title} ${artist}`]) {
       let items;
       try { items = (await sp("search?" + new URLSearchParams({ q, type: "track", limit: 10 }))).tracks.items || []; }
-      catch (e) { failed = e.message; continue; }
+      catch (e) { if (e.limit) throw e; failed = e.message; continue; }
       for (const it of items) {
         const names = it.artists.map((a) => a.name);
         if (!artistFits(artist, names) || (NOT_WANTED.test(it.name) && !NOT_WANTED.test(track))) continue;
@@ -1086,6 +1125,7 @@
         if (theirs === ft) return { ...found, exact: true };
         if (!near && ft.length >= 4 && (theirs.startsWith(ft) || ft.startsWith(theirs))) near = { ...found, exact: false };
       }
+      if (near) break;                                    // a close match already: don't spend a second search
     }
     if (near) return near;
     return failed ? { error: failed } : null;
@@ -1103,27 +1143,32 @@
     const job = body.job || null, total = tracks.length;
     const tell = (d) => { try { window.dispatchEvent(new CustomEvent("ss-spotify", { detail: { job, total, ...d } })); } catch {} };
     const meta = { name: (body.name || "Scrobble Studio playlist").slice(0, 100), public: false, description: (body.description || "").slice(0, 300) };
-    let pl;
-    try { pl = await sp("me/playlists", { method: "POST", body: meta }); }
-    catch { const me = await sp("me"); pl = await sp(`users/${encodeURIComponent(me.id)}/playlists`, { method: "POST", body: meta }); }
+    const pl = await sp("me/playlists", { method: "POST", body: meta });   // (users/{id}/playlists is gone since 2026)
     const url = pl.external_urls.spotify;
     tell({ phase: "created", url, done: 0, added: 0, missing: 0 });
 
     const firstOf = new Map(), missing = [], duplicates = [], approx = [];
-    let added = 0, failedAdd = 0, waiting = [];
+    let added = 0, failedAdd = 0, waiting = [], stopped = null, now = { done: 0, song: "" };
     const flush = async () => {
       const batch = waiting;
       waiting = [];
       if (!batch.length) return;
       try { await sp(`playlists/${pl.id}/items`, { method: "POST", body: { uris: batch } }); added += batch.length; }
-      catch {
-        try { await sp(`playlists/${pl.id}/tracks`, { method: "POST", body: { uris: batch } }); added += batch.length; }
-        catch { failedAdd += batch.length; }
-      }
+      catch { failedAdd += batch.length; }
     };
+    spWaiting = (secs) => tell({ phase: "wait", url, wait: secs, done: now.done, added: added + waiting.length, missing: missing.length, song: now.song });
+    try {
     for (let i = 0; i < total; i++) {
       const t = tracks[i], label = `${t.artist} – ${t.track}`;
-      const f = await findOnSpotify(t.artist, t.track);
+      let f;
+      try { f = await findOnSpotify(t.artist, t.track); }
+      catch (e) {
+        if (!e.limit) throw e;
+        stopped = e.message;                              // Spotify's limit: keep what's found, list the rest as not looked up
+        for (const r of tracks.slice(i)) missing.push({ song: `${r.artist} – ${r.track}`, why: "not looked up: " + e.message });
+        break;
+      }
+      now = { done: i + 1, song: label };
       if (!f) missing.push({ song: label, why: "not found on Spotify" });
       else if (f.error) missing.push({ song: label, why: `search failed (${f.error})` });
       else if (firstOf.has(f.uri)) duplicates.push({ song: label, same: firstOf.get(f.uri) });
@@ -1135,17 +1180,19 @@
       if (waiting.length >= 20) await flush();           // the playlist fills up while you watch
       tell({ phase: "search", url, done: i + 1, added: added + waiting.length, missing: missing.length, song: label });
     }
-    await flush();
+    } finally { spWaiting = null; foundSave(); }
+    try { await flush(); } catch {}
     if (!firstOf.size) {                                  // nothing found: don't leave an empty playlist behind
       try { await sp(`playlists/${pl.id}/followers`, { method: "DELETE" }); } catch {}
       tell({ phase: "done", url: null, done: total, added: 0, missing: missing.length });
+      if (stopped) fail(`${stopped}. Nothing was added, so the empty playlist was removed again.`);
       fail(`None of the ${total} songs could be found on Spotify${missing.some((m) => m.why.startsWith("search failed")) ? " (searching failed: try again later)" : ""}. The empty playlist was removed again.`);
     }
-    // What the playlist really holds now (Spotify's own count).
+    // What the playlist really holds now (Spotify's own count; "tracks" is called "items" since 2026).
     let inPlaylist = null;
-    try { inPlaylist = (await sp(`playlists/${pl.id}?fields=tracks.total`)).tracks.total; } catch {}
+    try { const p = await sp(`playlists/${pl.id}?fields=items.total,tracks.total`); inPlaylist = (p.items || p.tracks)?.total ?? null; } catch {}
     tell({ phase: "done", url, done: total, added, missing: missing.length });
-    return { url, requested: total, added, failedAdd, inPlaylist, missing, duplicates, approx };
+    return { url, requested: total, added, failedAdd, inPlaylist, missing, duplicates, approx, stopped };
   }
 
   // ------------------------------------------------------------------ weather (Open-Meteo, free, no key)

@@ -327,11 +327,12 @@ function frSpotifyDefaults(d) {
   $("#frPlMsg").textContent = "";
 }
 // The songs for a playlist, in list order, as chosen under "Songs" (top N, all, voted by 2+, or what's shown).
+// No cap here: the Soundiiz file takes them all; "Create on Spotify" caps itself at 500 (see the engine).
 function frPlaylistTracks(d) {
   const size = $("#frPlSize").value;
   const rows = size === "all" ? d.rows : size === "two" ? d.rows.filter((r) => r.voters.length > 1)
     : size === "shown" ? (fr.filter ? d.rows.filter(fr.filter.test) : d.rows) : d.rows.slice(0, Number(size));
-  return rows.slice(0, 500).map((r) => ({ artist: r.artist, track: r.title }));
+  return rows.map((r) => ({ artist: r.artist, track: r.title }));
 }
 $("#frPlSoundiiz").addEventListener("click", () => {
   const d = fr.data;
@@ -341,7 +342,7 @@ $("#frPlCreate").addEventListener("click", async () => {
   const d = fr.data;
   if (!d?.rows.length) return;
   const size = $("#frPlSize").value;
-  const tracks = frPlaylistTracks(d);
+  const tracks = frPlaylistTracks(d).slice(0, 500);               // Spotify via this app: at most 500 songs
   const btn = $("#frPlCreate"), msg = $("#frPlMsg");
   const sp = await api("/api/spotify/status").catch(() => null);
   if (!sp?.connected) {

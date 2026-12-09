@@ -930,12 +930,14 @@
 
   // ---------------------------------------------------------------- Spotify: what you're listening to now
   // Settings (the gear) links your Spotify account: paste the Client ID of your own Spotify app
-  // (developer.spotify.com → Dashboard; add this page's address as its Redirect URI), then Link logs in with PKCE
+  // (developer.spotify.com → Dashboard), then Link logs in with PKCE
   // (no secret) and asks only "read what's playing". Pasting a temporary access token works too (lasts an hour).
   // While linked, the page asks Spotify every 10 seconds (only while it's visible). A new song that is in our list
   // (or else in the Top2000) becomes the song looked up on Vergelijk. Stored here only; the red X forgets it.
   const SP_STORE = "friends2000-spotify", SP_VERIFIER = "friends2000-sp-verifier", SP_SCOPE = "user-read-currently-playing";
-  const spRedirect = () => location.origin + location.pathname;
+  // The app's own address is the Redirect URI (already registered for "Create on Spotify"); the app sees state=f2k and
+  // hands the login back to this page (spotifyCallback in js/engine.js). KEEP IN STEP with redirectUri() there.
+  const spRedirect = () => location.origin + location.pathname.replace(/share\/[^/]*$/, "");
   const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   const sp = {
     get() { try { return JSON.parse(localStorage.getItem(SP_STORE)) || {}; } catch { return {}; } },
@@ -1063,7 +1065,7 @@
           "Spotify is gekoppeld. Op <b>Vergelijk</b> wordt het nummer waar je naar luistert vanzelf opgezocht als het in onze lijst of de Top2000 staat.")}</p>`
       : `<p>${L("Link Spotify and <b>Compare</b> follows the song you're listening to.", "Koppel Spotify en <b>Vergelijk</b> volgt het nummer waar je naar luistert.")}</p>
         <ol class="small muted"><li>${L("Make an app on <a href=\"https://developer.spotify.com/dashboard\" target=\"_blank\" rel=\"noopener\">developer.spotify.com</a> (Web API).", "Maak een app op <a href=\"https://developer.spotify.com/dashboard\" target=\"_blank\" rel=\"noopener\">developer.spotify.com</a> (Web API).")}</li>
-        <li>${L("Add this Redirect URI:", "Voeg deze Redirect URI toe:")} <code class="sp-uri">${esc(spRedirect())}</code></li>
+        <li>${L("Its Redirect URIs must include (already there if “Create on Spotify” works in the app):", "Bij de Redirect URI's moet staan (staat er al als “Create on Spotify” in de app werkt):")} <code class="sp-uri">${esc(spRedirect())}</code></li>
         <li>${L("Paste its <b>Client ID</b> below and press Link. (A temporary access token works too, for an hour.)", "Plak de <b>Client ID</b> hieronder en druk op Koppelen. (Een tijdelijk access token kan ook, voor een uur.)")}</li></ol>
         <p class="small muted">${L("Only stored on this device; the red X removes it. Friends need their own app, or their account added under User Management.", "Alleen bewaard op dit apparaat; het rode kruis wist het. Vrienden hebben een eigen app nodig, of hun account onder User Management.")}</p>`;
     const key = $("#spKey");

@@ -1007,6 +1007,9 @@
     const u = new URL(location.href);
     const code = u.searchParams.get("code"), err = u.searchParams.get("error");
     if (!code && !err) return;
+    // A login started on the Friends2000 share page (it uses this page's Redirect URI, which is already registered
+    // in the Spotify app): hand it over to share/, which finishes it.
+    if (u.searchParams.get("state") === "f2k") { location.replace("share/" + u.search); return; }
     history.replaceState(null, "", u.pathname);
     if (err) fail(`Spotify login was cancelled (${err}).`);
     await tokenRequest({

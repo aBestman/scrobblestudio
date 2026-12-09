@@ -1095,4 +1095,9 @@
   $("#spDlg").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });   // tap beside it: close
   spSync();
   setTimeout(spPoll, 1500);
+
+  // A house button back to Scrobble Studio, only on a device that uses the app (its settings are in this website's
+  // storage) and when the page runs inside the installed app (no address bar to go back with).
+  const inApp = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  $("#homeBtn").hidden = !(inApp && localStorage.getItem("ss-settings"));
 })();

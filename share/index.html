@@ -8,7 +8,10 @@
   <meta name="theme-color" content="#0b0b10">
   <title>Friends2000</title>
   <link rel="icon" href="../icon-192.png">
-  <link rel="stylesheet" href="share.css?v=78">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="../icon-192.png">
+  <meta name="apple-mobile-web-app-title" content="Friends2000">
+  <link rel="stylesheet" href="share.css?v=79">
 </head>
 <body>
   <!-- Friends2000 share page: a Top2000 made from friends' votes, shared by Scrobble Studio.
@@ -49,6 +52,10 @@
             <p class="muted" id="sub"></p>
           </div>
           <div class="head-actions">
+            <a class="homebtn" id="homeBtn" href="../" hidden
+              data-tip-nl="Terug naar Scrobble Studio" data-tip-en="Back to Scrobble Studio" title="Terug naar Scrobble Studio"
+              data-aria-nl="Terug naar Scrobble Studio" data-aria-en="Back to Scrobble Studio" aria-label="Terug naar Scrobble Studio">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg></a>
             <div class="langbox"></div>
             <a id="spotify" class="btn spotify" target="_blank" rel="noopener" hidden>▶ Spotify</a>
             <button type="button" class="gearbtn" id="gearBtn"
@@ -112,6 +119,6 @@
       </div>
     </form>
   </dialog>
-  <script src="share.js?v=78"></script>
+  <script src="share.js?v=79"></script>
 </body>
 </html>

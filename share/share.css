@@ -514,3 +514,38 @@ td .dot { vertical-align: middle; margin-right: 6px; }
 /* Lists scroll inside themselves; at the top or bottom the next swipe scrolls the page on (scroll chaining) */
 .scroll5 { overflow: hidden auto; overscroll-behavior: auto; scrollbar-color: var(--faint) transparent; }
 h2 small { font-size: 12px; text-transform: none; letter-spacing: 0; font-weight: 600; }
+
+/* ---- settings (gear) + Spotify now playing on Vergelijk */
+.gearbtn { position: relative; flex: none; width: 34px; height: 34px; display: grid; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--card); color: var(--muted); cursor: pointer; transition: transform .2s, color .2s; }
+.gearbtn:hover { color: var(--text); transform: rotate(45deg); }
+.gearbtn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.gearbtn .gear-on { display: none; position: absolute; top: -1px; right: -1px; width: 10px; height: 10px; border-radius: 50%; background: #1db954; box-shadow: 0 0 0 2px var(--bg); }
+.gearbtn.on .gear-on { display: block; }
+.sp-dlg { width: min(460px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--text); }
+.sp-dlg::backdrop { background: rgba(0, 0, 0, .6); }
+.sp-body { padding: 18px; display: grid; gap: 10px; }
+.sp-body p, .sp-body ol { margin: 0; }
+.sp-body ol { padding-left: 18px; display: grid; gap: 4px; }
+.sp-body a { color: #1db954; }
+.sp-uri { display: block; margin-top: 3px; padding: 4px 6px; border-radius: 6px; background: var(--bg2); font-size: 12px; overflow-wrap: anywhere; user-select: all; color: var(--text); }
+#spKey { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg2); font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+.sp-body .err { color: var(--accent2); min-height: 0; }
+.sp-body .err:empty { display: none; }
+.sp-btns { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.np { display: flex; align-items: center; gap: 10px; margin: -2px 0 12px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg2); }
+p.np { display: block; }
+.np.hit { border-color: #1db954; cursor: pointer; }
+.np.hit:hover { background: var(--card2); }
+.np img { width: 40px; height: 40px; border-radius: 6px; flex: none; }
+.np-txt { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.np-txt small { display: block; font-size: 11px; color: #1db954; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+.np-txt span { color: var(--muted); }
+.np-tag { flex: none; font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.np.hit .np-tag { color: #1db954; }
+.np-dot { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #1db954; vertical-align: 1px; animation: npPulse 1.6s ease-in-out infinite; }
+.np-dot.off { background: var(--faint); animation: none; }
+@keyframes npPulse { 50% { opacity: .35; } }
+#songInfo.flash { animation: flash 1.6s ease; border-radius: 12px; }
+#list li.row { cursor: pointer; }
+#list li.row:hover { background: var(--card2); }
+@media (max-width: 600px) { .np-tag { white-space: normal; text-align: right; max-width: 34%; } }

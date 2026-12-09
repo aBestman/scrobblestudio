@@ -119,6 +119,12 @@ and the file names give nothing away. `shareKey()` in engine-friends.js and shar
   + the list in its own scroll window (10 songs high, at most 70% of the screen); Stemmers = one voter in depth (or
   everyone); Stats = the list against the real Top 2000, from `../data/top2000.json` (public, loaded when Stats
   opens). Our songs are matched to it exactly by where they stood (latest position in its year, else the best).
+  Tapping a song in De lijst opens Vergelijk (Stats) with that song in "Zoek een nummer".
+- Settings (the gear) links Spotify: paste a Client ID (PKCE login, scope `user-read-currently-playing`, Redirect URI
+  = the share page's own address, `state=f2k`) or a temporary access token. Stored in localStorage
+  `friends2000-spotify` (the red X forgets it). While linked it polls `me/player/currently-playing` every 10 s (only
+  while visible); a new song matching our list (title + artist, remaster/feat. stripped), else the Top2000, becomes
+  the song in Zoek een nummer, shown with a "Nu op Spotify" bar. Test only with a mocked fetch.
 - Testing without a real password: build a snapshot in the console, encrypt it with a throwaway password the same
   way, and answer the page's fetch of `<id>.json` from memory (nothing written to share/).
 

@@ -100,6 +100,7 @@
   });
   $("#lockBtn").addEventListener("click", () => {             // the red X: close, and remove everything stored here
     store.clear();
+    spForget();
     try { localStorage.removeItem(LANG_STORE); } catch {}       // (the language stays for this visit)
     S.snap = null;
     $("#app").hidden = true; $("#lock").hidden = false;
@@ -336,6 +337,7 @@
     if (snap.playlist) sp.href = snap.playlist;
     redraw();
     setView(location.hash.slice(1), { push: false });
+    setTimeout(spPoll, 300);                                  // linked to Spotify: what's playing now
   }
   function redraw() {
     S.d = compute();
@@ -387,7 +389,7 @@
     const n = rows.length, songs = (k) => L(pl(k, "song", "songs"), pl(k, "nummer", "nummers"));
     $("#filter").innerHTML = f ? `<span class="filterchip">${L("Showing", "Je ziet")}: <b>${esc(f.label())}</b> · ${fmt(n)} ${songs(n)}
       <button type="button" data-clear="1">× ${L("show all", "alles tonen")}</button></span>` : "";
-    $("#list").innerHTML = rows.map((r) => `<li class="row${r.move ? ` chg-${r.move.type}` : ""}${r.pos <= 3 ? " top3" : r.pos <= 10 ? " top10" : ""}" data-i="${r.i}">
+    $("#list").innerHTML = rows.map((r) => `<li class="row${r.move ? ` chg-${r.move.type}` : ""}${r.pos <= 3 ? " top3" : r.pos <= 10 ? " top10" : ""}" data-i="${r.i}" title="${L("Tap: compare it with the Top2000", "Tik: vergelijk met de Top2000")}">
         <span class="pos">${r.pos}</span>
         <span><div class="t">${esc(r.s.t)}</div><div class="a">${esc(r.s.a)}${r.s.y ? ` · ${r.s.y}` : ""}</div><div class="dots">${voterDots(r.voters)}</div></span>
         ${t2kCell(r, d.latest)}<span class="side"><span class="votes" title="${L(`${r.votes} vote${r.votes === 1 ? "" : "s"} from ${r.voters.length} ${pl(r.voters.length, "person", "people")}`,
@@ -643,7 +645,11 @@
   function drawStats() {
     $("#stats").innerHTML = `<p class="loading">${L("Loading the Top2000…", "De Top2000 laden…")}</p>`;
     const want = S.d;
-    loadT2k().then((t) => { if (S.d === want && S.view === "stats") $("#stats").innerHTML = statsPage(t); })
+    loadT2k().then((t) => {
+      if (S.d !== want || S.view !== "stats") return;
+      $("#stats").innerHTML = statsPage(t);
+      if (S.toFinder) { S.toFinder = false; $("#finder")?.scrollIntoView({ block: "start" }); }
+    })
       .catch(() => { $("#stats").innerHTML = `<section class="card"><p class="muted">${L("Couldn't load the Top2000 (are you online?). Try again later.", "Kon de Top2000 niet laden (ben je online?). Probeer het later nog eens.")}</p></section>`; });
   }
   function statsPage(t) {
@@ -708,7 +714,7 @@
         <div class="love-half"><h3>${L("Our top 10", "Onze top 10")}</h3><ol class="love">${rows.slice(0, 10).map(ourLi).join("")}</ol></div>
         <div class="love-half mirror"><h3>Top2000 ${E}</h3><ol class="love">${real.slice(0, 10).map(realLi).join("")}</ol></div></div>
         <div class="legend top10-legend"><span><i class="hit"></i>${L("same place in both", "op dezelfde plek")}</span><span><i class="near"></i>${L("in both top 10s", "in allebei de top 10")}</span></div></section>
-      <section class="card" id="finder"><h2>${L("Look up a song", "Zoek een nummer")}</h2>
+      <section class="card" id="finder"><h2>${L("Look up a song", "Zoek een nummer")}</h2><div id="nowPlaying">${npHtml()}</div>
         <div class="finder-box"><input type="search" id="songSearch" autocomplete="off"
           placeholder="${L("A song or artist, from our list or the Top2000", "Een nummer of artiest, uit onze lijst of de Top2000")}"><ol class="sugg" id="songSugg"></ol></div>
         <div id="songInfo">${songInfo(t, ei)}</div></section>
@@ -734,20 +740,29 @@
         out.push({ key: i >= 0 ? `o:${i}` : `t:${id}`, t: s[1], a: s[0], tag: s[3][ei] ? `T2K #${s[3][ei]}` : L("Top2000 earlier", "eerder in de Top2000"), cls: "nl" }); } }
     return out;
   }
-  function pickFind(key) {
+  // quiet: from Spotify (no scrolling, the search box is left alone).
+  function pickFind(key, { quiet = false } = {}) {
     const [k, v] = key.split(":"), n = Number(v);
     if (k === "o") S.find = { i: n, id: S.tid?.[n] ?? null };
     else { const i = S.tid ? S.tid.indexOf(n) : -1; S.find = { i: i >= 0 ? i : null, id: n }; }
     if (!$("#songInfo") || !S.t2k) return;
     $("#songInfo").innerHTML = songInfo(S.t2k, edIdx(S.t2k, S.d.latest));
+    const box = $("#songInfo"); box.classList.remove("flash"); void box.offsetWidth; box.classList.add("flash");
+    if (quiet) return;
     $("#songSearch").value = ""; $("#songSugg").innerHTML = "";
     $("#finder").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  // A song in De lijst → Vergelijk, with that song looked up.
+  function openCompare(i) {
+    S.find = { i, id: S.tid?.[i] ?? null };
+    S.toFinder = true;
+    setView("stats");
   }
   function songInfo(t, ei) {
     const d = S.d;
     let f = S.find;
     if (!f) { const r = d.rows[0]; if (!r) return ""; f = { i: r.i, id: S.tid?.[r.i] ?? null }; }
-    const s = f.i !== null ? S.snap.songs[f.i] : null, ts = f.id !== null ? t.songs[f.id] : null;
+    const s = f.i !== null ? S.snap.songs[f.i] : null, fid = f.id ?? (s ? tidOf(t, s.c) : null), ts = fid !== null ? t.songs[fid] : null;
     if (!s && !ts) return "";
     const title = s ? s.t : ts[1], artist = s ? s.a : ts[0], year = s?.y || ts?.[2] || null;
     const row = f.i !== null ? d.rows.find((r) => r.i === f.i) : null;
@@ -844,6 +859,8 @@
     if (ar) return setFilter(FILTERS.artist(ar.dataset.artist));
     const fo = t.closest("[data-focus]");
     if (fo) return focusSong(Number(fo.dataset.focus));
+    const lr = t.closest("#list li.row[data-i]");            // De lijst: a song → Vergelijk with that song
+    if (lr) return openCompare(Number(lr.dataset.i));
     const fi = t.closest("[data-filter]");
     if (fi) return setFilter(FILTERS[fi.dataset.filter]());
     if (t.closest("[data-clear]")) return setFilter(null);
@@ -910,4 +927,170 @@
   };
   document.addEventListener("touchend", swEnd);
   document.addEventListener("touchcancel", swEnd);
+
+  // ---------------------------------------------------------------- Spotify: what you're listening to now
+  // Settings (the gear) links your Spotify account: paste the Client ID of your own Spotify app
+  // (developer.spotify.com → Dashboard; add this page's address as its Redirect URI), then Link logs in with PKCE
+  // (no secret) and asks only "read what's playing". Pasting a temporary access token works too (lasts an hour).
+  // While linked, the page asks Spotify every 10 seconds (only while it's visible). A new song that is in our list
+  // (or else in the Top2000) becomes the song looked up on Vergelijk. Stored here only; the red X forgets it.
+  const SP_STORE = "friends2000-spotify", SP_VERIFIER = "friends2000-sp-verifier", SP_SCOPE = "user-read-currently-playing";
+  const spRedirect = () => location.origin + location.pathname;
+  const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const sp = {
+    get() { try { return JSON.parse(localStorage.getItem(SP_STORE)) || {}; } catch { return {}; } },
+    set(v) { try { localStorage.setItem(SP_STORE, JSON.stringify(v)); } catch {} },
+  };
+  const NP = { track: null, key: null, last: null, err: "", timer: 0, wait: 0 };
+  const spLinked = () => !!sp.get().access;
+  function spForget() {
+    try { localStorage.removeItem(SP_STORE); localStorage.removeItem(SP_VERIFIER); } catch {}
+    NP.track = null; NP.key = null; NP.last = null; NP.err = "";
+    spSync();
+  }
+  // The Client ID the app itself uses (same website, so the same storage), as a starting point.
+  const appClientId = () => { try { return JSON.parse(localStorage.getItem("ss-settings"))?.spotify_client_id || ""; } catch { return ""; } };
+
+  async function spLogin(clientId) {
+    const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
+    const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+    localStorage.setItem(SP_VERIFIER, JSON.stringify({ verifier, clientId, view: location.hash }));
+    location.href = "https://accounts.spotify.com/authorize?" + new URLSearchParams({
+      client_id: clientId, response_type: "code", redirect_uri: spRedirect(), state: "f2k",
+      code_challenge_method: "S256", code_challenge: challenge, scope: SP_SCOPE,
+    });
+  }
+  async function spToken(params, clientId) {
+    const r = await fetch("https://accounts.spotify.com/api/token", { method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: clientId, ...params }) });
+    const t = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(t.error_description || t.error || `Spotify ${r.status}`);
+    const old = sp.get();
+    sp.set({ clientId, access: t.access_token, refresh: t.refresh_token || old.refresh || null, until: Date.now() + ((t.expires_in || 3600) - 60) * 1000 });
+  }
+  // Back from Spotify's login with ?code=…&state=f2k: finish it and clean the address.
+  (async () => {
+    const u = new URL(location.href);
+    if (u.searchParams.get("state") !== "f2k") return;
+    const code = u.searchParams.get("code"), err = u.searchParams.get("error");
+    let saved = {}; try { saved = JSON.parse(localStorage.getItem(SP_VERIFIER)) || {}; } catch {}
+    localStorage.removeItem(SP_VERIFIER);
+    history.replaceState(null, "", u.pathname + (saved.view || ""));
+    try {
+      if (err || !code) throw new Error(err === "access_denied" ? L("you said no on Spotify", "je zei nee bij Spotify") : err || "?");
+      await spToken({ grant_type: "authorization_code", code, redirect_uri: spRedirect(), code_verifier: saved.verifier || "" }, saved.clientId || "");
+      NP.err = "";
+    } catch (e) { NP.err = L(`Linking Spotify failed: ${e.message}`, `Spotify koppelen lukte niet: ${e.message}`); }
+    spSync();
+    if (NP.err && S.snap) spOpen();
+  })();
+
+  async function spAccess() {
+    let c = sp.get();
+    if (!c.access) return null;
+    if (c.until && Date.now() > c.until) {
+      if (!c.refresh) { NP.err = L("The pasted token has expired: link again in Settings.", "Het geplakte token is verlopen: koppel opnieuw via Instellingen."); return null; }
+      try { await spToken({ grant_type: "refresh_token", refresh_token: c.refresh }, c.clientId); c = sp.get(); }
+      catch { NP.err = L("Spotify logged you out: link again in Settings.", "Spotify heeft je uitgelogd: koppel opnieuw via Instellingen."); sp.set({ clientId: c.clientId }); return null; }
+    }
+    return c.access;
+  }
+  const plainSp = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+[-–]\s+.*$/, "").replace(/[([].*?[)\]]/g, " ").replace(/\b(feat|ft|featuring)\b.*$/, "")
+    .replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
+  // A song from Spotify → the key for Zoek een nummer ("o:<our song>" or "t:<Top2000 song>"), or null.
+  function spMatch(title, artists) {
+    const t = plainSp(title), as = artists.map(plainSp).filter(Boolean);
+    if (!t) return null;
+    const artistOk = (a) => { const x = plainSp(a); return as.some((y) => x === y || x.includes(y) || y.includes(x)); };
+    const songs = S.snap.songs, inYears = new Set(S.d.rows.map((r) => r.i));
+    let best = null;
+    songs.forEach((s, i) => { if (plainSp(s.t) === t && artistOk(s.a) && (best === null || (!inYears.has(best) && inYears.has(i)))) best = i; });
+    if (best !== null) return `o:${best}`;
+    const tt = S.t2k;
+    if (tt) for (let id = 0; id < tt.songs.length; id++) if (plainSp(tt.songs[id][1]) === t && artistOk(tt.songs[id][0])) return `t:${id}`;
+    return null;
+  }
+  async function spPoll() {
+    if (!S.snap || document.hidden || !spLinked() || Date.now() < NP.wait) return;
+    const token = await spAccess();
+    if (!token) { spSync(); return; }
+    let r;
+    try { r = await fetch("https://api.spotify.com/v1/me/player/currently-playing?additional_types=track", { headers: { Authorization: "Bearer " + token } }); }
+    catch { return; }                                        // offline for a moment: try again next time
+    if (r.status === 401) { const c = sp.get(); sp.set({ ...c, until: 1 }); if (!c.refresh) NP.err = L("The token doesn't work (anymore): link again in Settings.", "Het token werkt niet (meer): koppel opnieuw via Instellingen."); spSync(); return; }
+    if (r.status === 403) { NP.err = L("Spotify refused: is your account added to the Spotify app (Dashboard → User Management)?", "Spotify weigert: staat je account bij de Spotify-app (Dashboard → User Management)?"); spSync(); return; }
+    if (r.status === 429) { NP.wait = Date.now() + 1000 * (parseInt(r.headers.get("Retry-After") || "30", 10) || 30); return; }
+    NP.err = "";
+    const data = r.status === 204 ? null : await r.json().catch(() => null);
+    const it = data?.item;
+    if (!it || data.currently_playing_type !== "track") { NP.track = data ? { idle: true } : null; spSync(); return; }
+    const artists = (it.artists || []).map((a) => a.name);
+    NP.track = { id: it.id || it.uri, t: it.name, a: artists.join(", "), img: it.album?.images?.at(-1)?.url || "", playing: !!data.is_playing };
+    NP.key = spMatch(it.name, artists);
+    if (NP.track.id !== NP.last) {                           // a new song: Vergelijk follows it (if we know it)
+      NP.last = NP.track.id;
+      if (NP.key) pickFind(NP.key, { quiet: true });
+    }
+    spSync();
+  }
+  function npHtml() {
+    if (!spLinked() && !NP.err) return "";
+    if (NP.err) return `<p class="np err small">${esc(NP.err)}</p>`;
+    const tr = NP.track;
+    if (!tr) return `<p class="np muted small"><i class="np-dot off"></i>${L("Spotify linked · nothing is playing", "Spotify gekoppeld · er speelt nu niets")}</p>`;
+    if (tr.idle) return `<p class="np muted small"><i class="np-dot off"></i>${L("Spotify linked · no song playing", "Spotify gekoppeld · geen nummer aan het spelen")}</p>`;
+    const [k, v] = (NP.key || ":").split(":"), row = k === "o" ? S.d.rows.find((r) => r.i === Number(v)) : null;
+    const where = !NP.key ? L("not in our list or the Top2000", "niet in onze lijst of de Top2000")
+      : row ? `${L("ours", "bij ons")} #${row.pos}` : k === "o" ? L("in our list (other years)", "in onze lijst (andere jaren)") : L("in the Top2000", "in de Top2000");
+    return `<div class="np${NP.key ? " hit" : ""}"${NP.key ? ` data-find="${NP.key}" title="${L("Tap: look it up", "Tik: zoek het op")}"` : ""}>
+      ${tr.img ? `<img src="${esc(tr.img)}" alt="" width="40" height="40">` : ""}<span class="np-txt"><small><i class="np-dot${tr.playing ? "" : " off"}"></i>${tr.playing ? L("Playing now on Spotify", "Nu op Spotify") : L("Paused on Spotify", "Gepauzeerd op Spotify")}</small>
+      <b>${esc(tr.t)}</b> <span>· ${esc(tr.a)}</span></span><span class="np-tag">${where}</span></div>`;
+  }
+  function spSync() {
+    $("#gearBtn")?.classList.toggle("on", spLinked());
+    if ($("#nowPlaying")) $("#nowPlaying").innerHTML = npHtml();
+    clearInterval(NP.timer); NP.timer = 0;
+    if (spLinked()) NP.timer = setInterval(spPoll, 10000);
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) spPoll(); });
+
+  // The settings dialog.
+  function spOpen() {
+    const c = sp.get(), linked = spLinked();
+    $("#spText").innerHTML = linked
+      ? `<p>${L("Spotify is linked. On <b>Compare</b>, the song you're listening to is looked up by itself when it's in our list or the Top2000.",
+          "Spotify is gekoppeld. Op <b>Vergelijk</b> wordt het nummer waar je naar luistert vanzelf opgezocht als het in onze lijst of de Top2000 staat.")}</p>`
+      : `<p>${L("Link Spotify and <b>Compare</b> follows the song you're listening to.", "Koppel Spotify en <b>Vergelijk</b> volgt het nummer waar je naar luistert.")}</p>
+        <ol class="small muted"><li>${L("Make an app on <a href=\"https://developer.spotify.com/dashboard\" target=\"_blank\" rel=\"noopener\">developer.spotify.com</a> (Web API).", "Maak een app op <a href=\"https://developer.spotify.com/dashboard\" target=\"_blank\" rel=\"noopener\">developer.spotify.com</a> (Web API).")}</li>
+        <li>${L("Add this Redirect URI:", "Voeg deze Redirect URI toe:")} <code class="sp-uri">${esc(spRedirect())}</code></li>
+        <li>${L("Paste its <b>Client ID</b> below and press Link. (A temporary access token works too, for an hour.)", "Plak de <b>Client ID</b> hieronder en druk op Koppelen. (Een tijdelijk access token kan ook, voor een uur.)")}</li></ol>
+        <p class="small muted">${L("Only stored on this device; the red X removes it. Friends need their own app, or their account added under User Management.", "Alleen bewaard op dit apparaat; het rode kruis wist het. Vrienden hebben een eigen app nodig, of hun account onder User Management.")}</p>`;
+    const key = $("#spKey");
+    key.hidden = linked;
+    key.placeholder = L("Client ID (or access token)", "Client ID (of access token)");
+    key.value = linked ? "" : c.clientId || appClientId();
+    $("#spMsg").textContent = NP.err;
+    $("#spLink").hidden = linked; $("#spUnlink").hidden = !linked;
+    const dlg = $("#spDlg");
+    if (!dlg.open) dlg.showModal();
+  }
+  $("#gearBtn").addEventListener("click", spOpen);
+  $("#spLink").addEventListener("click", async () => {
+    const v = $("#spKey").value.trim(), msg = $("#spMsg");
+    msg.textContent = "";
+    if (/^[0-9a-f]{32}$/i.test(v)) { try { await spLogin(v); } catch (e) { msg.textContent = e.message; } return; }
+    if (v.length > 60 && !/\s/.test(v)) {                    // a pasted access token: check it, then use it
+      const r = await fetch("https://api.spotify.com/v1/me/player/currently-playing", { headers: { Authorization: "Bearer " + v } }).catch(() => null);
+      if (!r || r.status === 401) { msg.textContent = L("Spotify doesn't accept this token.", "Spotify accepteert dit token niet."); return; }
+      if (r.status === 403) { msg.textContent = L("This token may not read what's playing (needs user-read-currently-playing).", "Dit token mag niet lezen wat er speelt (heeft user-read-currently-playing nodig)."); return; }
+      sp.set({ access: v, refresh: null, until: Date.now() + 55 * 60 * 1000 });
+      NP.err = ""; NP.last = null; spSync(); spOpen(); spPoll(); return;
+    }
+    msg.textContent = L("Paste a Client ID (32 letters and digits) or an access token.", "Plak een Client ID (32 letters en cijfers) of een access token.");
+  });
+  $("#spUnlink").addEventListener("click", () => { spForget(); spOpen(); });
+  $("#spDlg").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });   // tap beside it: close
+  spSync();
+  setTimeout(spPoll, 1500);
 })();

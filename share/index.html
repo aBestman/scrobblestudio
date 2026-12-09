@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#0b0b10">
   <title>Friends2000</title>
   <link rel="icon" href="../icon-192.png">
-  <link rel="stylesheet" href="share.css?v=76">
+  <link rel="stylesheet" href="share.css?v=77">
 </head>
 <body>
   <!-- Friends2000 share page: a Top2000 made from friends' votes, shared by Scrobble Studio.
@@ -51,6 +51,10 @@
           <div class="head-actions">
             <div class="langbox"></div>
             <a id="spotify" class="btn spotify" target="_blank" rel="noopener" hidden>▶ Spotify</a>
+            <button type="button" class="gearbtn" id="gearBtn"
+              data-tip-nl="Instellingen: Spotify koppelen" data-tip-en="Settings: link Spotify"
+              data-aria-nl="Instellingen" data-aria-en="Settings" title="Instellingen: Spotify koppelen" aria-label="Instellingen">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><i class="gear-on" aria-hidden="true"></i></button>
             <button type="button" class="xbtn" id="lockBtn"
               data-tip-nl="Verwijder alle data van dit apparaat" data-tip-en="Remove all data from this device"
               data-aria-nl="Verwijder alle data van dit apparaat" data-aria-en="Remove all data from this device"
@@ -93,6 +97,21 @@
 
     </main>
   </div>
-  <script src="share.js?v=76"></script>
+
+  <!-- Settings: link Spotify (what you're listening to now → Vergelijk follows it). Filled in by share.js (spDialog). -->
+  <dialog id="spDlg" class="sp-dlg">
+    <form method="dialog" class="sp-body" id="spForm">
+      <h2 data-nl="Instellingen · Spotify" data-en="Settings · Spotify">Instellingen · Spotify</h2>
+      <div id="spText"></div>
+      <input type="text" id="spKey" autocomplete="off" spellcheck="false" autocapitalize="off">
+      <p class="err small" id="spMsg" role="status"></p>
+      <div class="sp-btns">
+        <button type="button" class="btn spotify" id="spLink" data-nl="Koppelen" data-en="Link">Koppelen</button>
+        <button type="button" class="btn" id="spUnlink" data-nl="Ontkoppelen" data-en="Unlink" hidden>Ontkoppelen</button>
+        <button type="submit" class="btn" data-nl="Sluiten" data-en="Close">Sluiten</button>
+      </div>
+    </form>
+  </dialog>
+  <script src="share.js?v=77"></script>
 </body>
 </html>

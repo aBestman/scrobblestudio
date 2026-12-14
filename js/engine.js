@@ -100,8 +100,14 @@
     }
     E.joined = false;
   }
-  async function ensureData() {
-    if (E.rows) return;
+  // A page asks for several things at once when it opens: they all wait for the same load (it takes seconds with
+  // a long history), instead of each starting their own.
+  let loadingData = null;
+  function ensureData() {
+    if (E.rows) return Promise.resolve();
+    return (loadingData ||= loadData().finally(() => { loadingData = null; }));
+  }
+  async function loadData() {
     E.raw = (await dbGet("scrobbles")) || [];
     E.locations = (await dbGet("locations")) || [];
     E.weather = (await dbGet("weather")) || {};

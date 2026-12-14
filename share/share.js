@@ -147,6 +147,20 @@
   }
   // A song of ours in top2000.json, matched exactly by where it stood: latest position (c.l in c.ly) or best (c.b in c.by).
   const tidOf = (t, c) => (!c ? null : c.l ? t.at.get(`${c.ly}:${c.l}`) ?? null : t.at.get(`${c.by}:${c.b}`) ?? null);
+  // A song that wasn't in any Top2000 yet when the list was made has no c. If it has come in since (a newer edition
+  // than t2kYear), find it by title + artist, only among songs that weren't in any edition up to t2kYear.
+  const plainT = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/['’`]/g, "")
+    .replace(/\s*\((?:albumversie|live|single version)\)\s*$/, "").replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
+  const artistBits = (x) => new Set(plainT(x).split(/\s+(?:and|feat|ft|featuring|with|x|en|vs)\s+/).map((b) => b.replace(/^the /, "")).filter(Boolean));
+  function newByName(t, s, madeYear) {
+    const k0 = edIdx(t, Number(madeYear) || 0), title = plainT(s.t), mine = artistBits(s.a);
+    for (let id = 0; id < t.songs.length; id++) {
+      const [a, ti, , p] = t.songs[id];
+      if (plainT(ti) !== title || p.slice(0, k0 + 1).some(Boolean)) continue;
+      if ([...artistBits(a)].some((b) => mine.has(b))) return id;
+    }
+    return null;
+  }
   // The voting profile again, now per vote year (the list may hold an older way of counting): all years of the list.
   function retrend() {
     const t = S.t2k;
@@ -223,8 +237,13 @@
   // Where song r stood in the Top2000 of vote year `year` (see t2kAt): its tier class, and a tooltip.
   const tierOf = (pos, before) => (!pos ? (before ? "tk-out" : "tk-never") : pos <= 100 ? "tk-100" : pos <= 500 ? "tk-500" : "tk-2000");
   function t2kTip(r, a) {
-    const c = r.s.c;
+    let c = r.s.c;
     if (!c) return L("Never in the Top2000", "Nooit in de Top2000");
+    const id = S.tid?.[r.i];
+    if (S.t2k && id != null) {                                // best and editions from the Top2000 as it is now
+      const p = S.t2k.songs[id][3], ks = p.map((x, k) => (x ? k : -1)).filter((k) => k >= 0);
+      if (ks.length) { const kb = ks.reduce((a, k) => (p[k] < p[a] ? k : a), ks[0]); c = { b: p[kb], by: S.t2k.years[kb], e: ks.length }; }
+    }
     return L(`Top2000 ${a.ey}: ${a.pos ? `#${a.pos}` : "not in it"} · best #${c.b} (${c.by}), in ${c.e} edition${c.e === 1 ? "" : "s"}`,
       `Top2000 ${a.ey}: ${a.pos ? `#${a.pos}` : "niet erin"} · hoogste #${c.b} (${c.by}), in ${c.e} ${pl(c.e, "editie", "edities")}`);
   }
@@ -321,7 +340,13 @@
     // The real Top2000 (public): once it's in, every analysis uses the edition of each vote's own year.
     loadT2k().then((t) => {
       if (S.snap !== snap) return;
-      S.tid = snap.songs.map((s) => tidOf(t, s.c));
+      S.tid = snap.songs.map((s) => tidOf(t, s.c) ?? (s.c ? null : newByName(t, s, snap.t2kYear)));
+      snap.songs.forEach((s, i) => {                          // found by name: its facts, as if the list had them
+        const id = S.tid[i];
+        if (s.c || id === null) return;
+        const p = t.songs[id][3], ks = p.map((x, k) => (x ? k : -1)).filter((k) => k >= 0), kb = ks.reduce((a, k) => (p[k] < p[a] ? k : a), ks[0]);
+        s.c = { l: p[ks.at(-1)], ly: t.years[ks.at(-1)], b: p[kb], by: t.years[kb], e: ks.length };
+      });
       S.t2k = t;
       retrend();
       redraw();

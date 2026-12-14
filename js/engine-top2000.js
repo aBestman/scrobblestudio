@@ -3,6 +3,7 @@
 //   t2k/list    ?year&cmp&page&view=new|out&label=<label>&artist=<name>&focus=<id>  (100 per page + cards)
 //   t2k/song    ?id                       one song: positions and labels per edition, your plays
 //   t2k/suggest ?q                        artists and songs for the search box
+//   t2k/stats   ?year&place=|age=|id=     NPO's top 10 per municipality and per age group (no page uses it yet)
 // It also tells the engine which of your songs are in the Top 2000 (Engine.t2k), for the chips on other pages.
 (() => {
   const { E, intArg, fail } = window.Engine;
@@ -333,6 +334,54 @@
     return { artists, songs };
   }
 
+  // data/top2000_stats.json: NPO's top 10 per municipality and per age group, per edition, with the song ids of
+  // top2000.json (made with tools/top2000_stats.py). Only fetched when something asks for it.
+  let statsLoading = null;
+  function loadStats() {
+    if (!statsLoading) {
+      statsLoading = fetch(new URL("data/top2000_stats.json", location.href.replace(/[#?].*$/, "")))
+        .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+        .catch((e) => { statsLoading = null; throw new Error("Couldn't load the Top 2000 statistics (" + e.message + ")."); });
+    }
+    return statsLoading;
+  }
+  // /api/t2k/stats?year=<edition, default the latest with statistics> and one of:
+  //   (nothing)     what there is: { years, places: [{ name, province }], ages: [label], missing: [place] }
+  //   place=<name>  that municipality's top 10: pct = % of its voters who chose the song; men / women / other = who they are (%)
+  //   age=<label>   that age group's top 10 (pct only), e.g. "51 - 55"
+  //   id=<song id>  every municipality and age group with this song in its top 10
+  async function npoStats(q) {
+    const [T, S] = await Promise.all([loadT2k(), loadStats()]);
+    const years = Object.keys(S.editions).map(Number).sort((a, b) => a - b);
+    const year = Number(q.get("year")) || years[years.length - 1], ed = S.editions[year];
+    if (!ed) fail(`There are no statistics for the Top 2000 of ${year}.`);
+    const yi = T.years.indexOf(year);
+    const nums = ([, pct, men, women, other]) => (men === undefined ? { pct } : { pct, men, women, other });
+    const row = (r, i) => {                                    // latest = its place in the real list of that year
+      const s = T.songs[r[0]], x = s ? [s.a, s.t] : S.extra[-1 - r[0]];
+      return { pos: i + 1, id: s ? s.id : null, artist: x[0], title: x[1], latest: (s && s.p[yi]) || null, ...nums(r) };
+    };
+    if (q.get("place")) {
+      const want = fold(q.get("place")), p = ed.places.find((x) => fold(x[0]) === want);
+      if (!p) fail(`No statistics for "${q.get("place")}" in ${year}.`);
+      return { year, name: p[0], province: p[1], items: p[2].map(row) };
+    }
+    if (q.get("age")) {
+      const a = ed.ages.find((x) => x[0] === q.get("age"));
+      if (!a) fail(`No statistics for age group "${q.get("age")}" in ${year}.`);
+      return { year, name: a[0], items: a[1].map(row) };
+    }
+    if (q.get("id")) {
+      const id = Number(q.get("id"));
+      if (!T.songs[id]) fail("That song isn't in the Top 2000 lists.");
+      const at = (rows) => { const i = rows.findIndex((r) => r[0] === id); return i < 0 ? null : { pos: i + 1, ...nums(rows[i]) }; };
+      return { year, ...t2kFacts(id),
+        places: ed.places.map((p) => ({ name: p[0], province: p[1], ...at(p[2]) })).filter((x) => x.pos),
+        ages: ed.ages.map((a) => ({ name: a[0], ...at(a[1]) })).filter((x) => x.pos) };
+    }
+    return { year, years, source: S.source, places: ed.places.map(([name, province]) => ({ name, province })), ages: ed.ages.map((a) => a[0]), missing: ed.missing };
+  }
+
   window.Engine.t2k = {
     ready: () => loadT2k().catch((e) => { console.warn(e.message); return null; }),   // fine without the lists
     ofSong: (key) => { const m = t2kMatch(); const id = m && m.keyToId.get(key); return id === undefined ? null : t2kFacts(id); },
@@ -343,4 +392,5 @@
   window.Engine.route("t2k/list", t2kList);
   window.Engine.route("t2k/song", t2kSong);
   window.Engine.route("t2k/suggest", t2kSuggest);
+  window.Engine.route("t2k/stats", npoStats);
 })();

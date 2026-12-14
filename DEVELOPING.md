@@ -13,6 +13,7 @@ locations.html        forwards to settings.html#weather (old links); weather loc
 sw.js                 service worker: offline copy of the app files (list + version number)
 style.css             all styling (colours as variables, phone rules in @media blocks)
 data/top2000.json     every Top 2000 edition (built by tools/top2000_import.py)
+data/top2000_stats.json  NPO's top 10 per municipality and age group, by song id (built by tools/top2000_stats.py)
 data/votes.enc.json   vote lists, encrypted (built by tools/votes_builder.py publish)
 
 js/engine.js          the "server": data in IndexedDB, Last.fm/Spotify/weather fetching, and every
@@ -57,6 +58,10 @@ Bigger features can live in their own engine file, loaded after `engine.js`. It 
 - Top 2000: song id = its index in `data/top2000.json`; positions per edition (0 = not in it).
   Linked to your songs by artist + title (ignores remaster/live/edit suffixes, brackets, "The", "&" vs "and",
   features and duets).
+- Top 2000 statistics (`data/top2000_stats.json`, only 2026 so far): `{ source, extra, editions: { "2026": { places:
+  [[name, province, [[song id, pct, men, women, other] × 10]]], ages: [[label, [[song id, pct] × 10]]], missing } } }`.
+  Loaded on demand by route `t2k/stats` (`place=`, `age=` or `id=`; nothing = what there is). No page uses it yet.
+  A negative song id = a song that was never in the Top 2000: -1 is `extra[0]`.
 - Data library (IndexedDB key "library"): `{ artist: {name: rec}, album: {"artist\x1falbum": rec}, song: {key: rec} }`.
   Each rec has `t` (fetched at), `ok` (found on Last.fm), `tags`, `img` (Last.fm image code: any size via
   `https://lastfm.freetls.fastly.net/i/u/<64s|174s|300x300|ar0>/<code>`), and per kind: song `dur listeners plays
@@ -159,6 +164,13 @@ Read the report (next to the xlsx) and compare with nporadio2.nl/top2000, which 
 "Nieuw" for every song: every song with a last-year position must be matched to the song that had that position.
 NPO spells differently ("(Albumversie)", "(Live)", "Jimi Hendrix" vs "Jimi Hendrix Experience"); `--pair POS:ID`
 fixes what the steps miss. Then set `T2K_DEFAULT_YEAR` in js/top2000.js.
+
+Statistics per municipality and age group: collect them in the browser (`../npo-stats/README.md`), then
+```powershell
+py -I tools\top2000_stats.py ..\npo-stats\raw 2027            # report: read how each spelling was linked
+py -I tools\top2000_stats.py ..\npo-stats\raw 2027 --write    # adds the edition to data/top2000_stats.json
+```
+They point at song ids: if `top2000.json` is rebuilt with other ids, run this again for every edition.
 
 ### Vote lists (stemlijsten): building and publishing
 The vote lists are built on the PC, not in the app. The working database is `ScrobblerStudio/votes-db/votes.json`

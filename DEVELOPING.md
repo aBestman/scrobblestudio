@@ -142,6 +142,16 @@ curl.exe -s -o list.wiki "https://nl.wikipedia.org/w/index.php?title=Lijst_van_R
 py -I tools\top2000_import.py list.wiki data\top2000.json
 ```
 The script prints a check per edition (2000 entries, no doubles or gaps). Then release as usual.
+Careful: that rebuilds the whole file, so song ids (the index) can shift. Since 2026 new editions are ADDED from
+NPO Radio 2's spreadsheet instead (ids stay, new songs go at the end):
+```powershell
+py -I tools\top2000_npo.py NPORADIO2TOP2000-2027.xlsx data\top2000.json --suggest            # report only
+py -I tools\top2000_npo.py NPORADIO2TOP2000-2027.xlsx data\top2000.json --pair 405:406 --write  # after checking
+```
+Read the report (next to the xlsx) and compare with nporadio2.nl/top2000, which shows last year's position or
+"Nieuw" for every song: every song with a last-year position must be matched to the song that had that position.
+NPO spells differently ("(Albumversie)", "(Live)", "Jimi Hendrix" vs "Jimi Hendrix Experience"); `--pair POS:ID`
+fixes what the steps miss. Then set `T2K_DEFAULT_YEAR` in js/top2000.js.
 
 ### Vote lists (stemlijsten): building and publishing
 The vote lists are built on the PC, not in the app. The working database is `ScrobblerStudio/votes-db/votes.json`

@@ -9,7 +9,7 @@
 // Uses helpers from app.js ($, $$, esc, fmt, css, toast, onHold, openDive).
 
 // The edition the page opens on (Analysis = the one before it). null = always the newest edition.
-const T2K_DEFAULT_YEAR = 2025;
+const T2K_DEFAULT_YEAR = 2026;
 const tk = { year: T2K_DEFAULT_YEAR, cmp: null, page: 0, view: "all", artist: null, label: null, focus: null, open: null, data: null, years: null, busy: false, chart: null };
 
 // Icon, name and explanation of each label. "prev" = the edition before.

@@ -30,6 +30,9 @@
     ["playlists", "Playlist Studio", onIndex ? "#playlists" : "./#playlists"],
     null,
     ["settings", "Settings", "settings.html"],
+    // Experimental: colour-scheme tests for the Friends2000 share page (a made-up demo list; share/themes.css).
+    ...(lab ? [null, ...[["studio", "Studio"], ["oxblood", "Ossenbloed"], ["papier", "Papier"], ["nacht", "Nachtblauw"], ["grafiet", "Grafiet"]]
+      .map(([k, n]) => ["theme-" + k, `🎨 Share · ${n}`, `share/?demo&theme=${k}`, "friends"])] : []),
   ].filter((it) => it !== undefined);
 
   const nav = document.createElement("nav");
@@ -38,7 +41,7 @@
   nav.innerHTML = `
     <div class="side-brand"><span class="side-logo">${svg("scrobbles")}</span><span class="side-text">Scrobble Studio</span></div>
     ${ITEMS.map((it) => it
-      ? `<a class="side-link" data-page="${it[0]}" href="${it[2]}" title="${it[1]}">${svg(it[0])}<span class="side-text">${it[1]}</span></a>`
+      ? `<a class="side-link" data-page="${it[0]}" href="${it[2]}" title="${it[1]}">${svg(it[3] || it[0])}<span class="side-text">${it[1]}</span></a>`
       : '<div class="side-sep"></div>').join("")}
     <span class="side-fill"></span>
     <button class="side-link side-collapse" type="button" title="Collapse menu">${svg("collapse")}<span class="side-text">Collapse</span></button>`;

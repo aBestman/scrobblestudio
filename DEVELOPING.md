@@ -114,7 +114,14 @@ and the file names give nothing away. `shareKey()` in engine-friends.js and shar
   (it opens Friends2000 → saves into the linked folder, or offers a "Save them" button when the browser wants
   permission first). Shares without a kept key show "older vote lists" until they're made again.
 - The share page ranks the list itself from the votes (same rules as `ballot()` in engine-friends.js), so its year
-  chips work. Friends can tick "Remember on this device" (keeps the derived key in localStorage; "Lock" forgets it).
+  chips work. Friends can tick "Remember on this device" (keeps the derived key, never the password, in localStorage
+  `friends2000-share` as `{ cur, lists: [{ id, key, title }] }`; the older `{ id, key }` is read as one list). Several
+  lists can be kept: Settings (gear) → "Lists on this device" switches or forgets them, "+ Open another list" shows
+  the lock screen again (with "Back" and the other remembered lists). The red X still removes everything.
+- Colour-scheme tests: `share/?theme=name` loads `share/themes.css` (studio, oxblood, papier, nacht, grafiet) for that
+  visit only; `share/?demo` opens a made-up list (`share/demo.js`, built from top2000.json; never touches the
+  remembered lists) with a bar to flip schemes. The app links all five under the experimental pages. share.css takes
+  every colour from `:root` variables, so adopting a scheme = copying its values into `:root`.
 - Three views (#lijst, #stemmers, #stats): a bottom tab bar on phones, a rail on the left from 760px. De lijst = cards
   + the list in its own scroll window (10 songs high, at most 70% of the screen); Stemmers = one voter in depth (or
   everyone); Stats = the list against the real Top 2000, from `../data/top2000.json` (public, loaded when Stats

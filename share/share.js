@@ -17,8 +17,53 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const b64 = (u8) => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
   const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-  const store = { get() { try { return JSON.parse(localStorage.getItem(STORE)); } catch { return null; } },
-    set(v) { try { localStorage.setItem(STORE, JSON.stringify(v)); } catch {} }, clear() { try { localStorage.removeItem(STORE); } catch {} } };
+  // Remembered lists: { cur, lists: [{ id, key, title }] } — the derived keys, never the passwords. One device can
+  // keep several lists (one per password) and switch between them in the settings (gear). The demo/theme test page
+  // (?demo, demo.js) never reads or writes this.
+  const QS = new URLSearchParams(location.search);
+  const VER = (document.currentScript?.src.match(/[?&]v=(\d+)/) || [])[1] || "";   // this file's ?v=, for the files it loads itself
+  const DEMO = QS.has("demo");
+  const addScript = (src) => new Promise((ok, no) => { const el = document.createElement("script"); el.src = src; el.onload = ok; el.onerror = no; document.head.append(el); });
+  // Colour-scheme test (?theme=name, see themes.css): only for this visit, nothing is remembered. With ?demo a small
+  // bar at the bottom switches between the schemes and shows their colours.
+  const THEMES = [["", "Origineel"], ["studio", "Studio"], ["oxblood", "Ossenbloed"], ["papier", "Papier"], ["nacht", "Nachtblauw"], ["grafiet", "Grafiet"]];
+  function setTheme(name) {
+    if (name && !document.querySelector("link[data-themes]")) {
+      const l = document.createElement("link"); l.rel = "stylesheet"; l.href = `themes.css?v=${VER}`; l.dataset.themes = ""; document.head.append(l);
+    }
+    if (name) document.documentElement.dataset.theme = name; else delete document.documentElement.dataset.theme;
+    const u = new URL(location.href); name ? u.searchParams.set("theme", name) : u.searchParams.delete("theme");
+    history.replaceState(history.state, "", u);
+    document.querySelectorAll(".themebar [data-th]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.th === name)));
+  }
+  if (QS.get("theme")) setTheme(QS.get("theme"));
+  if (DEMO) {
+    const bar = document.createElement("div");
+    bar.className = "themebar";
+    const sw = ["bg", "card", "card2", "line", "text", "muted", "accent", "accent2", "gold", "up", "ours", "theirs", "group", "hit",
+      "tr-rising", "tr-steady", "tr-dipping", "tr-fresh", "tr-dropped", "tr-outside"];
+    bar.innerHTML = `<b>Kleurenproef</b>${THEMES.map(([k, n]) => `<button type="button" data-th="${k}" aria-pressed="${(QS.get("theme") || "") === k}">${n}</button>`).join("")}
+      <span class="sw">${sw.map((v) => `<i style="background:var(--${v})" title="--${v}"></i>`).join("")}</span>`;
+    bar.addEventListener("click", (e) => { const b = e.target.closest("[data-th]"); if (b) setTheme(b.dataset.th); });
+    document.body.append(bar);
+    document.body.classList.add("demo");
+    new ResizeObserver(() => document.body.style.setProperty("--tb", bar.offsetHeight + "px")).observe(bar);
+  }
+  const store = {
+    all() {
+      let v = null;
+      if (!DEMO) try { v = JSON.parse(localStorage.getItem(STORE)); } catch {}
+      if (v?.id && v?.key) v = { cur: v.id, lists: [{ id: v.id, key: v.key, title: "" }] };   // older format: one list
+      return v && Array.isArray(v.lists) ? v : { cur: null, lists: [] };
+    },
+    save(v) { if (DEMO) return; try { v.lists.length ? localStorage.setItem(STORE, JSON.stringify(v)) : localStorage.removeItem(STORE); } catch {} },
+    get() { const v = this.all(); return v.lists.find((x) => x.id === v.cur) || null; },
+    add(id, key, title) { const v = this.all(); v.lists = v.lists.filter((x) => x.id !== id); v.lists.push({ id, key, title }); v.cur = id; this.save(v); },
+    title(id, title) { const v = this.all(), x = v.lists.find((x) => x.id === id); if (x && x.title !== title) { x.title = title; this.save(v); } },
+    setCur(id) { const v = this.all(); v.cur = id; this.save(v); },
+    drop(id) { const v = this.all(); v.lists = v.lists.filter((x) => x.id !== id); if (v.cur === id) v.cur = null; this.save(v); },
+    clear() { if (DEMO) return; try { localStorage.removeItem(STORE); } catch {} },
+  };
 
   // ---------------------------------------------------------------- language
   let LANG = (() => { try { return localStorage.getItem(LANG_STORE); } catch { return null; } })() === "en" ? "en" : "nl";
@@ -92,27 +137,63 @@
     try {
       const { id, raw } = await shareKey(pw);
       const snap = await open(id, raw);
-      if ($("#remember").checked) store.set({ id, key: b64(raw) }); else store.clear();
+      const key = b64(raw);
+      if ($("#remember").checked) store.add(id, key, TITLES[id] || snap.title); else store.setCur(null);
       $("#pw").value = "";
-      start(snap, id);
+      start(snap, id, key);
     } catch (err) { msg.textContent = err.message; }
     btn.disabled = false; btn.textContent = L("Open", "Openen");
   });
-  $("#lockBtn").addEventListener("click", () => {             // the red X: close, and remove everything stored here
-    store.clear();
-    spForget();
-    try { localStorage.removeItem(LANG_STORE); } catch {}       // (the language stays for this visit)
-    S.snap = null;
+  // The lock screen: to open the first list, or another one next to it (settings → "Open another list"). With a
+  // list already open, "Back" returns to it; the remembered lists sit underneath as buttons.
+  function showLock() {
     $("#app").hidden = true; $("#lock").hidden = false;
     document.body.classList.remove("unlocked");
     document.title = "Friends2000";
+    $("#lockBack").hidden = !S.snap;
+    const others = store.all().lists.filter((x) => x.id !== S.id);
+    $("#lockSaved").innerHTML = others.length ? `<p class="small muted">${L("Remembered on this device", "Onthouden op dit apparaat")}</p>
+      ${others.map((x) => `<button type="button" class="saved-pick" data-open="${x.id}">${esc(x.title || L("List", "Lijst"))}</button>`).join("")}` : "";
+    $("#lockMsg").textContent = "";
     $("#pw").focus();
+  }
+  $("#lockBack").addEventListener("click", () => {
+    $("#lock").hidden = true; $("#app").hidden = false; document.body.classList.add("unlocked");
+    document.title = TITLES[S.id] || `${S.snap.title} · Friends2000`;
   });
+  $("#lockBtn").addEventListener("click", () => {             // the red X: close, and remove everything stored here
+    if (!DEMO) {
+      store.clear();
+      spForget();
+      try { localStorage.removeItem(LANG_STORE); } catch {}     // (the language stays for this visit)
+    }
+    S.snap = null; S.id = null; S.key = null;
+    showLock();
+  });
+  // Open a remembered list (from the settings or the lock screen).
+  async function switchTo(id, msgEl) {
+    const x = store.all().lists.find((x) => x.id === id);
+    if (!x) return;
+    msgEl.textContent = L("Opening…", "Even geduld…");
+    try {
+      const snap = await open(x.id, bytes(x.key));
+      store.setCur(id);
+      msgEl.textContent = "";
+      $("#spDlg").close();
+      start(snap, id, x.key);
+    } catch (err) {
+      if (err instanceof Nope) { store.drop(id); msgEl.textContent = L("That list is gone (or got a new password); forgotten here.", "Die lijst bestaat niet meer (of heeft een nieuw wachtwoord); hier vergeten."); }
+      else msgEl.textContent = err.message;
+      if ($("#spDlg").open) spOpen();
+    }
+  }
+  $("#lockSaved").addEventListener("click", (e) => { const b = e.target.closest("[data-open]"); if (b) switchTo(b.dataset.open, $("#lockMsg")); });
   (async () => {                                             // remembered on this device: open straight away
+    if (DEMO) { await addScript(`demo.js?v=${VER}`); start(await window.F2K_DEMO, "demo", null); return; }
     const saved = store.get();
     if (!saved?.id || !saved?.key) return;
-    try { start(await open(saved.id, bytes(saved.key)), saved.id); }
-    catch (err) { if (err instanceof Nope) store.clear(); else $("#lockMsg").textContent = err.message; }
+    try { start(await open(saved.id, bytes(saved.key)), saved.id, saved.key); }
+    catch (err) { if (err instanceof Nope) store.drop(saved.id); else $("#lockMsg").textContent = err.message; }
   })();
 
   // ---------------------------------------------------------------- state and ranking
@@ -122,12 +203,12 @@
   // A vote counts against the Top2000 of its own year (votes in 2025 → the 2025 list); while that one isn't out
   // yet, against the latest edition. See edIdx below.
   const TRENDS = {
-    rising: ["#1a9e48", ["Rising", "Climbed 25+ places in the Top2000 of the vote's year"], ["Stijgend", "25+ plekken gestegen in de Top2000 van het stemjaar"]],
-    steady: ["#9a9aa2", ["Steady", "In the Top2000 of the vote's year, within 25 places of the edition before"], ["Stabiel", "In de Top2000 van het stemjaar, binnen 25 plekken van de editie ervoor"]],
-    dipping: ["#d51007", ["Dipping", "Dropped 25+ places in the Top2000 of the vote's year"], ["Dalend", "25+ plekken gezakt in de Top2000 van het stemjaar"]],
-    fresh: ["#2f6fdf", ["Fresh", "Entered (or returned to) the Top2000 in the vote's year"], ["Nieuw", "(Weer) binnengekomen in de Top2000 van het stemjaar"]],
-    dropped: ["#e8a317", ["Dropped out", "Was in the Top2000 before, not in the one of the vote's year"], ["Eruit", "Stond eerder in de Top2000, niet in die van het stemjaar"]],
-    outside: ["#8e44ad", ["Never in it", "Not in any Top2000 up to the vote's year"], ["Nooit erin", "In geen enkele Top2000 tot en met het stemjaar"]],
+    rising: ["var(--tr-rising, #1a9e48)", ["Rising", "Climbed 25+ places in the Top2000 of the vote's year"], ["Stijgend", "25+ plekken gestegen in de Top2000 van het stemjaar"]],
+    steady: ["var(--tr-steady, #9a9aa2)", ["Steady", "In the Top2000 of the vote's year, within 25 places of the edition before"], ["Stabiel", "In de Top2000 van het stemjaar, binnen 25 plekken van de editie ervoor"]],
+    dipping: ["var(--tr-dipping, #d51007)", ["Dipping", "Dropped 25+ places in the Top2000 of the vote's year"], ["Dalend", "25+ plekken gezakt in de Top2000 van het stemjaar"]],
+    fresh: ["var(--tr-fresh, #2f6fdf)", ["Fresh", "Entered (or returned to) the Top2000 in the vote's year"], ["Nieuw", "(Weer) binnengekomen in de Top2000 van het stemjaar"]],
+    dropped: ["var(--tr-dropped, #e8a317)", ["Dropped out", "Was in the Top2000 before, not in the one of the vote's year"], ["Eruit", "Stond eerder in de Top2000, niet in die van het stemjaar"]],
+    outside: ["var(--tr-outside, #8e44ad)", ["Never in it", "Not in any Top2000 up to the vote's year"], ["Nooit erin", "In geen enkele Top2000 tot en met het stemjaar"]],
   };
   const TREND = new Proxy(TRENDS, { get: (o, k) => (o[k] ? [o[k][0], ...o[k][LANG === "nl" ? 2 : 1]] : undefined) });
   // ---- the Top2000 per vote year (../data/top2000.json, loaded as soon as a list opens; S.t2k once it's there)
@@ -335,7 +416,9 @@
   }
 
   // ---------------------------------------------------------------- start, header
-  function start(snap, id) {
+  function start(snap, id, key) {
+    S.id = id; S.key = key;
+    store.title(id, TITLES[id] || snap.title);
     S.snap = snap; S.years = null; S.filter = null; S.q = ""; S.picks = []; S.find = null; S.decNL = false; S.t2k = null; S.tid = null;
     // The real Top2000 (public): once it's in, every analysis uses the edition of each vote's own year.
     loadT2k().then((t) => {
@@ -640,7 +723,7 @@
     const total = sum(keys.map((k) => p.trends[k])), R = 54, C = 2 * Math.PI * R;
     let at = 0;
     const parts = keys.map((k) => { const len = (C * p.trends[k]) / total, gap = keys.length > 1 ? Math.min(3, len / 2) : 0;
-      const s = `<circle r="${R}" cx="70" cy="70" fill="none" stroke="${TREND[k][0]}" stroke-width="24" stroke-dasharray="${(len - gap).toFixed(2)} ${(C - len + gap).toFixed(2)}"
+      const s = `<circle r="${R}" cx="70" cy="70" fill="none" style="stroke:${TREND[k][0]}" stroke-width="24" stroke-dasharray="${(len - gap).toFixed(2)} ${(C - len + gap).toFixed(2)}"
         stroke-dashoffset="${(-at).toFixed(2)}" transform="rotate(-90 70 70)" data-trend="${k}" data-who="${esc(n)}" style="cursor:pointer"><title>${TREND[k][1]}: ${p.trends[k]} (${pct(p.trends[k], total)}%) · ${TREND[k][2]}</title></circle>`;
       at += len; return s; }).join("");
     return `<div class="donut"><svg viewBox="0 0 140 140" role="img" aria-label="${L("Voting profile of", "Stemprofiel van")} ${esc(n)}">${parts}
@@ -1085,6 +1168,15 @@
   // The settings dialog.
   function spOpen() {
     const c = sp.get(), linked = spLinked();
+    // Lists on this device: the open one marked; tap another to switch, × forgets it here.
+    const v = store.all(), kept = v.lists.some((x) => x.id === S.id);
+    $("#savedLists").innerHTML = v.lists.map((x) => `<li class="${x.id === S.id ? "on" : ""}">
+        <button type="button" class="saved-open" data-open="${x.id}"${x.id === S.id ? " disabled" : ""}>${esc(x.title || L("List", "Lijst"))}</button>
+        ${x.id === S.id ? `<span class="saved-now">${L("open now", "nu open")}</span>` : ""}
+        <button type="button" class="saved-x" data-drop="${x.id}" title="${L("Forget on this device", "Vergeet op dit apparaat")}" aria-label="${L("Forget on this device", "Vergeet op dit apparaat")}">×</button></li>`).join("")
+      + (S.snap && !kept && S.key ? `<li class="on"><span class="saved-open">${esc(TITLES[S.id] || S.snap.title)}</span>
+        <button type="button" class="btn small" data-keep>${L("Remember", "Onthouden")}</button></li>` : "")
+      || `<li class="muted small">${L("No lists remembered yet.", "Nog geen lijsten onthouden.")}</li>`;
     $("#spText").innerHTML = linked
       ? `<p>${L("Spotify is linked. On <b>Compare</b>, the song you're listening to is looked up by itself when it's in our list or the Top2000.",
           "Spotify is gekoppeld. Op <b>Vergelijk</b> wordt het nummer waar je naar luistert vanzelf opgezocht als het in onze lijst of de Top2000 staat.")}</p>`
@@ -1117,7 +1209,17 @@
     msg.textContent = L("Paste a Client ID (32 letters and digits) or an access token.", "Plak een Client ID (32 letters en cijfers) of een access token.");
   });
   $("#spUnlink").addEventListener("click", () => { spForget(); spOpen(); });
-  $("#spDlg").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });   // tap beside it: close
+  $("#spDlg").addEventListener("click", (e) => {
+    if (e.target === e.currentTarget) return e.currentTarget.close();        // tap beside it: close
+    const t = e.target.closest("[data-open],[data-drop],[data-keep],#addList");
+    if (!t) return;
+    if (t.dataset.open) switchTo(t.dataset.open, $("#listMsg"));
+    else if (t.dataset.drop) {
+      const x = store.all().lists.find((x) => x.id === t.dataset.drop);
+      if (x && confirm(L(`Forget “${x.title || "this list"}” on this device? You'll need its password again.`, `“${x.title || "deze lijst"}” vergeten op dit apparaat? Dan heb je het wachtwoord weer nodig.`))) { store.drop(x.id); spOpen(); }
+    } else if ("keep" in t.dataset) { store.add(S.id, S.key, TITLES[S.id] || S.snap.title); spOpen(); }
+    else { $("#spDlg").close(); showLock(); }
+  });
   spSync();
   setTimeout(spPoll, 1500);
 

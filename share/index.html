@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="../icon-192.png">
   <meta name="apple-mobile-web-app-title" content="Friends2000">
-  <link rel="stylesheet" href="share.css?v=82">
+  <link rel="stylesheet" href="share.css?v=83">
 </head>
 <body>
   <!-- Friends2000 share page: a Top2000 made from friends' votes, shared by Scrobble Studio.
@@ -29,6 +29,8 @@
       <label class="remember"><input type="checkbox" id="remember" checked> <span data-nl="Onthoud op dit apparaat" data-en="Remember on this device">Onthoud op dit apparaat</span></label>
       <button type="submit" id="unlock" data-nl="Openen" data-en="Open">Openen</button>
       <p class="err" id="lockMsg" role="alert"></p>
+      <div class="saved-lock" id="lockSaved"></div>
+      <button type="button" class="lock-back" id="lockBack" hidden data-nl="← Terug naar de open lijst" data-en="← Back to the open list">← Terug naar de open lijst</button>
     </form>
   </main>
 
@@ -59,8 +61,8 @@
             <div class="langbox"></div>
             <a id="spotify" class="btn spotify" target="_blank" rel="noopener" hidden>▶ Spotify</a>
             <button type="button" class="gearbtn" id="gearBtn"
-              data-tip-nl="Instellingen: Spotify koppelen" data-tip-en="Settings: link Spotify"
-              data-aria-nl="Instellingen" data-aria-en="Settings" title="Instellingen: Spotify koppelen" aria-label="Instellingen">
+              data-tip-nl="Instellingen: lijsten wisselen, Spotify koppelen" data-tip-en="Settings: switch lists, link Spotify"
+              data-aria-nl="Instellingen" data-aria-en="Settings" title="Instellingen: lijsten wisselen, Spotify koppelen" aria-label="Instellingen">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><i class="gear-on" aria-hidden="true"></i></button>
             <button type="button" class="xbtn" id="lockBtn"
               data-tip-nl="Verwijder alle data van dit apparaat" data-tip-en="Remove all data from this device"
@@ -108,7 +110,12 @@
   <!-- Settings: link Spotify (what you're listening to now → Vergelijk follows it). Filled in by share.js (spDialog). -->
   <dialog id="spDlg" class="sp-dlg">
     <form method="dialog" class="sp-body" id="spForm">
-      <h2 data-nl="Instellingen · Spotify" data-en="Settings · Spotify">Instellingen · Spotify</h2>
+      <h2 data-nl="Instellingen" data-en="Settings">Instellingen</h2>
+      <h3 data-nl="Lijsten op dit apparaat" data-en="Lists on this device">Lijsten op dit apparaat</h3>
+      <ul class="saved" id="savedLists"></ul>
+      <p class="err small" id="listMsg" role="status"></p>
+      <div class="sp-btns left"><button type="button" class="btn" id="addList" data-nl="+ Andere lijst openen" data-en="+ Open another list">+ Andere lijst openen</button></div>
+      <h3 class="sp-h" data-nl="Spotify" data-en="Spotify">Spotify</h3>
       <div id="spText"></div>
       <input type="text" id="spKey" autocomplete="off" spellcheck="false" autocapitalize="off">
       <p class="err small" id="spMsg" role="status"></p>
@@ -119,6 +126,6 @@
       </div>
     </form>
   </dialog>
-  <script src="share.js?v=82"></script>
+  <script src="share.js?v=83"></script>
 </body>
 </html>

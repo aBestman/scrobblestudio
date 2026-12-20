@@ -173,11 +173,12 @@ window.T2kYou = (() => {
     return STORY.map((p) => { const c = p(f, fresh); if (c?.song) played.add(c.song.id); return c; }).filter(Boolean);
   }
   const SHARE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8M5 12.5v7h14v-7"/></svg>`;
-  const playsAlong = () => document.body.classList.toggle("auto", T2kLink.linked() && sound());      // no player or play buttons then (glass.css)
+  const playsAlong = () => document.body.classList.toggle("auto", T2kEmbed.on || (T2kLink.linked() && sound()));      // no player or play buttons then (glass.css)
   const sound = () => localStorage.getItem(SOUND) !== "0";
   let told = {};                                                // the story you're in: its facts, cards (chance picks their songs only once) and where you are
   function drawStory() {
-    const who = me(), f = who && facts(who), on = T2kLink.linked();
+    const who = me(), f = who && facts(who), on = T2kEmbed.on || T2kLink.linked();
+    document.body.classList.toggle("embed", T2kEmbed.on);
     playsAlong();
     if (told.f !== f) told = { f, cards: f ? pages(f) : [], at: 0 };
     const list = told.cards;
@@ -198,6 +199,7 @@ window.T2kYou = (() => {
         $(".dotsv")?.classList.toggle("ink", !on && i % 3 === 2);        // on a white page (glass.css)
         for (const l of leaves.slice(i, i + 3)) dress(l);         // this one and the two to come
         const tune = e.target.querySelector("[data-tune]");
+        if (T2kEmbed.on) { T2kEmbed.card(tune && song(tune.dataset.tune), sound); continue; }
         if (tune && sound()) T2kLink.along(song(tune.dataset.tune), tune.querySelector(".play")); else T2kLink.along(null);
       }
     }, { root: $("#leaves"), threshold: 0.6 });
@@ -216,7 +218,7 @@ window.T2kYou = (() => {
   async function dress(leaf) {
     if (!leaf.dataset.cover || leaf.dataset.dress) return;
     leaf.dataset.dress = "1";
-    const url = await T2kLink.sleeve(song(leaf.dataset.cover));
+    const url = await (T2kEmbed.on ? T2kEmbed : T2kLink).sleeve(song(leaf.dataset.cover));
     if (!url) { delete leaf.dataset.dress; return; }
     const img = new Image();
     img.crossOrigin = "anonymous";                              // so that it may go in the image you share
@@ -388,6 +390,6 @@ window.T2kYou = (() => {
     view = v;
     draw();
   }
-  function hide() { seen?.disconnect(); seen = null; view = null; $("#extra").innerHTML = ""; }
+  function hide() { if (T2kEmbed.on) T2kEmbed.stop(); seen?.disconnect(); seen = null; view = null; $("#extra").innerHTML = ""; }
   return { show, hide, redraw: () => view && draw() };
 })();

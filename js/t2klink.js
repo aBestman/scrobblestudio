@@ -425,5 +425,5 @@ window.T2kLink = (() => {
     await finish();
     beat();
   }
-  return { first, start, play, opened, along, sleeve, linked, settings: openSettings, rematch: () => hooks && rematch(), drawn: show };
+  return { first, start, look, play, opened, along, sleeve, linked, settings: openSettings, rematch: () => hooks && rematch(), drawn: show };
 })();

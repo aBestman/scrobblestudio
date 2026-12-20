@@ -968,7 +968,7 @@
   page.addEventListener("pointercancel", release);
   // ---------------------------------------------------------------- start
   // The tab in the address. Without anything in it (you just opened the page) that's Story; the lists always say list=t2k or own.
-  const wanted = () => { const q = new URLSearchParams(location.search); q.delete("now"); return q.size ? q.get("list") : "story"; };
+  const wanted = () => { const q = new URLSearchParams(location.search); q.delete("now"); q.delete("embed"); return q.size ? q.get("list") : "story"; };
   const asked = () => (!tabs.hidden && VIEWS.includes(wanted()) ? wanted() : null);
   function readAddress() {
     const q = new URLSearchParams(location.search), k = q.get("list") === "own" && !tabs.hidden ? "own" : "t2k";

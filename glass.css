@@ -123,17 +123,21 @@ button, select { font: inherit; color: inherit; }
 .label svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .label:active { background: rgba(255, 255, 255, .24); }
 
-/* a song somebody of your own list voted for: the only rows with a colour, and who they are (tap: names and years) */
+/* a song somebody of your own list voted for: the only rows with a colour, and who they are (tap: only the songs of that voter) */
 .song.voted { border-color: rgba(255, 70, 76, .75); background: rgba(92, 16, 20, .62); }
-.dots { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 10px 10px; margin: 22px 8px 0 3px; padding: 0; border: 0; background: none; cursor: pointer; }
-.dots::after { content: ""; position: absolute; inset: -8px; }
-.dot { position: relative; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .38); background: var(--c); background: oklch(from var(--c) .48 calc(c * .62) h); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4); font-size: 13px; font-weight: 700; }
+.dots { position: relative; z-index: 1; pointer-events: none; display: flex; flex-wrap: wrap; gap: 10px 10px; margin: 22px 8px 0 3px; }
+.dots button { pointer-events: auto; }
+.dot::after { content: ""; position: absolute; inset: -6px -5px; }      /* easier to hit with a thumb */
+.dot { position: relative; padding: 0; cursor: pointer; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .38); background: var(--c); background: oklch(from var(--c) .48 calc(c * .62) h); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4); font-size: 13px; font-weight: 700; }
 .dot sup { position: absolute; right: -7px; top: -7px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--white); color: var(--black); font: 800 11.5px/18px var(--num); text-align: center; }
 /* in your own list: in every row, colourless like the labels */
-.dots.plain { gap: 11px 10px; margin: 19px -56px 0 0; color: inherit; } .plain .label { padding: 0; }
+.dots.plain { gap: 11px 10px; margin: 19px -56px 0 0; } .plain .label { padding: 0; }
 .plain .label .num { font-weight: 700; }
 .plain .label sup { position: absolute; right: -8px; top: -9px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--white); color: var(--black); font: 800 10.5px/16px var(--num); text-align: center; }
 .songs.named .plain .label { padding: 0 12px; font-size: 13px; } .songs.named .dots.plain { margin-top: 21px; }
+/* the list shows only this voter's songs */
+.dot[aria-pressed="true"] { outline: 2px solid var(--white); outline-offset: 1px; }
+.plain .label[aria-pressed="true"] { background: var(--white); color: var(--black); } .plain .label[aria-pressed="true"] sup { background: var(--black); color: var(--white); box-shadow: 0 0 0 1px var(--white); }
 /* your own list: the place in the Top 2000 under its own; a button once the song is open */
 .nl { display: block; width: 100%; margin: 7px 0 0; padding: 0; border: 0; background: none; color: var(--soft); font: 600 14px/1.2 var(--num); font-variant-numeric: tabular-nums; pointer-events: none; }
 .nl::before { content: ""; display: block; width: 22px; height: 1px; margin: 0 auto 6px; background: rgba(255, 255, 255, .42); }

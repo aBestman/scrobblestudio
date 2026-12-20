@@ -373,7 +373,7 @@
         .sort((a, b) => b.years.length - a.years.length);
     }
     const voters = new Map(songs.filter((s) => s.real).map((s) => [s.real.id, s.by]));
-    return { name, size, jump: Math.round(size / 8), years, songs, byYear, voters, hours: {} };
+    return { name, size, jump: Math.round(size / 8), years, songs, byYear, voters, people, hours: {} };
   }
 
   // data/top2000_stats.json: NPO's top 10 per municipality and per age group, per edition, with the song ids of

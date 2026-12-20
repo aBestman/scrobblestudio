@@ -29,7 +29,7 @@
   const icon = (d) => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${d}"/></svg>`;
 
   let T = null, year = null, since = null, artist = null, filter = null;      // since: an edition before `year`, or null = no changes; artist: key or null = the whole list;
-                                                                // filter: { artist: key } or { song: id } chosen in the search box, or null
+                                                                // filter: { artist: key } or { song: id } chosen in the search box, { voter: name } tapped in a song, or null
   let perArtist = null, home = null;                            // see songsOf() and leave()
   let kind = "t2k";                                             // which of the two lists; `kept` has what was on screen of the other (see "two lists")
   const kept = {};
@@ -60,14 +60,16 @@
   const votersOf = (id) => (kind === "own" ? T.songs[id].by : kept.own?.T.voters.get(id)) || null;
   const circles = (id) => {
     const v = votersOf(id);
-    return v ? `<button type="button" class="dots" data-voters aria-label="${esc("Votes from " + names(v))}">${v.map((p) => `<span class="dot" style="--c:${p.color}">${esc(p.initials)}<sup>${p.years.length}</sup></span>`).join("")}</button>` : "";
+    return v ? `<div class="dots">${v.map((p) => `<button type="button" class="dot" style="--c:${p.color}" ${voter(p)}>${esc(p.initials)}<sup>${p.years.length}</sup></button>`).join("")}</div>` : "";
   };
   // The same in your own list: in every row, in place of the labels and in their style (the bar's button adds the names).
   const badges = (id) => {
     const v = votersOf(id);
-    return `<button type="button" class="dots plain" data-voters aria-label="${esc("Votes from " + names(v))}">${v.map((p) => `<span class="label"><span class="num">${esc(p.initials)}</span><span class="name">${esc(p.name)}</span><sup>${p.years.length}</sup></span>`).join("")}</button>`;
+    return `<div class="dots plain">${v.map((p) => `<button type="button" class="label" ${voter(p)}><span class="num">${esc(p.initials)}</span><span class="name">${esc(p.name)}</span><sup>${p.years.length}</sup></button>`).join("")}</div>`;
   };
-  const names = (v) => v.map((p) => `${p.name} (${p.years.join(", ")})`).join(", ");
+  // Tap one: only the songs this person voted for; tap it again: the whole list.
+  const voter = (p) => `data-voter="${esc(p.name)}" aria-pressed="${filter?.voter === p.name}" title="${esc(`${p.name}: ${p.years.join(", ")}`)}" aria-label="${esc(`${p.name}, voted in ${p.years.join(" and ")}: show only their votes`)}"`;
+  const votedBy = (name) => T.songs.filter((s) => s && votersOf(s.id)?.some((p) => p.name === name));
   // Your own list: where the song is in the Top 2000 of that year, or null.
   const there = (s, yi) => {
     if (kind !== "own" || !s.real) return null;
@@ -85,7 +87,7 @@
     return `<li class="song absent${kind === "t2k" && votersOf(id) ? " voted" : ""}" data-id="${id}"><span class="pos">–</span>
       <div class="what"><h2><button type="button" class="open" aria-expanded="false">${esc(s.t)}</button></h2><p><span class="who">${esc(s.a)}</span>${s.y ? ` <span class="rel">${s.y}</span>` : ""}</p>
       <div class="note"><b>${e.later ? `Not yet in the ${T.years[yi]} list` : `No longer in the ${T.years[yi]} list`}</b>
-        <button type="button" class="go" data-go="${e.year}">${e.later ? "First" : "Last"} in ${e.year} at #${fmt(e.pos)}</button></div></div></li>`;
+        <button type="button" class="go" data-go="${e.year}">${e.later ? "First" : "Last"} in ${e.year} at #${fmt(e.pos)}</button></div>${kind === "own" ? badges(id) : ""}</div></li>`;
   }
   function row(id, yi, ci) {
     const s = T.songs[id], c = change(s, yi, ci);
@@ -175,8 +177,8 @@
     if (go) return goTo(Number(go.closest(".song").dataset.id), Number(go.dataset.go));
     const nl = e.target.closest("[data-top]");
     if (nl) return jump(Number(nl.dataset.top), nl.closest(".song"));
-    const v = e.target.closest("[data-voters]");
-    if (v) return say(`${esc(kept.own.T.name)} votes`, esc(names(votersOf(Number(v.closest(".song").dataset.id)))));
+    const v = e.target.closest("[data-voter]");
+    if (v) return showVoter(v.dataset.voter, v.closest(".song"));
     const who = e.target.closest("[data-artist]");
     if (who) return openArtist(who.dataset.artist, who.closest(".song"));
     const b = e.target.closest(".open");
@@ -406,7 +408,7 @@
       }
     } else for (let i = 0; i < ids.length; i += 50) html += `<ol class="group" start="${i + 1}">${ids.slice(i, i + 50).map((id) => row(id, yi, ci)).join("")}</ol>`;
     if (a && a.gone.length) html += `<h2 class="part">Out since ${since}</h2><ol class="group">${a.gone.map((id) => row(id, yi, ci)).join("")}</ol>`;
-    if (f && f.not.length) html += `${filter.artist ? `<h2 class="part">Not in the ${year} list <span>${f.not.length}</span></h2>` : ""}<ol class="group">${f.not.map((id) => absent(id, yi)).join("")}</ol>`;
+    if (f && f.not.length) html += `${!("song" in filter) ? `<h2 class="part">Not in the ${year} list <span>${f.not.length}</span></h2>` : ""}<ol class="group">${f.not.map((id) => absent(id, yi)).join("")}</ol>`;
     $("#songs").innerHTML = html;
     onAir();
     $("#found").hidden = !f;
@@ -431,7 +433,8 @@
     since === before(year) ? u.searchParams.delete("since") : u.searchParams.set("since", since ?? "none");
     a ? u.searchParams.set("artist", artist) : u.searchParams.delete("artist");
     filter?.artist ? u.searchParams.set("only", filter.artist) : u.searchParams.delete("only");
-    filter && !filter.artist ? u.searchParams.set("song", filter.song) : u.searchParams.delete("song");
+    filter && "song" in filter ? u.searchParams.set("song", filter.song) : u.searchParams.delete("song");
+    filter?.voter ? u.searchParams.set("voter", kept.own.T.people.find((p) => p.name === filter.voter).initials) : u.searchParams.delete("voter");   // no names in the address
     history.replaceState(history.state, "", u);
   }
   // The menu under the two year buttons: all editions at a glance, newest first.
@@ -527,11 +530,11 @@
   // in it is shown on its own, with the edition it was last in.
   const hits = $("#hits"), q = $("#q");
   function found(yi) {
-    if (!filter.artist) {
+    if ("song" in filter) {
       const s = T.songs[filter.song], on = Boolean(s.p[yi]);
       return { name: s.t, now: on ? [s.id] : [], not: on ? [] : [s.id], head: "" };
     }
-    const all = songsOf(filter.artist), name = Engine.t2k.artists(T).get(filter.artist).name;
+    const all = filter.voter ? votedBy(filter.voter) : songsOf(filter.artist), name = filter.voter ? `${filter.voter}'s votes` : Engine.t2k.artists(T).get(filter.artist).name;
     const now = all.filter((s) => s.p[yi]).sort((a, b) => a.p[yi] - b.p[yi]).map((s) => s.id);
     // The most recent first; songs that only come later (older editions) at the end.
     const not = all.filter((s) => !s.p[yi]).map((s) => ({ s, e: elsewhere(s, yi) }))
@@ -542,7 +545,7 @@
       line = `<div class="note"><b>${e.later ? "Not yet" : "No longer"} in the ${year} list</b>
         <button type="button" class="go" data-edition="${e.year}">${e.later ? "First" : "Last"} in ${e.year} with ${n} ${n === 1 ? "song" : "songs"}</button></div>`;
     }
-    return { name, now, not: not.map((x) => x.s.id), head: `<div><h1>${esc(name)}</h1>${line}</div>${now.length ? `<button type="button" class="chart" id="toChart">Chart</button>` : ""}` };
+    return { name, now, not: not.map((x) => x.s.id), head: `<div><h1>${esc(name)}</h1>${line}</div>${now.length && filter.artist ? `<button type="button" class="chart" id="toChart">Chart</button>` : ""}` };
   }
   function setYear(y) {
     const usual = since === before(year);
@@ -576,6 +579,13 @@
     filter = { artist: el.dataset.key }; opened = null;
     draw();
     scrollTo(0, 0);
+  }
+  function showVoter(name, li) {
+    leave(li);
+    const id = Number(li.dataset.id), off = filter?.voter === name;
+    filter = off ? null : { voter: name }; artist = null; opened = null;
+    draw();
+    off && $(`.song[data-id="${id}"]`) ? reach(id) : scrollTo(0, 0);
   }
   $("#found").addEventListener("click", (e) => {
     if (e.target.closest("#toChart")) return openArtist(filter.artist);
@@ -813,7 +823,8 @@
     since = q.get("since") === "none" ? null : T.years.includes(c) && c < year ? c : before(year);
     const known = (k) => (Engine.t2k.artists(T).has(k) ? k : null), only = known(q.get("only")), song = q.get("song");
     artist = known(q.get("artist"));
-    filter = only ? { artist: only } : song !== null && T.songs[song] ? { song: Number(song) } : null;
+    const p = kept.own?.T.people.find((x) => x.initials === q.get("voter"));
+    filter = p && votedBy(p.name).length ? { voter: p.name } : only ? { artist: only } : song !== null && T.songs[song] ? { song: Number(song) } : null;
   }
   (async () => {
     await Engine.t2k.ready();

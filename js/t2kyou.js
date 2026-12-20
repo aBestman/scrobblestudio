@@ -216,10 +216,10 @@ window.T2kYou = (() => {
       const bar = document.createElement("i");
       bar.className = "slider"; r.after(bar);
       const fade = () => {
-        const all = r.scrollHeight, seen = r.clientHeight, long = all > seen + 4, h = Math.max(24, (seen * seen) / all);
+        const all = r.scrollHeight, seen = r.clientHeight, long = all > seen + 4, END = 14, way = seen - 2 * END, h = Math.max(20, (way * seen) / all);      // END: clear of the box's round corners
         r.classList.toggle("fades", long && r.scrollTop + seen < all - 4);
         bar.hidden = !long;
-        if (long) { bar.style.height = h + "px"; bar.style.top = r.offsetTop + "px"; bar.style.translate = `0 ${Math.max(0, Math.min(1, r.scrollTop / (all - seen))) * (seen - h)}px`; }
+        if (long) { bar.style.height = h + "px"; bar.style.top = r.offsetTop + END + "px"; bar.style.translate = `0 ${Math.max(0, Math.min(1, r.scrollTop / (all - seen))) * (way - h)}px`; }
       };
       r.addEventListener("scroll", fade, { passive: true }); new ResizeObserver(fade).observe(r);
       if (r.scrollHeight > r.clientHeight + 4) r.classList.add("long");

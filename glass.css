@@ -246,6 +246,7 @@ button, select { font: inherit; color: inherit; }
 .tabs svg { flex: none; width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .thumb { position: absolute; left: 5px; top: 5px; bottom: 5px; width: calc(25% - 2.5px); border-radius: 25px; border: 1px solid rgba(255, 255, 255, .34); background: rgba(255, 255, 255, .17); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4); transition: translate .3s cubic-bezier(.2, .7, .3, 1); }
 .float { position: fixed; z-index: 4; pointer-events: none; justify-content: flex-end; left: max(16px, calc(50% - 360px)); right: max(16px, calc(50% - 360px)); bottom: calc(20px + var(--foot, 0px) + env(safe-area-inset-bottom)); display: flex; gap: 10px; }
+.two .float { left: calc(50% - min(200px, 50vw - 12px)); right: max(12px, calc(50% - 360px)); }      /* in line with the tabs */
 .float > * { pointer-events: auto; flex: none; }
 /* what's playing on Spotify */
 .float .np { flex: 0 1 auto; min-width: 0; max-width: 340px; margin-right: auto; height: 52px; border-radius: 26px; display: flex; overflow: hidden; }

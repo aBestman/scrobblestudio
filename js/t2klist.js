@@ -415,7 +415,8 @@
       const last = n ? null : all.map((s) => elsewhere(s, yi)).sort((x, y) => x.later - y.later || (x.later ? x.i - y.i : y.i - x.i))[0];
       return `<div role="option" class="hit person${n ? "" : " no"}" data-key="${esc(a.key)}"><span class="ic">${icon(PERSON)}</span><span class="tx"><b>${esc(a.name)}</b><small>${n ? `${n} ${n === 1 ? "song" : "songs"} in ${year}` : `Not in the ${year} list`}</small></span>${last ? away(last) : ""}</div>`;
     });
-    const songs = r.songs.map(({ id }) => {
+    const inList = ({ id }) => Boolean(T.songs[id].p[yi]);      // songs that aren't in this edition come last
+    const songs = [...r.songs.filter(inList), ...r.songs.filter((x) => !inList(x))].map(({ id }) => {
       const s = T.songs[id], p = s.p[yi];
       return `<div role="option" class="hit${p ? "" : " no"}" data-song="${id}"><span class="ic">${p || "–"}</span><span class="tx"><b>${esc(s.t)}</b><small>${esc(s.a)}</small></span>${p ? "" : away(elsewhere(s, yi))}</div>`;
     });

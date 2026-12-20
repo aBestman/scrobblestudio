@@ -33,6 +33,7 @@
     <div class="hits" id="hits" role="listbox" aria-label="Search results" hidden></div>
   </div>
 
+  <div class="page" id="page">
   <header class="mast">
     <button type="button" class="back" id="back" hidden>Top 2000</button>
     <h1 id="title">Top 2000</h1>
@@ -44,7 +45,14 @@
     <div class="songs" id="songs"></div>
     <p class="problem" id="problem" role="alert" hidden></p>
   </main>
+  </div>
 
+  <!-- Pinned at the bottom: the Top 2000 or your own list; swiping sideways does the same. Only there when there is an own list. -->
+  <div class="tabs glass" id="tabs" role="tablist" aria-label="Lists" hidden>
+    <i class="thumb" id="thumb"></i>
+    <button type="button" role="tab" data-list="t2k" aria-selected="true" aria-controls="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg><span>Top 2000</span></button>
+    <button type="button" role="tab" data-list="own" aria-selected="false" aria-controls="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 19.5a6.5 6.5 0 0 1 13 0M15.5 4.8a3.5 3.5 0 0 1 0 6.4M18 14a6.5 6.5 0 0 1 3.5 5.5"/></svg><span id="ownName"></span></button>
+  </div>
   <div class="float">
   <button type="button" class="top glass" id="top" aria-label="Back to the top" title="Back to the top" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></button>

@@ -117,6 +117,10 @@ The redesign and its fixes are built next to the live app, not in it:
   25 Dec 00:00 to 31 Dec 24:00, 168 hours each; NPO has none for 2020 and 2010). Every year again: they aren't in NPO's spreadsheet.
 - **Live button** (top2000.html) only shows during the broadcast. On localhost:8766 it's pretended to be 28 Dec 14:30;
   `?now=2026-12-30T08:15` = another moment, `?now=real` = the real time. Anywhere else it's always the real time.
+- **Two lists** (top2000.html): tabs at the bottom or swiping; `?list=own` is your own list, made by `Engine.t2k.own()` in
+  the same shape as the Top 2000 (most votes first; the edition of a year counts all votes up to that year). For now it
+  reads `data/own-test.json`, only on localhost:8766: `{ name, lists: [{ year, tracks: [[artist, title], ...] }] }`, no
+  names of voters. **Never commit that file** (the repo is public; it's in .git/info/exclude). Without it there are no tabs.
 - **Release**: merge `dev` into `main`, run the smoke test, then step 4 above.
 
 ### Conventions on the pages

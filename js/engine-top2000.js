@@ -24,7 +24,7 @@
             for (const s of songs) if (s.p[yi]) list[s.p[yi] - 1] = s.id;
             return list;
           });
-          return (T2K.data = { years: d.years, songs, byYear, hours: d.hours || {} });   // hours: see top2000.json in DEVELOPING.md
+          return (T2K.data = { name: "Top 2000", size: 2000, jump: 250, years: d.years, songs, byYear, hours: d.hours || {} });   // hours: see top2000.json in DEVELOPING.md
         })
         .catch((e) => { T2K.loading = null; throw new Error("Couldn't load the Top 2000 lists (" + e.message + ")."); });
     }
@@ -157,9 +157,11 @@
   // Labels per song per edition, always compared with the edition before it (so they mean the same thing
   // whatever you compare with). A song can have several. Not given in the first edition (1999).
   const T2K_LABELS = ["new", "back", "comeback", "out", "record", "top10", "top100", "climber", "crash", "rising", "falling", "evergreen", "fresh"];
-  function t2kLabels(s, yi) {
+  // T: the Top 2000, or a list made by ownList() below: there "big" is an eighth of the list too, and with only a few
+  // editions "record" and "in every edition" would be on nearly every song, so they're left out.
+  function t2kLabels(s, yi, T = T2K.data) {
     if (yi <= 0) return [];
-    const p = s.p, now = p[yi], was = p[yi - 1], year = T2K.data.years[yi], L = [];
+    const p = s.p, now = p[yi], was = p[yi - 1], year = T.years[yi], young = T.years.length < 5, L = [];
     if (!now) return was ? ["out"] : [];
     const before = p.slice(0, yi).filter(Boolean);
     if (!before.length) L.push("new");
@@ -167,17 +169,17 @@
       let last = yi - 1; while (!p[last]) last--;
       L.push(yi - last - 1 >= 5 ? "comeback" : "back");          // away 5+ editions = comeback, else "back"
     }
-    if (before.length && now < Math.min(...before)) L.push("record");
+    if (!young && before.length && now < Math.min(...before)) L.push("record");
     if (now <= 10 && !before.some((x) => x <= 10)) L.push("top10");
     else if (now <= 100 && !before.some((x) => x <= 100)) L.push("top100");
-    if (was && was - now >= 250) L.push("climber");
-    if (was && now - was >= 250) L.push("crash");
+    if (was && was - now >= T.jump) L.push("climber");
+    if (was && now - was >= T.jump) L.push("crash");
     const r = yi >= 3 ? p.slice(yi - 3, yi + 1) : [];
     if (r.length === 4 && r.every(Boolean)) {
       if (r[0] > r[1] && r[1] > r[2] && r[2] > r[3]) L.push("rising");
       if (r[0] < r[1] && r[1] < r[2] && r[2] < r[3]) L.push("falling");
     }
-    if (p.slice(0, yi + 1).every(Boolean)) L.push("evergreen");
+    if (!young && p.slice(0, yi + 1).every(Boolean)) L.push("evergreen");
     if (s.y && s.y >= year - 1) L.push("fresh");
     return L;
   }
@@ -308,8 +310,7 @@
       plays: mine ? mine.plays : 0, key: mine ? mine.top : null };
   }
   // Every artist in the lists: key (folded name) -> { key, name, songs }. Duets count for both.
-  function t2kArtists() {
-    const T = T2K.data;
+  function t2kArtists(T = T2K.data) {
     if (!T.artists) {
       T.artists = new Map();
       for (const s of T.songs) for (const k of t2kWho(s.a)) {
@@ -324,11 +325,11 @@
   }
   // /api/t2k/suggest?q=...: artists and songs (over all editions) for the search box. Artists: every word in
   // the name, names starting with it first, then most Top 2000 songs. Songs: every word in title + artist.
-  async function t2kSuggest(q) {
-    const T = await loadT2k();
-    const words = fold(q.get("q") || "").split(" ").filter(Boolean);
+  const t2kSuggest = async (q) => suggestIn(q.get("q"), await loadT2k());
+  function suggestIn(text, T) {
+    const words = fold(text || "").split(" ").filter(Boolean);
     if (!words.length) return { artists: [], songs: [] };
-    t2kArtists();
+    t2kArtists(T);
     const qs = words.join(" ");
     const artists = [...T.artists.values()].filter((e) => words.every((w) => e.key.includes(w)))
       .sort((a, b) => (b.key.startsWith(qs) - a.key.startsWith(qs)) || b.songs - a.songs).slice(0, 6)
@@ -338,6 +339,33 @@
       .sort((a, b) => (fold(b.t).startsWith(qs) - fold(a.t).startsWith(qs)) || best(a) - best(b)).slice(0, 8)
       .map((s) => ({ id: s.id, title: s.t, artist: s.a, best: best(s) }));
     return { artists, songs };
+  }
+
+  // Your own list from vote lists, in the same shape as the Top 2000 (data()), so a page can show either one.
+  // { name, lists: [{ year, tracks: [[artist, title], …] }] }: one vote per song per list. The edition of a year counts all
+  // votes up to and including that year. Most votes first; equal votes like ballot() in engine-friends.js: the order of
+  // that year's Top 2000, then the best position ever, then the title.
+  function ownList({ name, lists }) {
+    const R = T2K.data, ix = t2kIndex(), years = [...new Set(lists.map((l) => l.year))].sort((a, b) => a - b), byKey = new Map();
+    for (const l of lists) {
+      const seen = new Set();
+      for (const [a, t] of l.tracks) {
+        const hit = findTyped(ix, a, t), key = hit ? hit.id : foldArtist(a) + "|" + titleKeys(t)[0];
+        if (seen.has(key)) continue;
+        seen.add(key);
+        if (!byKey.has(key)) byKey.set(key, { a: hit ? hit.a : a, t: hit ? hit.t : t, y: hit ? hit.y : null, real: hit, votes: years.map(() => 0) });
+        years.forEach((y, yi) => { if (l.year <= y) byKey.get(key).votes[yi]++; });
+      }
+    }
+    const songs = [...byKey.values()].map((s, id) => ({ id, a: s.a, t: s.t, y: s.y, p: years.map(() => 0), find: fold(s.t + " " + s.a), votes: s.votes, real: s.real }));
+    const byYear = years.map((y, yi) => {
+      const ri = R.years.findLastIndex((x) => x <= y), now = (s) => (s.real ? s.real.p[ri] || 1e5 : 1e6), best = (s) => (s.real ? Math.min(...s.real.p.filter(Boolean)) : 1e6);
+      const list = songs.filter((s) => s.votes[yi]).sort((a, b) => b.votes[yi] - a.votes[yi] || now(a) - now(b) || best(a) - best(b) || a.t.localeCompare(b.t));
+      list.forEach((s, i) => (s.p[yi] = i + 1));
+      return list.map((s) => s.id);
+    });
+    const size = Math.max(...byYear.map((l) => l.length));
+    return { name, size, jump: Math.round(size / 8), years, songs, byYear, hours: {} };
   }
 
   // data/top2000_stats.json: NPO's top 10 per municipality and per age group, per edition, with the song ids of
@@ -394,6 +422,8 @@
     ofArtist: (artist) => (T2K.data ? t2kOfArtist(artist) : null),
     pair,                                                      // (artist, title) -> { t2k, key, plays }
     labels: t2kLabels,                                         // (song from data(), edition index) -> ["record", …]
+    own: ownList,                                              // vote lists -> the same shape as data(); labels, artists and suggest take it as last argument
+    suggest: suggestIn,                                        // (text, list) -> { artists, songs }
     who: t2kWho, artists: t2kArtists,                          // "Queen & David Bowie" -> ["queen", "david bowie"]; key -> { name, songs }
     data: () => T2K.data,                                      // { years, songs: [{ a, t, y, p: [position per edition] }] } once loaded
   };

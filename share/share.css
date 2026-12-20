@@ -534,10 +534,8 @@ h2 small { font-size: 12px; text-transform: none; letter-spacing: 0; font-weight
 .sp-dlg { width: min(460px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--text); }
 .sp-dlg::backdrop { background: rgba(0, 0, 0, .6); }
 .sp-body { padding: 18px; display: grid; gap: 10px; }
-.sp-body p, .sp-body ol { margin: 0; }
-.sp-body ol { padding-left: 18px; display: grid; gap: 4px; }
+.sp-body p { margin: 0; }
 .sp-body a { color: #1db954; }
-.sp-uri { display: block; margin-top: 3px; padding: 4px 6px; border-radius: 6px; background: var(--bg2); font-size: 12px; overflow-wrap: anywhere; user-select: all; color: var(--text); }
 #spKey { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg2); font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
 .sp-body .err { color: var(--accent2); min-height: 0; }
 .sp-body .err:empty { display: none; }

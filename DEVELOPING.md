@@ -119,8 +119,8 @@ The redesign and its fixes are built next to the live app, not in it:
   `?now=2026-12-30T08:15` = another moment, `?now=real` = the real time. Anywhere else it's always the real time.
 - **Two lists** (top2000.html): tabs at the bottom or swiping; `?list=own` is your own list, made by `Engine.t2k.own()` in
   the same shape as the Top 2000 (most votes first; the edition of a year counts all votes up to that year). For now it
-  reads `data/own-test.json`, only on localhost:8766: `{ name, lists: [{ year, tracks: [[artist, title], ...] }] }`, no
-  names of voters. **Never commit that file** (the repo is public; it's in .git/info/exclude). Without it there are no tabs.
+  reads `data/own-test.json`, only on localhost:8766: `{ name, people: [names], lists: [{ who, year, tracks: [[artist, title], ...] }] }`, with the
+  names of voters in it. **Never commit that file** (the repo is public; it's in .git/info/exclude). Without it there are no tabs.
 - **Release**: merge `dev` into `main`, run the smoke test, then step 4 above.
 
 ### Conventions on the pages

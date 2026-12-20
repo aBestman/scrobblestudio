@@ -31,6 +31,8 @@
   let T = null, year = null, since = null, artist = null, filter = null;      // since: an edition before `year`, or null = no changes; artist: key or null = the whole list;
                                                                 // filter: { artist: key } or { song: id } chosen in the search box, or null
   let perArtist = null, home = null;                            // see songsOf() and leave()
+  let kind = "t2k";                                             // which of the two lists; `kept` has what was on screen of the other (see "two lists")
+  const kept = {};
   const before = (y) => T.years[T.years.indexOf(y) - 1] ?? null;
 
   // ---------------------------------------------------------------- one song
@@ -54,21 +56,35 @@
     if (later) for (i = yi + 1; !s.p[i]; ) i++;
     return { i, later, year: T.years[i], pos: s.p[i] };
   }
+  // Top 2000: who of your own list voted for this song, as circles with the number of votes each gave it.
+  const votersOf = (id) => (kind === "t2k" && kept.own?.T.voters.get(id)) || null;
+  const circles = (id) => {
+    const v = votersOf(id);
+    return v ? `<button type="button" class="dots" data-voters aria-label="${esc("Votes from " + names(v))}">${v.map((p) => `<span class="dot" style="--c:${p.color}">${esc(p.initials)}<sup>${p.years.length}</sup></span>`).join("")}</button>` : "";
+  };
+  const names = (v) => v.map((p) => `${p.name} (${p.years.join(", ")})`).join(", ");
+  // Your own list: where the song is in the Top 2000 of that year, or null.
+  const there = (s, yi) => {
+    if (kind !== "own" || !s.real) return null;
+    const R = kept.t2k.T, i = R.years.indexOf(T.years[yi]);
+    return i >= 0 && s.real.p[i] ? { id: s.real.id, year: R.years[i], pos: s.real.p[i] } : null;
+  };
   function absent(id, yi) {
     const s = T.songs[id], e = elsewhere(s, yi);
-    return `<li class="song absent" data-id="${id}"><span class="pos">–</span>
+    return `<li class="song absent${votersOf(id) ? " voted" : ""}" data-id="${id}"><span class="pos">–</span>
       <div class="what"><h2><button type="button" class="open" aria-expanded="false">${esc(s.t)}</button></h2><p><span class="who">${esc(s.a)}</span>${s.y ? ` <span class="rel">${s.y}</span>` : ""}</p>
       <div class="note"><b>${e.later ? `Not yet in the ${T.years[yi]} list` : `No longer in the ${T.years[yi]} list`}</b>
-        <button type="button" class="go" data-go="${e.year}">${e.later ? "First" : "Last"} in ${e.year} at #${fmt(e.pos)}</button></div></div></li>`;
+        <button type="button" class="go" data-go="${e.year}">${e.later ? "First" : "Last"} in ${e.year} at #${fmt(e.pos)}</button></div>${circles(id)}</div></li>`;
   }
   function row(id, yi, ci) {
     const s = T.songs[id], c = change(s, yi, ci);
     // "New" / "Back" in the change column already says it, unless you compare with an older edition.
     const said = ci === yi - 1 ? [c.type] : [];
+    const nl = there(s, yi);
     const labels = Engine.t2k.labels(s, yi, T).filter((k) => LABEL[k] && !said.includes(k));
-    return `<li class="song${s.p[yi] ? "" : " out"}" data-id="${id}"><span class="pos">${s.p[yi] || s.p[ci]}</span>
+    return `<li class="song${s.p[yi] ? "" : " out"}${votersOf(id) ? " voted" : ""}" data-id="${id}"><span class="pos">${s.p[yi] || s.p[ci]}${nl ? `<button type="button" class="nl" data-top="${nl.id}" tabindex="-1" title="#${fmt(nl.pos)} in the Top 2000 of ${nl.year}" aria-label="Number ${nl.pos} in the Top 2000 of ${nl.year}: go there">#${fmt(nl.pos)}</button>` : ""}</span>
       <div class="what"><h2><button type="button" class="open" aria-expanded="false">${esc(s.t)}</button></h2><p><span class="who">${esc(s.a)}</span>${s.y ? ` <span class="rel">${s.y}</span>` : ""}</p>${labels.length
-        ? `<div class="labels">${labels.map((k) => `<button type="button" class="label" data-label="${k}" title="${LABEL[k][0]}">${NUM[k] ? `<span class="num" aria-hidden="true">${NUM[k]}</span>` : ""}${icon(LABEL[k][2])}<span class="name">${LABEL[k][0]}</span></button>`).join("")}</div>` : ""}</div>
+        ? `<div class="labels">${labels.map((k) => `<button type="button" class="label" data-label="${k}" title="${LABEL[k][0]}">${NUM[k] ? `<span class="num" aria-hidden="true">${NUM[k]}</span>` : ""}${icon(LABEL[k][2])}<span class="name">${LABEL[k][0]}</span></button>`).join("")}</div>` : ""}${circles(id)}</div>
       ${c.html}</li>`;
   }
 
@@ -131,11 +147,13 @@
       : `<button type="button" class="bubble" data-artist="${esc(k)}">${esc(keys.length > 1 ? names.get(k).name : s.a)}</button>`)).join(" ");
     more.offsetHeight;                                          // so that it unfolds instead of popping open
     li.classList.add("on");
+    li.querySelector(".nl")?.removeAttribute("tabindex");
     li.querySelector(".open").setAttribute("aria-expanded", true);
   }
   function fold(li, now) {
     const more = li.querySelector(".more");
     li.classList.remove("on");
+    li.querySelector(".nl")?.setAttribute("tabindex", -1);
     li.querySelector(".open").setAttribute("aria-expanded", false);
     li.querySelector(".who").textContent = T.songs[li.dataset.id].a;
     if (now) more.remove();
@@ -144,6 +162,10 @@
   $("#songs").addEventListener("click", (e) => {
     const go = e.target.closest("[data-go]");
     if (go) return goTo(Number(go.closest(".song").dataset.id), Number(go.dataset.go));
+    const nl = e.target.closest("[data-top]");
+    if (nl) return jump(Number(nl.dataset.top), nl.closest(".song"));
+    const v = e.target.closest("[data-voters]");
+    if (v) return say(`${esc(kept.own.T.name)} votes`, esc(names(votersOf(Number(v.closest(".song").dataset.id)))));
     const who = e.target.closest("[data-artist]");
     if (who) return openArtist(who.dataset.artist, who.closest(".song"));
     const b = e.target.closest(".open");
@@ -521,6 +543,9 @@
     if (y !== year) setYear(y);
     filter = null; artist = null; opened = id;
     draw();
+    reach(id);
+  }
+  function reach(id) {                                          // scroll to a song, just under the bar
     const li = $(`.song[data-id="${id}"]`), top = $("#bar").getBoundingClientRect().bottom + (document.body.classList.contains("timed") ? 62 : 14);
     scrollBy(0, li.getBoundingClientRect().top - top);
     hold(li, li.getBoundingClientRect().top > top + 2 ? li.getBoundingClientRect().top : top);
@@ -657,14 +682,15 @@
   // ---------------------------------------------------------------- two lists: the Top 2000 and your own
   // Not linked yet: each keeps its own edition, comparison, search, artist and place. The variables at the top are
   // the list on screen; `kept` has the other one. Switching isn't a step for the back button.
-  let kind = "t2k", busy = false;
-  const kept = {}, tabs = $("#tabs"), page = $("#page"), thumb = $("#thumb");
+  let busy = false;
+  const tabs = $("#tabs"), page = $("#page"), thumb = $("#thumb");
   const keep = () => { kept[kind] = { T, year, since, artist, filter, opened, perArtist, home, place: place() }; };
   const take = (k) => { kind = k; ({ T, year, since, artist, filter, opened, perArtist, home } = kept[k]); };
   function offer(list) {                                        // there is an own list: show the tabs
     const y = list.years.at(-1);
     kept.own = { T: list, year: y, since: list.years.at(-2) ?? null, artist: null, filter: null, opened: null, perArtist: null, home: null, place: null };
     $("#ownName").textContent = list.name;
+    kept.t2k = { T };
     tabs.hidden = false;
     document.body.classList.add("two");
   }
@@ -672,18 +698,21 @@
     for (const b of tabs.querySelectorAll("button")) b.setAttribute("aria-selected", b.dataset.list === kind);
     thumb.style.translate = kind === "own" ? "100%" : "0%";
   }
-  function swap(k) {
+  function swap(k, to) {                                        // to: a song in the other list, or nothing = where you were
     close(); $("#tip").hidden = true;
     keep(); take(k);
     history.scrollRestoration = "manual";
-    history.replaceState({}, "");
+    if (to) {
+      if (to.year !== year) setYear(to.year);
+      filter = null; artist = null; opened = to.id;
+    } else history.replaceState({}, "");
     draw(); mark();
-    putBack(kept[k].place);
+    to ? reach(to.id) : putBack(kept[k].place);
   }
   // The old list slides out, the new one in. `from`: how far your finger already moved it.
-  async function slide(k, from = 0) {
+  async function slide(k, from = 0, to = null) {
     if (busy || k === kind) return;
-    if (document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) { page.style.translate = ""; return swap(k); }
+    if (document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) { page.style.translate = ""; return swap(k, to); }
     busy = true;
     const way = k === "own" ? -1 : 1, w = innerWidth;
     thumb.style.transition = "";
@@ -693,11 +722,17 @@
     } catch {}
     page.style.translate = `${-way * w}px`;
     page.getAnimations().forEach((a) => a.cancel());
-    swap(k);
+    swap(k, to);
     const last = page.animate({ translate: [`${-way * w}px`, "0px"] }, { duration: 210, easing: "cubic-bezier(.2, .7, .3, 1)" });
     page.style.translate = "";
     try { await last.finished; } catch {}
     busy = false;
+  }
+  function jump(id, li) {                                       // from your own list to the same song in the Top 2000; back leads back here
+    if (busy) return;
+    const to = { id, year };
+    leave(li);
+    slide("t2k", 0, to);
   }
   tabs.addEventListener("click", (e) => {
     const k = e.target.closest("button")?.dataset.list;
@@ -752,7 +787,9 @@
     if (location.hostname !== "localhost" || location.port !== "8766") return;
     try {
       const r = await fetch("data/own-test.json");
-      if (r.ok) offer(Engine.t2k.own(await r.json()));
+      if (!r.ok) return;
+      const f = await r.json();
+      offer(Engine.t2k.own({ ...f, people: Engine.people(f.people) }));
     } catch (e) { console.warn("No own list: " + e.message); }
   }
 
@@ -777,10 +814,9 @@
     }
     history.scrollRestoration = "auto";
     simulate();
-    const wanted = new URLSearchParams(location.search).get("list") === "own";
-    if (wanted) await loadOwn();
+    year = T.years.at(-1); since = before(year);                // also when the address opens your own list
+    await loadOwn();                                            // first: the Top 2000 shows who voted
     readAddress();
     draw();
-    if (!wanted) loadOwn();                                     // the tabs come a moment later; the Top 2000 doesn't wait for them
   })();
 })();

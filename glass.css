@@ -123,8 +123,19 @@ button, select { font: inherit; color: inherit; }
 .label svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .label:active { background: rgba(255, 255, 255, .24); }
 
+/* a song somebody of your own list voted for: the only rows with a colour, and who they are (tap: names and years) */
+.song.voted { border-color: rgba(255, 70, 76, .75); background: rgba(92, 16, 20, .62); }
+.dots { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 9px 8px; margin: 13px -56px 0 -1px; padding: 0; border: 0; background: none; cursor: pointer; }
+.dots::after { content: ""; position: absolute; inset: -8px; }
+.dot { position: relative; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .38); background: var(--c); background: oklch(from var(--c) .48 calc(c * .62) h); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4); font-size: 13px; font-weight: 700; }
+.dot sup { position: absolute; right: -7px; top: -7px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--white); color: var(--black); font: 800 11.5px/18px var(--num); text-align: center; }
+/* your own list: the place in the Top 2000 under its own; a button once the song is open */
+.nl { display: block; width: 100%; margin: 7px 0 0; padding: 0; border: 0; background: none; color: var(--soft); font: 600 14px/1.2 var(--num); font-variant-numeric: tabular-nums; pointer-events: none; }
+.on .nl { position: relative; z-index: 1; pointer-events: auto; cursor: pointer; min-height: 34px; border: 1px solid rgba(255, 255, 255, .34); border-radius: 17px; background: linear-gradient(rgba(255, 255, 255, .17), rgba(255, 255, 255, .07)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .34); color: var(--white); }
+.on .nl::after { content: ""; position: absolute; inset: -5px 0; } .on .nl:active { background: rgba(255, 255, 255, .3); }
+
 /* a song opened: its position over the years */
-.song.on { background: rgba(14, 14, 16, .8); }
+.song.on { background: rgba(14, 14, 16, .8); } .song.voted.on { background: rgba(48, 12, 15, .86); }
 .more { grid-column: 1 / -1; display: grid; grid-template-rows: 0fr; transition: grid-template-rows .22s ease-out; }
 .song.on .more { grid-template-rows: 1fr; }
 .more > div { overflow: hidden; min-height: 0; }

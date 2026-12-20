@@ -28,6 +28,13 @@
     return out;
   }
 
+  // All names -> the same circle everywhere: { name, initials, color }.
+  const peopleOf = (all) => {
+    const names = [...all].sort((a, b) => a.localeCompare(b)), ini = initials(names);
+    return names.map((name, i) => ({ name, initials: ini.get(name), color: PALETTE[i % PALETTE.length] }));
+  };
+  Engine.people = peopleOf;
+
   // ------------------------------------------------------------------ the vote lists, per person per edition
   // Each song once: its Top 2000 song when it was ever in it ("t<id>"), else artist + title written plainly.
   const plain = (s) => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
@@ -39,9 +46,7 @@
     if (cache.src && cache.src.updated === src.updated && cache.rows === Engine.E.rows) return cache.v;
     await Engine.t2k?.ready();
     const pair = Engine.t2k?.pair;
-    const names = src.people.map((p) => p.name).sort((a, b) => a.localeCompare(b));
-    const ini = initials(names);
-    const people = names.map((name, i) => ({ name, initials: ini.get(name), color: PALETTE[i % PALETTE.length] }));
+    const people = peopleOf(src.people.map((p) => p.name));
     const byId = new Map(src.people.map((p) => [p.id, p.name]));
     const songs = new Map();                                       // song id -> { id, artist, title, t2k, key, plays, typed }
     const lists = new Map();                                       // "name|year" -> [{ song, free }]

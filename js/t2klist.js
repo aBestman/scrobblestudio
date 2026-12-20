@@ -813,7 +813,7 @@
     $("#extra").hidden = !v;
     mark();
     if (!v) return;
-    T2kYou.show(v, { lists, open: visit });
+    T2kYou.show(v, { lists, open: visit, say });
     document.title = `${v === "you" ? "Stats" : "Story"} · Scrobble Studio`;
     history.replaceState(history.state, "", `${location.pathname}?list=${v}`);
     scrollTo(0, 0);

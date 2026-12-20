@@ -259,7 +259,7 @@ window.T2kLink = (() => {
     }
     return null;
   }
-  // The setting "Play songs when I open them" (off unless you turn it on): only for a song you tap in the list yourself. A
+  // The setting "Play songs when I tap them" (off unless you turn it on): only for a song you tap in the list yourself. A
   // moment later, so opening and closing it quickly plays nothing. Each problem is told once, not at every song.
   const AUTO = "t2k-play-open", told = new Set();
   let turn = 0;                                                 // the last song asked for wins

@@ -1,7 +1,7 @@
 // The tabs "Stats" (you) and "Story" of top2000.html: one voter of your own list, compared with both lists and the other voters.
 //   facts(me)  everything we know, worked out once per voter; both tabs only show it
 //   STATS      the panes of "Stats", from top to bottom: (facts) -> html, or "" to leave it out
-//   STORY      the cards of "Story": (facts, fresh) -> { title, value, unit, text, list, all, song } or null to leave it out
+//   STORY      the cards of "Story": (facts, fresh) -> { title, value, unit, text, list, all, song } (the last one: sum, art) or null to leave it out
 // A new statistic = a value in facts() and one entry in either array. t2klist.js calls show() and hide().
 window.T2kYou = (() => {
   const $ = (s) => document.querySelector(s);
@@ -47,8 +47,10 @@ window.T2kYou = (() => {
     const step = (s) => (nl(s) && was(s) ? was(s) - nl(s) : 0);
     const sum = (list, way) => list.reduce((n, s) => n + Math.max(0, way * step(s)), 0);
     const count = (s) => by(s, who.name).years.length, rank = (s) => nl(s) || 1e5;
+    // What is about the Top 2000 of this year only counts the votes of this year, for you and for the others.
+    const now = (list, name) => list.filter((s) => by(s, name).years.includes(year)), fresh = now(mine, who.name), voted = all.filter((s) => s.by.some((b) => b.years.includes(year)));
     const more = () => {
-      const group = voters(O), lists = group.map((p) => of(p.name)), mean = (way) => lists.reduce((n, l) => n + sum(l, way), 0) / group.length;
+      const group = voters(O), lists = group.map((p) => now(of(p.name), p.name)).filter((l) => l.length), mean = (way) => lists.reduce((n, l) => n + sum(l, way), 0) / Math.max(1, lists.length);
       const most = Math.max(0, ...mine.map(count)), dated = mine.filter((s) => s.y), dv = dated.reduce((n, s) => n + count(s), 0);
       const perDecade = new Map();
       for (const s of dated) { const d = Math.floor(s.y / 10) * 10; perDecade.set(d, (perDecade.get(d) || 0) + count(s)); }
@@ -56,14 +58,15 @@ window.T2kYou = (() => {
       return {
         group: group.length, step, count, rank, high,
         first: mine.filter((s) => count(s) === most).sort((a, b) => rank(a) - rank(b)),
-        up: mine.filter((s) => step(s) > 0).sort((a, b) => step(b) - step(a)), down: mine.filter((s) => step(s) < 0).sort((a, b) => step(a) - step(b)),
-        won: sum(mine, 1), lost: sum(mine, -1), meanWon: mean(1), meanLost: mean(-1),
-        gone: mine.filter((s) => s.real && !nl(s)).sort((a, b) => high(a).pos - high(b).pos),
+        up: fresh.filter((s) => step(s) > 0).sort((a, b) => step(b) - step(a)), down: fresh.filter((s) => step(s) < 0).sort((a, b) => step(a) - step(b)),
+        won: sum(fresh, 1), lost: sum(fresh, -1), meanWon: mean(1), meanLost: mean(-1),
+        fresh, made: fresh.filter(nl).sort((a, b) => nl(a) - nl(b)), groupMade: voted.filter(nl).length / Math.max(1, voted.length),
+        gone: fresh.filter((s) => s.real && !nl(s)).sort((a, b) => high(a).pos - high(b).pos),
         own: mine.filter((s) => s.by.length === 1 && !nl(s)).sort((a, b) => count(b) - count(a) || a.a.localeCompare(b.a)),
         age: dv ? Math.round(dated.reduce((n, s) => n + s.y * count(s), 0) / dv) : null, dated,
         fav: [...perDecade].sort((a, b) => b[1] - a[1])[0] || null,
         shared: [...all].sort((a, b) => b.by.length - a.by.length || rank(a) - rank(b) || a.p[oi] - b.p[oi]),
-        best: (name) => of(name).sort((a, b) => rank(a) - rank(b))[0] || null,
+        best: (name) => of(name).sort((a, b) => rank(a) - rank(b)),
       };
     };
     const f = {
@@ -129,8 +132,9 @@ window.T2kYou = (() => {
     (f, fresh) => ({ title: "Votes", value: fmt(f.votes), unit: `in ${many(f.years.length, "year")}`, text: `For ${many(f.mine.length, "song")}. ${f.first.length === 1 ? "Your number one:" : `${f.first.length} of them share your first place:`}`,
       list: f.first.map(at(f)), song: fresh(f.first) }),
     (f, fresh) => {
-      const a = Math.round(f.share.you * 100), b = Math.round(f.share.all * 100);
-      return { title: "Trendy", value: `${a}%`, text: `of your songs made it to the list. This is ${a === b ? "exactly" : diff(a, b)} the group's ${b}%.`, song: fresh(f.listed) };
+      if (!f.fresh.length) return null;
+      const a = Math.round((f.made.length / f.fresh.length) * 100), b = Math.round(f.groupMade * 100);
+      return { title: "Trendy", value: `${a}%`, text: `of your ${f.year} songs made it to the list. This is ${a === b ? "exactly" : diff(a, b)} the group's ${b}%.`, song: fresh(f.made) };
     },
     (f) => f.up.length > 0 && { title: "Rise and Shine", value: fmt(f.won), text: `places gained by ${many(f.up.length, "song")}, by your contribution. The group average is ${fmt(Math.round(f.meanWon))}.`,
       list: f.up.map((s) => [s, signed(f.step(s))]), song: f.up[0] },
@@ -150,13 +154,18 @@ window.T2kYou = (() => {
     (f) => { const s = f.shared[0]; return s.by.length > 1 && { title: esc(s.t), value: `${s.by.length}/${f.group}`, text: "of you voted for this song at some point, a classic!",
       list: f.shared.slice(0, 5).map((x) => [x, `${x.by.length}/${f.group}`]), all: true, song: s }; },
     (f, fresh) => { const o = f.others[0]; return o?.shared.length > 0 && { title: "Musical Match", value: esc(o.name), text: `${many(o.shared.length, "song")} in common, the closest match.`, list: ranked(f, o.shared).map(at(f)), song: fresh(o.shared, true) }; },
-    (f) => { const o = f.others.at(-1); return f.others.length > 1 && { title: "A matter of taste", value: esc(o.name), text: `You guys have ${o.shared.length ? "almost " : ""}nothing in common! But I'm sure you know this favorite of theirs!`, song: f.best(o.name) }; },
+    (f, fresh) => { const o = f.others.at(-1); return f.others.length > 1 && { title: "A matter of taste", value: esc(o.name), text: `You guys have ${o.shared.length ? "almost " : ""}nothing in common! But I'm sure you know this favorite of theirs!`, song: fresh(f.best(o.name)) }; },
+    // The last one: everything in short, over the cover of your number one.
+    (f) => ({ title: "Your story in short", value: esc(f.who.name), art: f.first[0], sum: [
+      ["Votes", fmt(f.votes)], f.fresh.length && ["Made the Top 2000", `${f.made.length} of ${f.fresh.length}`], ["Places gained", fmt(f.won)], ["Places lost", fmt(f.lost)],
+      f.age && ["Musical age", String(new Date().getFullYear() - f.age)], ["Only you chose", many(f.own.length, "song")], f.others[0]?.shared.length && ["Musical match", esc(f.others[0].name)]].filter(Boolean) }),
   ];
   function pages(f) {
     const played = new Set();
     const fresh = (list, any) => { const l = list.filter((s) => !played.has(s.id)), from = l.length ? l : list; return from[any ? Math.floor(Math.random() * from.length) : 0] || null; };
     return STORY.map((p) => { const c = p(f, fresh); if (c?.song) played.add(c.song.id); return c; }).filter(Boolean);
   }
+  const SHARE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8M5 12.5v7h14v-7"/></svg>`;
   const sound = () => localStorage.getItem(SOUND) !== "0";
   let told = {};                                                // the story you're in: its facts, cards (chance picks their songs only once) and where you are
   function drawStory() {
@@ -166,7 +175,7 @@ window.T2kYou = (() => {
     const big = (t, unit) => `<h2 style="--len:${Math.max(String(t).replace(/&[^;]+;/g, "x").length, 3)}"><span class="fit">${t}</span>${unit ? ` <small>${unit}</small>` : ""}</h2>`;
     const cover = `<section class="leaf cover"><div><p>${who ? esc(hooks.lists().own.name) : "Story"}</p>${big(who ? esc(who.name) : "Who?")}${picker(who)}
       ${!who ? "" : on ? `<label class="switch"><span>Autoplay Spotify</span><input type="checkbox" role="switch" id="along"${sound() ? " checked" : ""}></label>` : `<button type="button" class="do" id="joinSp">Connect Spotify</button><small class="hint">to hear your songs along the way</small>`}</div>${who ? `<i class="swipe" aria-hidden="true"></i>` : ""}</section>`;
-    const leaf = ({ title, value, unit, text, list, all, song: s }) => `<section class="leaf"><div><p class="name">${title}</p>${big(value, unit)}<p class="say">${text}</p>${list ? `<div class="slab"><ul class="rows${all ? " all" : ""}"${all ? "" : ' tabindex="0"'}>${list.map(([x, r]) => `<li><button type="button" class="srow${x === s ? " on" : ""}" data-own="${x.id}"><span><b>${esc(x.t)}</b> <small>${esc(x.a)}</small></span><em>${r}</em></button></li>`).join("")}</ul></div>` : ""}${s ? `<div class="tune" data-tune="${s.id}"><button type="button" class="play" data-play aria-label="Play ${esc(s.t)} on Spotify"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10l8-5z"/></svg></button><button type="button" class="srow" data-own="${s.id}"><span><b>${esc(s.t)}</b><small>${esc(s.a)}</small></span></button></div>` : ""}</div></section>`;
+    const leaf = ({ title, value, unit, text, list, all, sum, art, song: s }) => `<section class="leaf"${s || art ? ` data-cover="${(s || art).id}"` : ""}><div><p class="name"><span>${title}</span>${sum ? "" : `<button type="button" class="share" data-share aria-label="Share this page as an image" title="Share as an image">${SHARE}</button>`}</p>${big(value, unit)}${text ? `<p class="say">${text}</p>` : ""}${sum ? `<div class="slab"><ul class="rows sum" tabindex="0">${sum.map(([k, v]) => `<li><span>${k}</span><em>${v}</em></li>`).join("")}</ul></div><div class="end"><button type="button" class="do" data-share>${SHARE}Share</button><button type="button" class="small" data-again>Start again</button></div>` : ""}${list ? `<div class="slab"><ul class="rows${all ? " all" : ""}"${all ? "" : ' tabindex="0"'}>${list.map(([x, r]) => `<li><button type="button" class="srow${x === s ? " on" : ""}" data-own="${x.id}"><span><b>${esc(x.t)}</b> <small>${esc(x.a)}</small></span><em>${r}</em></button></li>`).join("")}</ul></div>` : ""}${s ? `<div class="tune" data-tune="${s.id}"><button type="button" class="play" data-play aria-label="Play ${esc(s.t)} on Spotify"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10l8-5z"/></svg></button><button type="button" class="srow" data-own="${s.id}"><span><b>${esc(s.t)}</b><small>${esc(s.a)}</small></span></button></div>` : ""}</div></section>`;
     $("#extra").innerHTML = `<div class="story${on ? " dressed" : ""}" id="leaves" tabindex="0" aria-label="Story, swipe up for the next page">${cover}${list.map(leaf).join("")}</div>${list.length ? `<div class="dotsv" aria-hidden="true">${"<i></i>".repeat(list.length + 1)}</div>` : ""}`;
     seen?.disconnect();
     const leaves = [...document.querySelectorAll(".leaf")], dots = [...document.querySelectorAll(".dotsv i")];
@@ -196,12 +205,12 @@ window.T2kYou = (() => {
 
   // The cover of the album behind the lower part of a card, once it has arrived.
   async function dress(leaf) {
-    const tune = leaf.querySelector("[data-tune]");
-    if (!tune || leaf.dataset.dress) return;
+    if (!leaf.dataset.cover || leaf.dataset.dress) return;
     leaf.dataset.dress = "1";
-    const url = await T2kLink.sleeve(song(tune.dataset.tune));
+    const url = await T2kLink.sleeve(song(leaf.dataset.cover));
     if (!url) { delete leaf.dataset.dress; return; }
     const img = new Image();
+    img.crossOrigin = "anonymous";                              // so that it may go in the image you share
     img.alt = ""; img.src = url;
     try { await img.decode(); } catch { return; }
     if (!leaf.isConnected) return;
@@ -209,6 +218,99 @@ window.T2kYou = (() => {
     box.className = "sleeve";
     box.append(img);
     leaf.prepend(box);
+  }
+
+  // ---------------------------------------------------------------- a card as an image (1080 × 1920), for WhatsApp
+  // Drawn from what's on the card, without the buttons. A list: its first five. KEEP IN STEP with .sleeve in glass.css.
+  const VEIL = [[0, 0], [.14, .1], [.32, .38], [.52, .76], [.72, 1]], DARK = [[0, .3], [.35, .4], [.55, .6], [.74, .84], [.88, .96], [1, 1]];
+  function picture(leaf) {
+    const W = 412, H = 732.44, L = 26, R = W - L, c = document.createElement("canvas"), g = c.getContext("2d");
+    c.width = 1080; c.height = 1920; g.scale(1080 / W, 1080 / W);
+    const css = getComputedStyle(leaf), clear = css.backgroundColor === "rgba(0, 0, 0, 0)", ink = css.color, white = ink === "rgb(10, 10, 11)";
+    const tones = (grad, list, rgb) => { for (const [at, a] of list) grad.addColorStop(at, `rgba(${rgb}, ${a})`); return grad; };
+    g.fillStyle = clear ? "#0a0a0b" : css.backgroundColor; g.fillRect(0, 0, W, H);
+    const img = leaf.querySelector(".sleeve img");
+    if (img) {
+      const o = document.createElement("canvas"), h = H * .84, side = Math.max(W, h), x = o.getContext("2d");
+      o.width = W * 3; o.height = h * 3; x.scale(3, 3);
+      x.drawImage(img, (W - side) / 2, (h - side) / 2, side, side);
+      x.fillStyle = tones(x.createLinearGradient(0, 0, 0, h), DARK, "6, 6, 7"); x.fillRect(0, 0, W, h);
+      x.globalCompositeOperation = "destination-in";
+      x.fillStyle = tones(x.createLinearGradient(0, 0, 0, h), VEIL, "0, 0, 0"); x.fillRect(0, 0, W, h);
+      g.drawImage(o, 0, H - h, W, h);
+    }
+    const FACE = getComputedStyle(document.body).fontFamily, font = (size, weight) => (g.font = `${weight} ${size}px ${FACE}`), wide = (t) => g.measureText(t).width;
+    const put = (t, x, y, align = "left", color = ink) => { g.textAlign = align; g.fillStyle = color; g.fillText(t, x, y); };
+    const clip = (t, w) => { if (wide(t) <= w) return t; while (t && wide(t + "…") > w) t = t.slice(0, -1); return t.trimEnd() + "…"; };
+    const wrap = (t, w) => t.split(/\s+/).reduce((l, word) => { const s = l.length ? `${l.at(-1)} ${word}` : word; l.length && wide(s) <= w ? (l[l.length - 1] = s) : l.push(word); return l; }, []);
+    const glass = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = white ? "#fff" : "rgba(14, 14, 16, .5)"; g.fill(); g.lineWidth = 1; g.strokeStyle = white ? "rgba(0, 0, 0, .14)" : "rgba(255, 255, 255, .24)"; g.stroke(); };
+    const text = (sel, from = leaf) => from.querySelector(sel)?.textContent.trim() || "";
+    const parts = [];                                           // from top to bottom: [height, (y) => draw]
+    const lines = (t, size, weight, lh) => { font(size, weight); const l = wrap(t, R - L); parts.push([l.length * lh, (y) => { font(size, weight); l.forEach((s, i) => put(s, L, y + size + i * lh)); }]); };
+    lines(text(".name span"), 24, 700, 29);
+    const value = text(".fit"), unit = text("h2 small");
+    let size = font(120, 800) && Math.min(120, (120 * (R - L)) / wide(value));
+    font(size, 800);
+    const vw = wide(value), uw = unit && font(24, 700) && wide(unit), beside = !unit || vw + 12 + uw <= R - L;
+    parts.push([size * 1.12 + (beside ? 4 : 34), (y) => { font(size, 800); put(value, L - size * .04, y + size * .93); if (unit) { font(24, 700); beside ? put(unit, L + vw + 12, y + size * .93) : put(unit, L, y + size * 1.12 + 24); } }]);
+    if (text(".say")) lines(text(".say"), 19, 600, 25);
+    const all = [...leaf.querySelectorAll(".rows li")], rows = leaf.querySelector(".sum") ? all : all.slice(0, 5), rest = all.length - rows.length, ROW = 42;
+    if (rows.length) parts.push([16 + rows.length * ROW + 4 + (rest ? 28 : 0), (y) => {
+      y += 16; glass(L - 6, y, R - L + 12, rows.length * ROW + 4 + (rest ? 28 : 0), 22);
+      rows.forEach((li, i) => {
+        const top = y + 2 + i * ROW, base = top + ROW / 2 + 5.5, em = li.querySelector("em"), chg = em.querySelector(".chg"), up = chg?.classList.contains("up");
+        if (i) { g.fillStyle = white ? "rgba(0, 0, 0, .16)" : "rgba(255, 255, 255, .2)"; g.fillRect(L + 8, top, R - L - 16, .8); }
+        font(16, 700);
+        const right = clip([...em.childNodes].map((n) => (n === chg ? n.lastChild.textContent : n.textContent)).join("").trim(), 190), rw = wide(right) + (chg ? 17 : 0);
+        put(right, R - 8, base, "right");
+        if (chg) {
+          const x = R - 8 - rw, m = base - 5.5, d = up ? -4.5 : 4.5;
+          g.beginPath(); g.moveTo(x, m - d); g.lineTo(x + 11, m - d); g.lineTo(x + 5.5, m + d); g.closePath();
+          g.fillStyle = getComputedStyle(chg, "::before").backgroundColor; g.fill();
+        }
+        const room = R - L - 16 - (right ? rw + 12 : 0), name = li.querySelector("b");
+        if (!name) { font(16, 400); return put(text("span", li), L + 8, base); }
+        const t = clip(name.textContent, room), tw = wide(t), sub = text("span small", li);
+        put(t, L + 8, base);
+        font(14, 400);
+        if (room - tw > 40) put(clip(sub, room - tw - 6), L + 8 + tw + 6, base);
+      });
+      if (rest) { font(14, 400); put(`and ${fmt(rest)} more`, L + 8, y + 2 + rows.length * ROW + 17); }
+    }]);
+    const tune = leaf.querySelector(".tune");
+    if (tune) parts.push([72, (y) => {
+      y += 14;
+      font(17, 700);
+      const t = clip(text("b", tune), R - L - 80), tw = wide(t);
+      font(14, 400);
+      const a = clip(text("small", tune), R - L - 80), w = Math.max(tw, wide(a));
+      glass(L - 6, y, w + 78, 56, 28);
+      g.beginPath(); g.arc(L + 22, y + 28, 21, 0, 7); g.fillStyle = white ? "#0a0a0b" : "#fff"; g.fill();
+      g.beginPath(); g.moveTo(L + 17, y + 19.5); g.lineTo(L + 17, y + 36.5); g.lineTo(L + 31, y + 28); g.closePath(); g.fillStyle = white ? "#fff" : "#111113"; g.fill();
+      font(17, 700); put(t, L + 53, y + 25);
+      font(14, 400); put(a, L + 53, y + 43);
+    }]);
+    let y = Math.max(22, (H - 44 - parts.reduce((n, p) => n + p[0], 0)) / 2);
+    for (const [h, draw] of parts) { draw(y); y += h; }
+    font(14, 600); g.globalAlpha = .75;
+    put(clip(leaf.querySelector(".sum") ? hooks.lists().own.name : `${told.f.who.name} · ${hooks.lists().own.name}`, R - L), L, H - 22);
+    return c;
+  }
+  // To WhatsApp and the like by the phone's own share menu; where there's none (most computers) the image is downloaded.
+  async function share(leaf, b) {
+    b.disabled = true;
+    try {
+      const blob = await new Promise((done, no) => picture(leaf).toBlob((x) => (x ? done(x) : no(new Error("no image"))), "image/jpeg", 0.93));
+      const file = new File([blob], `story-${told.f.year}-${told.at}.jpg`, { type: "image/jpeg" });
+      if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
+        try { return await navigator.share({ files: [file] }); } catch (e) { if (e.name === "AbortError") return; }      // closed without sharing
+      }
+      const a = document.createElement("a"), url = URL.createObjectURL(blob);
+      a.href = url; a.download = file.name; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      hooks.say("Image saved", "It's in your downloads.");
+    } catch (e) { console.warn(e); hooks.say("No image", "Making the image failed. Try again."); }
+    finally { b.disabled = false; }
   }
 
   // Turning the page. A list in a card: go on past its end (or start) and the page turns, also within the same swipe; the browser
@@ -263,11 +365,14 @@ window.T2kYou = (() => {
       if (pick) { localStorage.setItem(ME, pick.dataset.me); return draw(); }
       if (play) return T2kLink.play(song(play.closest("[data-tune]").dataset.tune), play);
       if (s) return hooks.open("own", Number(s.dataset.own));
+      const out = e.target.closest("[data-share]");
+      if (out) return share(out.closest(".leaf"), out);
+      if (e.target.closest("[data-again]")) { told = {}; return draw(); }      // from the top, with other songs where chance picks them
       if (e.target.closest("#joinSp")) T2kLink.settings();
     });
     $("#extra").addEventListener("change", (e) => { if (e.target.id === "along") localStorage.setItem(SOUND, e.target.checked ? "1" : "0"); });
   }
-  // h: { lists() -> { t2k, own }, open(kind, song) }
+  // h: { lists() -> { t2k, own }, open(kind, song), say(name, text) }
   function show(v, h) {
     if (!hooks) { hooks = h; wire(); }
     seen?.disconnect();

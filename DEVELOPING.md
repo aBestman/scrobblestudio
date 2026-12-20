@@ -124,7 +124,7 @@ The redesign and its fixes are built next to the live app, not in it:
   names of voters in it. **Never commit that file** (the repo is public; it's in .git/info/exclude). Without it there are no tabs.
 - **Stats and Story** (js/t2kyou.js): two tabs about one voter of the own list. `facts()` works everything out once; `STATS` (panes) and `STORY`
   (pages) only show it, so something new is one entry there. The page opens on Story when nothing is in the address; the lists say `list=t2k` or `list=own`. Who you are is kept on the device (`t2k-me`). Story plays its songs when Spotify
-  is linked (`t2k-story-sound` = "0": not) and shows their covers
+  is linked (`t2k-story-sound` = "0": not) (cards about this year's Top 2000 count only this year's votes). `picture()` draws a card as a 1080 × 1920 image to share; it reads the card itself, so a change in the design (glass.css) may need one there too. Story shows the songs' covers
   (`T2kLink.sleeve()`, never stored). Tabs in general: `ORDER`, `slide()` and `look()` in js/t2klist.js.
 - **Old or new look**: `friends2000-look` = "new" makes share/ send you to top2000.html (if a list is remembered); a switch in the settings
   of both pages. Spotify there links with the one `CLIENT` of the site only: no Client IDs of visitors (Spotify's terms, VI.1).

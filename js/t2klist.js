@@ -1,6 +1,7 @@
 // The Top 2000 list in the new look (top2000.html): one edition, all 2000 songs, with the change since another edition.
 // The lists and the labels come from engine-top2000.js (Engine.t2k); your scrobbles aren't needed, so it opens fast.
-// Address: top2000.html?year=2025&since=2020 (since=none: no changes shown). Nothing = newest edition, one before it.
+// Tap a song for its chart, then its artist for all the artist's songs in that edition.
+// Address: top2000.html?year=2025&since=2020&artist=queen (since=none: no changes shown). Nothing = newest edition, one before it.
 (() => {
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -26,13 +27,14 @@
   const NUM = { top10: "10", top100: "100" };                   // icon only: the number says it better than a star
   const icon = (d) => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${d}"/></svg>`;
 
-  let T = null, year = null, since = null;                     // since: an edition before `year`, or null = no changes
+  let T = null, year = null, since = null, artist = null;      // since: an edition before `year`, or null = no changes; artist: key or null = the whole list
   const before = (y) => T.years[T.years.indexOf(y) - 1] ?? null;
 
   // ---------------------------------------------------------------- one song
   function change(s, yi, ci) {
     if (ci < 0) return { html: "" };
     const now = s.p[yi], was = s.p[ci], from = T.years[ci];
+    if (!now) return { type: "out", html: `<span class="chg word gone" title="#${was} in ${from}">Out</span>` };
     if (!was) {
       const known = s.p.slice(0, ci).some(Boolean);
       return { type: known ? "back" : "new", html: `<span class="chg word" title="${known ? `Not in ${from}, but in an earlier edition` : `Not in any edition up to ${from}`}">${known ? "Back" : "New"}</span>` };
@@ -46,8 +48,8 @@
     // "New" / "Back" in the change column already says it, unless you compare with an older edition.
     const said = ci === yi - 1 ? [c.type] : [];
     const labels = Engine.t2k.labels(s, yi).filter((k) => LABEL[k] && !said.includes(k));
-    return `<li class="song" data-id="${id}"><span class="pos">${s.p[yi]}</span>
-      <div class="what"><h2><button type="button" class="open" aria-expanded="false">${esc(s.t)}</button></h2><p>${esc(s.a)}${s.y ? ` <span class="rel">${s.y}</span>` : ""}</p>${labels.length
+    return `<li class="song${s.p[yi] ? "" : " out"}" data-id="${id}"><span class="pos">${s.p[yi] || s.p[ci]}</span>
+      <div class="what"><h2><button type="button" class="open" aria-expanded="false">${esc(s.t)}</button></h2><p><span class="who">${esc(s.a)}</span>${s.y ? ` <span class="rel">${s.y}</span>` : ""}</p>${labels.length
         ? `<div class="labels">${labels.map((k) => `<button type="button" class="label" data-label="${k}" title="${LABEL[k][0]}">${NUM[k] ? `<span class="num" aria-hidden="true">${NUM[k]}</span>` : ""}${icon(LABEL[k][2])}<span class="name">${LABEL[k][0]}</span></button>`).join("")}</div>` : ""}</div>
       ${c.html}</li>`;
   }
@@ -73,7 +75,7 @@
     // Out since 2000 or later: the editions before that are shaded, up to a line. (The year itself still counts.)
     const out = T.years.indexOf(s.y), edge = out > 0 ? x(out - 0.5) : 0;
     const closed = out > 0 ? `<rect class="closed" x="${SIDE}" y="${TOP - 8}" width="${edge - SIDE}" height="${AXIS - TOP + 8}" fill="url(#hatch)"/>
-      <path class="release" d="M${edge} ${TOP - 8}V${AXIS}"/>${edge - SIDE > 96 ? `<text x="${(SIDE + edge) / 2}" y="${(TOP + AXIS) / 2 + 1}" text-anchor="middle">Not out yet</text>` : ""}` : "";
+      <path class="release" d="M${edge} ${TOP - 8}V${AXIS}"/>` : "";
     const ticks = [0, 1, 2, 3].map((k) => Math.round((k / 3) * (n - 1)));
     return `<svg viewBox="0 0 ${w} ${H}" role="img" aria-label="${out > 0 ? `Released in ${s.y}. ` : ""}${esc(inList.map((i) => `${T.years[i]}: ${s.p[i]}`).join(", "))}">
       ${closed}<path class="axis" d="M${SIDE} ${AXIS}H${w - SIDE}"/>${ticks.map((i, k) => `<text x="${k === 0 ? 2 : k === 3 ? w - 2 : x(i)}" y="${AXIS + 19}" text-anchor="${["start", "middle", "middle", "end"][k]}">${T.years[i]}</text>`).join("")}
@@ -105,6 +107,10 @@
       svg.querySelector(".cross").setAttribute("d", ""); svg.querySelector(".here").setAttribute("cy", -20);
       text.textContent = caption(s);
     });
+    // The artist becomes a bubble you can tap; a duet gets one for each. Not for the artist you're already looking at.
+    const keys = Engine.t2k.who(s.a), names = Engine.t2k.artists();
+    if (keys.some((k) => k !== artist)) li.querySelector(".who").innerHTML = keys.map((k) => (k === artist ? `<span>${esc(names.get(k).name)}</span>`
+      : `<button type="button" class="bubble" data-artist="${esc(k)}">${esc(keys.length > 1 ? names.get(k).name : s.a)}</button>`)).join(" ");
     more.offsetHeight;                                          // so that it unfolds instead of popping open
     li.classList.add("on");
     li.querySelector(".open").setAttribute("aria-expanded", true);
@@ -113,10 +119,13 @@
     const more = li.querySelector(".more");
     li.classList.remove("on");
     li.querySelector(".open").setAttribute("aria-expanded", false);
+    li.querySelector(".who").textContent = T.songs[li.dataset.id].a;
     if (now) more.remove();
     else setTimeout(() => { if (!li.classList.contains("on")) more.remove(); }, 250);
   }
   $("#songs").addEventListener("click", (e) => {
+    const who = e.target.closest("[data-artist]");
+    if (who) return openArtist(who.dataset.artist, who.closest(".song"));
     const b = e.target.closest(".open");
     if (!b) return;
     const li = b.closest(".song"), id = Number(li.dataset.id);
@@ -136,6 +145,90 @@
     if (innerWidth === width) return;                           // a phone's address bar only changes the height
     width = innerWidth;
     document.querySelectorAll(".song.on").forEach(expand);
+    if (artist) drawArtist();
+  });
+
+  // ---------------------------------------------------------------- one artist: all songs in this edition as bars
+  // Highest position first, higher bar = higher position. Red = this edition; light red = won since the other
+  // edition; grey = where it was (lost, or out of the list: those come last). A star = new, an open star = back.
+  const mine = () => {                                          // { now: ids in this edition, gone: ids that were in the other one }
+    const yi = T.years.indexOf(year), ci = since === null ? -1 : T.years.indexOf(since);
+    const all = T.songs.filter((s) => Engine.t2k.who(s.a).includes(artist));
+    return { yi, ci, now: all.filter((s) => s.p[yi]).sort((a, b) => a.p[yi] - b.p[yi]).map((s) => s.id),
+      gone: ci < 0 ? [] : all.filter((s) => !s.p[yi] && s.p[ci]).sort((a, b) => a.p[ci] - b.p[ci]).map((s) => s.id) };
+  };
+  const STAR = "M0-6 1.8-1.9 6.2-1.5 2.9 1.4 3.9 5.7 0 3.4-3.9 5.7-2.9 1.4-6.2-1.5-1.8-1.9z";
+  function drawArtist() {
+    const { yi, ci, now, gone } = mine(), box = $("#artist");
+    const plural = (n) => `${n} ${n === 1 ? "song" : "songs"}`;
+    const types = now.map((id) => change(T.songs[id], yi, ci).type);
+    const count = (t) => types.filter((x) => x === t).length;
+    const summary = [`<b>${now.length ? plural(now.length) : "No songs"}</b> in ${year}`, count("new") && `${count("new")} new`, count("back") && `${count("back")} back`, gone.length && `${gone.length} out`].filter(Boolean).join(" · ");
+    box.innerHTML = `<p class="read">${summary}</p><div class="plot"></div><ul class="key"></ul>`;
+    if (!now.length && !gone.length) return;
+    const w = Math.round(box.querySelector(".plot").clientWidth), H = 284, TOP = 22, BOT = 254, LEFT = 44;
+    const y = (p) => BOT - ((2001 - p) / 2000) * (BOT - TOP);
+    const split = now.length && gone.length ? 1 : 0;            // an empty place before the songs that are out
+    const step = Math.min(34, (w - LEFT) / (now.length + split + gone.length)), bw = step - Math.max(1.5, Math.min(6, step * 0.2));
+    const rect = (cls, from, to, x) => (to - from > 0.2 ? `<rect class="${cls}" x="${x.toFixed(1)}" y="${from.toFixed(1)}" width="${bw.toFixed(1)}" height="${(to - from).toFixed(1)}"/>` : "");
+    const seen = new Set(), bars = [...now, ...gone].map((id, i) => {
+      const s = T.songs[id], p = s.p[yi], was = ci >= 0 ? s.p[ci] : null, x = LEFT + (i + (p ? 0 : split)) * step + (step - bw) / 2;
+      let g;
+      if (!p) { seen.add("was"); g = rect("was", y(was), BOT, x); }
+      else if (!was) {
+        g = rect("bar-now", y(p), BOT, x);
+        if (ci >= 0) { seen.add(types[i]); g += `<path class="star ${types[i]}" d="${STAR}" transform="translate(${(x + bw / 2).toFixed(1)} ${(y(p) - 10).toFixed(1)}) scale(${Math.min(1, Math.max(0.75, step / 13)).toFixed(2)})"/>`; }
+      } else if (was > p) { seen.add("won"); g = rect("bar-now", y(was), BOT, x) + rect("won", y(p), y(was), x); }
+      else { if (was < p) seen.add("was"); g = rect("bar-now", y(p), BOT, x) + rect("was", y(was), y(p), x); }
+      return `<g data-id="${id}" data-x="${x + bw / 2}">${g}</g>`;
+    });
+    const gx = LEFT + (now.length + split) * step;              // where the songs that are out begin
+    box.querySelector(".plot").innerHTML = `<svg viewBox="0 0 ${w} ${H}" style="height:${H}px" role="img" aria-label="Positions in ${year}, highest first; the same songs are listed below">
+      ${[1, 500, 1000, 1500, 2000].map((p) => `<path class="axis" d="M${LEFT} ${y(p).toFixed(1)}H${w}"/><text x="${LEFT - 8}" y="${(y(p) + 4.5).toFixed(1)}" text-anchor="end">${p}</text>`).join("")}
+      ${bars.join("")}${gone.length ? `<text x="${Math.min(gx + (gone.length * step) / 2, w - 13)}" y="${BOT + 20}" text-anchor="middle">Out</text>` : ""}</svg>`;
+    const sw = (c) => `<i class="${c}"></i>`, st = (c) => `<svg viewBox="-8 -8 16 16"><path class="star ${c}" d="${STAR}"/></svg>`;
+    box.querySelector(".key").innerHTML = [now.length && [sw("bar-now"), `Position in ${year}`], seen.has("won") && [sw("won"), `Won since ${since}`], seen.has("was") && [sw("was"), gone.length ? `Lost or out since ${since}` : `Lost since ${since}`],
+      seen.has("new") && [st("new"), "New"], seen.has("back") && [st("back"), "Back"]].filter(Boolean).map(([i, t]) => `<li>${i}${t}</li>`).join("");
+    // Slide or tap: which song is this?
+    const svg = box.querySelector(".plot svg"), gs = [...svg.querySelectorAll("g")], read = box.querySelector(".read");
+    const point = (e) => {
+      const at = ((e.clientX - svg.getBoundingClientRect().left) * w) / svg.clientWidth;
+      const g = gs.reduce((a, b) => (Math.abs(b.dataset.x - at) < Math.abs(a.dataset.x - at) ? b : a)), s = T.songs[g.dataset.id];
+      gs.forEach((o) => o.classList.toggle("lit", o === g));
+      svg.classList.add("pick1");
+      read.innerHTML = `<b>${s.p[yi] ? `#${fmt(s.p[yi])}` : `#${fmt(s.p[ci])} in ${since}`}</b><span class="name">${esc(s.t)}</span>${change(s, yi, ci).html}`;
+    };
+    svg.addEventListener("pointerdown", point);
+    svg.addEventListener("pointermove", point);
+    svg.addEventListener("pointerleave", (e) => {
+      if (e.pointerType !== "mouse") return;
+      svg.classList.remove("pick1"); gs.forEach((o) => o.classList.remove("lit")); read.innerHTML = summary;
+    });
+  }
+  // The way back leads to the same song in the list, still open.
+  function openArtist(key, li) {
+    history.scrollRestoration = "manual";
+    history.replaceState({ ...history.state, id: Number(li.dataset.id), top: li.getBoundingClientRect().top }, "");
+    const u = new URL(location.href); u.searchParams.set("artist", key);
+    history.pushState({ inside: true }, "", u);
+    artist = key; opened = null;
+    draw();
+    scrollTo(0, 0);
+  }
+  addEventListener("popstate", (e) => {
+    if (!T) return;
+    readAddress();
+    opened = e.state?.id ?? null;
+    draw();
+    const li = opened !== null && $(`.song[data-id="${opened}"]`);
+    if (!li) return scrollTo(0, 0);
+    scrollBy(0, li.getBoundingClientRect().top - e.state.top);
+    hold(li, e.state.top);
+  });
+  $("#back").addEventListener("click", () => {
+    if (history.state?.inside) return history.back();
+    artist = null; opened = null;                               // opened by its address: there's nothing to go back to
+    draw(); scrollTo(0, 0);
   });
 
   // ---------------------------------------------------------------- the page
@@ -146,18 +239,25 @@
     $("#year").innerHTML = options(T.years.slice().reverse(), year);
     $("#cmp").innerHTML = options(T.years.slice(0, yi).reverse(), since) + `<option value="none"${since === null ? " selected" : ""}>Off</option>`;
     $("#cmp").disabled = yi === 0;                              // the first edition has nothing before it
-    const ids = [...T.byYear[yi]].filter((id) => id >= 0);
+    const a = artist && mine(), ids = a ? a.now : [...T.byYear[yi]].filter((id) => id >= 0);
     // In groups of 50: the browser skips whole groups that are off screen (glass.css). Per row that was 4 times slower.
     let html = "";
     for (let i = 0; i < ids.length; i += 50) html += `<ol class="group" start="${i + 1}">${ids.slice(i, i + 50).map((id) => row(id, yi, ci)).join("")}</ol>`;
+    if (a && a.gone.length) html += `<h2 class="part">Out since ${since}</h2><ol class="group">${a.gone.map((id) => row(id, yi, ci)).join("")}</ol>`;
     $("#songs").innerHTML = html;
+    const name = a ? Engine.t2k.artists().get(artist).name : "Top 2000";
+    $("#title").textContent = name;
+    document.body.classList.toggle("one", Boolean(a));
+    $("#back").hidden = $("#artist").hidden = !a;
+    if (a) drawArtist();
     const open = opened !== null && $(`.song[data-id="${opened}"]`);
     if (open) expand(open);
-    document.title = `Top 2000 of ${year} · Scrobble Studio`;
+    document.title = `${a ? `${name} in the Top 2000` : "Top 2000"} of ${year} · Scrobble Studio`;
     const u = new URL(location.href);
     year === T.years.at(-1) ? u.searchParams.delete("year") : u.searchParams.set("year", year);
     since === before(year) ? u.searchParams.delete("since") : u.searchParams.set("since", since ?? "none");
-    history.replaceState(null, "", u);
+    a ? u.searchParams.set("artist", artist) : u.searchParams.delete("artist");
+    history.replaceState(history.state, "", u);
   }
   $("#year").addEventListener("change", (e) => {
     const usual = since === before(year);
@@ -174,12 +274,14 @@
     const i = scrollY > 0 ? [...rows()].findIndex((li) => li.getBoundingClientRect().bottom > line) : -1;
     const top = i >= 0 ? rows()[i].getBoundingClientRect().top : 0;
     change();
-    if (i < 0) return;
-    // Groups off screen have a guessed height until they're shown, so put the song back until it stays there.
+    if (i >= 0) hold(rows()[i], top);
+  }
+  // Groups off screen have a guessed height until they're shown, so put the song back until it stays there.
+  function hold(li, top) {
     let at = scrollY;
     const settle = (left) => {
       if (Math.abs(scrollY - at) > 2) return;                   // you scrolled on yourself
-      const off = rows()[i].getBoundingClientRect().top - top;
+      const off = li.getBoundingClientRect().top - top;
       if (Math.abs(off) >= 1) scrollBy(0, off);
       at = scrollY;
       if (left) requestAnimationFrame(() => settle(left - 1));
@@ -244,6 +346,12 @@
   if (navigator.userAgentData?.brands.some((b) => b.brand === "Chromium")) new ResizeObserver(lens).observe(bar);
 
   // ---------------------------------------------------------------- start
+  function readAddress() {
+    const q = new URLSearchParams(location.search), y = Number(q.get("year")), c = Number(q.get("since"));
+    year = T.years.includes(y) ? y : T.years.at(-1);
+    since = q.get("since") === "none" ? null : T.years.includes(c) && c < year ? c : before(year);
+    artist = Engine.t2k.artists().has(q.get("artist")) ? q.get("artist") : null;
+  }
   (async () => {
     await Engine.t2k.ready();
     T = Engine.t2k.data();
@@ -252,9 +360,8 @@
       $("#problem").hidden = false; bar.hidden = true;
       return;
     }
-    const q = new URLSearchParams(location.search), y = Number(q.get("year")), c = Number(q.get("since"));
-    year = T.years.includes(y) ? y : T.years.at(-1);
-    since = q.get("since") === "none" ? null : T.years.includes(c) && c < year ? c : before(year);
+    history.scrollRestoration = "auto";
+    readAddress();
     draw();
   })();
 })();

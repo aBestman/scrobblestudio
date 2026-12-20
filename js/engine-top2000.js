@@ -307,13 +307,10 @@
     return { ...t2kFacts(id), years: T.years, positions: T.songs[id].p, labels: T.years.map((_, i) => t2kLabels(T.songs[id], i)),
       plays: mine ? mine.plays : 0, key: mine ? mine.top : null };
   }
-  // /api/t2k/suggest?q=...: artists and songs (over all editions) for the search box. Artists: every word in
-  // the name, names starting with it first, then most Top 2000 songs. Songs: every word in title + artist.
-  async function t2kSuggest(q) {
-    const T = await loadT2k();
-    const words = fold(q.get("q") || "").split(" ").filter(Boolean);
-    if (!words.length) return { artists: [], songs: [] };
-    if (!T.artists) {                                          // artist -> { name, songs }
+  // Every artist in the lists: key (folded name) -> { key, name, songs }. Duets count for both.
+  function t2kArtists() {
+    const T = T2K.data;
+    if (!T.artists) {
       T.artists = new Map();
       for (const s of T.songs) for (const k of t2kWho(s.a)) {
         let e = T.artists.get(k);
@@ -323,6 +320,15 @@
       }
       for (const e of T.artists.values()) e.name = [...e.names].sort((a, b) => b[1] - a[1])[0]?.[0] || e.key.replace(/\b\w/g, (c) => c.toUpperCase());
     }
+    return T.artists;
+  }
+  // /api/t2k/suggest?q=...: artists and songs (over all editions) for the search box. Artists: every word in
+  // the name, names starting with it first, then most Top 2000 songs. Songs: every word in title + artist.
+  async function t2kSuggest(q) {
+    const T = await loadT2k();
+    const words = fold(q.get("q") || "").split(" ").filter(Boolean);
+    if (!words.length) return { artists: [], songs: [] };
+    t2kArtists();
     const qs = words.join(" ");
     const artists = [...T.artists.values()].filter((e) => words.every((w) => e.key.includes(w)))
       .sort((a, b) => (b.key.startsWith(qs) - a.key.startsWith(qs)) || b.songs - a.songs).slice(0, 6)
@@ -388,6 +394,7 @@
     ofArtist: (artist) => (T2K.data ? t2kOfArtist(artist) : null),
     pair,                                                      // (artist, title) -> { t2k, key, plays }
     labels: t2kLabels,                                         // (song from data(), edition index) -> ["record", …]
+    who: t2kWho, artists: t2kArtists,                          // "Queen & David Bowie" -> ["queen", "david bowie"]; key -> { name, songs }
     data: () => T2K.data,                                      // { years, songs: [{ a, t, y, p: [position per edition] }] } once loaded
   };
   window.Engine.route("t2k/list", t2kList);

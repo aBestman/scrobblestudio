@@ -230,7 +230,44 @@ window.T2kLink = (() => {
     }
     return null;
   }
-  async function play(s, b) {
+  // The setting "Play songs when I open them" (off unless you turn it on): only for a song you tap in the list yourself. A
+  // moment later, so opening and closing it quickly plays nothing. Each problem is told once, not at every song.
+  const AUTO = "t2k-play-open", told = new Set();
+  let turn = 0;                                                 // the last song asked for wins
+  function opened(s, b) {
+    if (!linked() || read(AUTO) !== true) return;
+    const mine = ++turn;
+    setTimeout(() => {
+      if (mine !== turn || !b?.isConnected || (now.track?.playing && now.hit[hooks.kind()] === s.id)) return;
+      play(s, b, true);
+    }, 350);
+  }
+  async function playOn(body) {                                 // without a body: go on with what was paused
+    const go = (id) => ask("me/player/play" + (id ? `?device_id=${encodeURIComponent(id)}` : ""), { method: "PUT", ...(body && { body: JSON.stringify(body) }) });
+    try { await go(); } catch (e) {
+      if (e.message !== "closed") throw e;
+      const kind = matchMedia("(pointer: coarse)").matches ? "Smartphone" : "Computer";      // never a speaker you didn't choose
+      const d = ((await ask("me/player/devices"))?.devices || []).find((x) => x.type === kind && x.id && !x.is_restricted);
+      if (!d) throw e;
+      await go(d.id);
+    }
+  }
+  const soon = () => setTimeout(() => { now.wait = 0; poll(); }, 900);      // the pill, without waiting for the next round
+  const trouble = (e, other) => ({ none: "Not found on Spotify.", closed: "Spotify isn't open anywhere.", premium: "Playing from here needs Spotify Premium.", busy: "Spotify is busy, try again in a moment.", guest: "You're not on the Spotify list of this page." }[e.message] || other);
+  async function hold() {                                       // the cover in the pill: pause, or go on
+    const tr = now.track, b = $("#npHold");
+    if (!tr || b.disabled) return;
+    b.disabled = true; turn++;
+    const was = tr.playing;
+    tr.playing = !was; show();
+    try { was ? await ask("me/player/pause", { method: "PUT" }) : await playOn(); } catch (e) {
+      tr.playing = was; show();
+      if (e.message === "again") { now.again = true; return openSettings(); }
+      hooks.say(esc(tr.t), trouble(e, `Spotify couldn't ${was ? "pause" : "play"} it.`));
+    } finally { b.disabled = false; soon(); }
+  }
+  async function play(s, b, auto) {
+    const mine = auto ? turn : ++turn;
     const page = (uri) => (uri ? `https://open.spotify.com/track/${uri.split(":").pop()}` : `https://open.spotify.com/search/${encodeURIComponent(`${s.t} ${s.a}`)}`);
     const link = (uri) => `<a href="${esc(page(uri))}" target="_blank" rel="noopener">Open it in Spotify</a>`;
     if (!linked()) return void window.open(page(), "_blank", "noopener");
@@ -240,20 +277,16 @@ window.T2kLink = (() => {
     const name = esc(s.t);
     try {
       uri = await look(s);
-      if (!uri) return hooks.say(name, `Not found on Spotify. ${link()}`);
-      const go = (id) => ask("me/player/play" + (id ? `?device_id=${encodeURIComponent(id)}` : ""), { method: "PUT", body: JSON.stringify({ uris: [uri] }) });
-      try { await go(); } catch (e) {
-        if (e.message !== "closed") throw e;
-        const kind = matchMedia("(pointer: coarse)").matches ? "Smartphone" : "Computer";      // never a speaker you didn't choose
-        const d = ((await ask("me/player/devices"))?.devices || []).find((x) => x.type === kind && x.id && !x.is_restricted);
-        if (!d) throw e;
-        await go(d.id);
-      }
-      hooks.say(name, "Playing on Spotify.");
-      setTimeout(() => { now.wait = 0; poll(); }, 900);          // the pill, without waiting for the next round
+      if (mine !== turn) return;
+      if (!uri) throw new Error("none");
+      await playOn({ uris: [uri] });
+      if (!auto) hooks.say(name, "Playing on Spotify.");          // otherwise the pill shows it
+      soon();
     } catch (e) {
+      if (auto && (mine !== turn || told.has(e.message))) return;
+      if (auto && e.message !== "none") told.add(e.message);
       if (e.message === "again") { now.again = true; return openSettings(); }
-      hooks.say(name, `${{ closed: "Spotify isn't open anywhere.", premium: "Playing from here needs Spotify Premium.", busy: "Spotify is busy, try again in a moment.", guest: "You're not on the Spotify list of this page." }[e.message] || "Spotify couldn't play it."} ${link(uri)}`);
+      hooks.say(name, `${trouble(e, "Spotify couldn't play it.")} ${link(uri)}`);
     } finally { b.disabled = false; }
   }
   // The pill at the bottom: what's playing and its place in the list you're looking at, "#12". Not in that one: "– | #34 in the other".
@@ -274,11 +307,13 @@ window.T2kLink = (() => {
     go = any ? [any.k, now.hit[any.k]] : null;
     const text = at ? `${at.k === here ? "" : "– | "}#${at.p.toLocaleString("en-GB")}${at.k === here ? "" : ` in ${at.name}`}` : any ? `Not in any ${year} list` : "Not in any list";
     const what = any ? `${any.song.t} - ${any.song.a}` : `${tr.t} - ${tr.as.join(", ")}`;      // our own spelling: without "2011 Remaster"
-    const html = `${/^https:\/\//.test(tr.img) ? `<img src="${esc(tr.img)}" alt="" width="40" height="40">` : ""}<span><b>${esc(what)}</b><small>${esc(text)}</small></span>`;
-    if (b.dataset.html !== html) { b.innerHTML = html; b.dataset.html = html; }
-    b.classList.toggle("paused", !tr.playing);
-    b.setAttribute("aria-label", `${tr.playing ? "Playing now" : "Paused"} on Spotify: ${tr.t} by ${tr.as.join(", ")}. ${at ? `Number ${at.p} in ${at.name}: go there` : text}`);
-    b.title = `${tr.t} · ${tr.as.join(", ")}`;
+    const fill = (el, html) => { if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; } };
+    const to = $("#npGo"), stop = $("#npHold"), does = `${tr.playing ? "Pause" : "Play"} on Spotify`;
+    fill(to, `<b>${esc(what)}</b><small>${esc(text)}</small>`);
+    fill(stop, `${/^https:\/\//.test(tr.img) ? `<img src="${esc(tr.img)}" alt="" width="40" height="40">` : ""}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${tr.playing ? "M4 3h3v10H4zM9 3h3v10H9z" : "M5 3v10l8-5z"}"/></svg>`);
+    stop.setAttribute("aria-label", does); stop.title = does;
+    to.setAttribute("aria-label", `${tr.playing ? "Playing now" : "Paused"} on Spotify: ${tr.t} by ${tr.as.join(", ")}. ${at ? `Number ${at.p} in ${at.name}: go there` : text}`);
+    to.title = `${tr.t} · ${tr.as.join(", ")}`;
   }
   function beat() { clearInterval(now.timer); now.timer = linked() ? setInterval(poll, 10000) : 0; poll(); }
   function drawSpotify() {
@@ -290,6 +325,7 @@ window.T2kLink = (() => {
         <li>Add this to its Redirect URIs: <code>${esc(redirect())}</code></li><li>Paste its Client ID here.</li></ol>`;
     if ($("#spText").dataset.html !== html) { $("#spText").innerHTML = html; $("#spText").dataset.html = html; }
     if (!$("#spSteps").innerHTML) $("#spSteps").innerHTML = own;
+    $("#spAuto").hidden = !on || now.guest === false; $("#autoplay").checked = read(AUTO) === true;
     $("#spOwn").hidden = on; $("#spOff").hidden = !on; $("#spOn").hidden = on && !now.again;
     $("#spOn").textContent = on ? "Connect again" : "Connect Spotify";
     if (now.err || on) $("#spMsg").textContent = now.err || (now.again ? "Playing songs needs one more permission from Spotify. Connect again to allow it." : "");
@@ -349,6 +385,7 @@ window.T2kLink = (() => {
       $("#spKey").value = "";
       drawSpotify(); beat();
     });
+    $("#autoplay").addEventListener("change", (e) => { write(AUTO, e.target.checked); told.clear(); });
     $("#spOff").addEventListener("click", () => {
       write(SP_STORE, null); write(SP_VERIFIER, null);
       now.track = null; now.hit = {}; now.err = ""; now.guest = null; now.again = false; now.wait = 0;
@@ -356,7 +393,8 @@ window.T2kLink = (() => {
       $("#spMsg").textContent = "";
       show(); drawSpotify();
     });
-    $("#np").addEventListener("click", () => (go ? hooks.open(...go) : hooks.say(esc(now.track.t), `${esc(now.track.as.join(", "))}. Not in any list.`)));
+    $("#npHold").addEventListener("click", hold);
+    $("#npGo").addEventListener("click", () => (go ? hooks.open(...go) : hooks.say(esc(now.track.t), `${esc(now.track.as.join(", "))}. Not in any list.`)));
     document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
   }
   // h: { kind(), year(), lists() -> { t2k, own }, replace(list), open(kind, song), say(name, text) }
@@ -366,5 +404,5 @@ window.T2kLink = (() => {
     await finish();
     beat();
   }
-  return { first, start, play, rematch: () => hooks && rematch(), drawn: show };
+  return { first, start, play, opened, rematch: () => hooks && rematch(), drawn: show };
 })();

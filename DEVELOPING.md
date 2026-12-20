@@ -128,7 +128,7 @@ The redesign and its fixes are built next to the live app, not in it:
   address (js/engine.js hands it over). On DEV the Redirect URI is `http://127.0.0.1:8766/`: Spotify refuses "localhost".
   The play button in an opened song looks the song
   up (remembered in `t2k-spotify-tracks`) and plays it on the open Spotify app: needs Premium and two more scopes, which logins of before don't have
-  ("Connect again"). The song that's playing is a pill at the bottom with its position; tap = go there. Test only with a mocked fetch.
+  ("Connect again"). The setting "Play songs when I open them" (`t2k-play-open`, off by default) does the same for a song you tap. The song that's playing is a pill at the bottom with its position; its cover pauses and plays, its text = go there. Test only with a mocked fetch.
 - **Release**: merge `dev` into `main`, run the smoke test, then step 4 above.
 
 ### Conventions on the pages

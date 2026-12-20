@@ -197,6 +197,7 @@
       if (above) scrollBy(0, li.getBoundingClientRect().top - top);
     }
     expand(li);
+    T2kLink.opened(T.songs[id], li.querySelector(".play"));
     setTimeout(() => { if (li.classList.contains("on")) li.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, 250);   // the whole chart in view
   });
   let width = innerWidth;

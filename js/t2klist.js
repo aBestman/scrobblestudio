@@ -82,7 +82,7 @@
     const said = ci === yi - 1 ? [c.type] : [];
     const nl = there(s, yi);
     const labels = Engine.t2k.labels(s, yi, T).filter((k) => LABEL[k] && !said.includes(k));
-    return `<li class="song${s.p[yi] ? "" : " out"}${votersOf(id) ? " voted" : ""}" data-id="${id}"><span class="pos">${s.p[yi] || s.p[ci]}${nl ? `<button type="button" class="nl" data-top="${nl.id}" tabindex="-1" title="#${fmt(nl.pos)} in the Top 2000 of ${nl.year}" aria-label="Number ${nl.pos} in the Top 2000 of ${nl.year}: go there">#${fmt(nl.pos)}</button>` : ""}</span>
+    return `<li class="song${s.p[yi] ? "" : " out"}${votersOf(id) ? " voted" : ""}" data-id="${id}"><span class="pos">${s.p[yi] || s.p[ci]}${nl ? `<button type="button" class="nl" data-top="${nl.id}" tabindex="-1" title="#${fmt(nl.pos)} in the Top 2000 of ${nl.year}" aria-label="Number ${nl.pos} in the Top 2000 of ${nl.year}: go there">${fmt(nl.pos)}</button>` : ""}</span>
       <div class="what"><h2><button type="button" class="open" aria-expanded="false">${esc(s.t)}</button></h2><p><span class="who">${esc(s.a)}</span>${s.y ? ` <span class="rel">${s.y}</span>` : ""}</p>${labels.length
         ? `<div class="labels">${labels.map((k) => `<button type="button" class="label" data-label="${k}" title="${LABEL[k][0]}">${NUM[k] ? `<span class="num" aria-hidden="true">${NUM[k]}</span>` : ""}${icon(LABEL[k][2])}<span class="name">${LABEL[k][0]}</span></button>`).join("")}</div>` : ""}</div>
       ${c.html}</li>`;

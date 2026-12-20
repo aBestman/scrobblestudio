@@ -131,6 +131,8 @@ button, select { font: inherit; color: inherit; }
 .dot sup { position: absolute; right: -7px; top: -7px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--white); color: var(--black); font: 800 11.5px/18px var(--num); text-align: center; }
 /* your own list: the place in the Top 2000 under its own; a button once the song is open */
 .nl { display: block; width: 100%; margin: 7px 0 0; padding: 0; border: 0; background: none; color: var(--soft); font: 600 14px/1.2 var(--num); font-variant-numeric: tabular-nums; pointer-events: none; }
+.nl::before { content: ""; display: block; width: 22px; height: 1px; margin: 0 auto 6px; background: rgba(255, 255, 255, .42); }
+.on .nl::before { display: none; }
 .on .nl { position: relative; z-index: 1; pointer-events: auto; cursor: pointer; min-height: 34px; border: 1px solid rgba(255, 255, 255, .34); border-radius: 17px; background: linear-gradient(rgba(255, 255, 255, .17), rgba(255, 255, 255, .07)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .34); color: var(--white); }
 .on .nl::after { content: ""; position: absolute; inset: -5px 0; } .on .nl:active { background: rgba(255, 255, 255, .3); }
 

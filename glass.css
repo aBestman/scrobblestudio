@@ -1,12 +1,12 @@
-/* Scrobble Studio, the new look: clear glass over a black record with a red label.
+/* Scrobble Studio, the new look: clear glass over a quiet black record.
    In the spirit of the Top 2000 (black, white, one red, heavy numbers); our own design, no NPO logo or fonts.
    Rules: text is plain white on near-black and always sharp; glass shows in its rim and in what it bends, not in
-   a haze over the text; red is for the record and the chosen thing, the other tints only for tiny arrows.
+   a haze over the text; red is for the chosen thing and the voted songs, the other tints only for tiny arrows.
    Only the pinned bar and the tip really filter what's behind them (costly); the rows are clear panes. */
 :root {
   --black: #0a0a0b; --white: #fff; --soft: #cfcfd4; --red: #d9151b;
   --up: #6fdc9a; --down: #ff8f8f;
-  --pane: rgba(14, 14, 16, .46);                              /* the rows: dark enough to read on over the red */
+  --pane: rgba(14, 14, 16, .46);                              /* the rows */
   --edge: rgba(255, 255, 255, .17); --shine: rgba(255, 255, 255, .5);
   --gap: 12px;
   --num: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;   /* big figures: normal width, never condensed */
@@ -25,9 +25,9 @@ button, select { font: inherit; color: inherit; }
 /* ---- the record behind everything */
 .record { position: fixed; z-index: -1; width: 860px; height: 860px; left: calc(50% - 320px); top: calc(50% - 330px); border-radius: 50%;
   background:
-    radial-gradient(circle, #7a1419 0 150px, #570d11 151px 153px, transparent 154px),
-    conic-gradient(from 20deg, transparent 0 8%, rgba(255, 255, 255, .13) 13%, transparent 19% 56%, rgba(255, 255, 255, .1) 62%, transparent 69%),
-    repeating-radial-gradient(circle, #242428 0 1px, #101012 2px 6px); }
+    radial-gradient(circle, #151517 0 150px, #2a2a2e 151px 152px, transparent 153px),
+    conic-gradient(from 20deg, transparent 0 8%, rgba(255, 255, 255, .05) 13%, transparent 19% 56%, rgba(255, 255, 255, .04) 62%, transparent 69%),
+    repeating-radial-gradient(circle, #2b2b30 0 1px, #0d0d0f 2px 6px); }
 
 /* ---- glass */
 .glass { border: 1px solid var(--edge); background: rgba(22, 22, 25, .58);

@@ -126,6 +126,8 @@ The redesign and its fixes are built next to the live app, not in it:
   (pages) only show it, so something new is one entry there. The page opens on Story when nothing is in the address; the lists say `list=t2k` or `list=own`. Who you are is kept on the device (`t2k-me`). Story plays its songs when Spotify
   is linked (`t2k-story-sound` = "0": not) and shows their covers
   (`T2kLink.sleeve()`, never stored). Tabs in general: `ORDER`, `slide()` and `look()` in js/t2klist.js.
+- **Old or new look**: `friends2000-look` = "new" makes share/ send you to top2000.html (if a list is remembered); a switch in the settings
+  of both pages. Spotify there links with the one `CLIENT` of the site only: no Client IDs of visitors (Spotify's terms, VI.1).
 - **Badges as a filter**: the button next to the search box (`drawSort()`), `{ label }` or `{ voter }` in `filter`, `?label=record` in the address.
 - **Spotify on top2000.html** (js/t2klink.js): one tap with the Client ID in that file (public by design, no
   secret). Spotify allows the app's owner (needs Premium) + 5 people, added in the Dashboard under User Management; others can log

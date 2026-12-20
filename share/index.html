@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="../icon-192.png">
   <meta name="apple-mobile-web-app-title" content="Friends2000">
-  <link rel="stylesheet" href="share.css?v=85">
+  <link rel="stylesheet" href="share.css?v=87">
 </head>
 <body>
   <!-- Friends2000 share page: a Top2000 made from friends' votes, shared by Scrobble Studio.
@@ -115,6 +115,8 @@
       <ul class="saved" id="savedLists"></ul>
       <p class="err small" id="listMsg" role="status"></p>
       <div class="sp-btns left"><button type="button" class="btn" id="addList" data-nl="+ Andere lijst openen" data-en="+ Open another list">+ Andere lijst openen</button></div>
+      <h3 class="sp-h" data-nl="Weergave" data-en="Look">Weergave</h3>
+      <label class="look"><span><b data-nl="Nieuwe look" data-en="New look">Nieuwe look</b><small class="muted" id="lookNote"></small></span><input type="checkbox" role="switch" id="look"></label>
       <h3 class="sp-h" data-nl="Spotify" data-en="Spotify">Spotify</h3>
       <div id="spText"></div>
       <input type="text" id="spKey" autocomplete="off" spellcheck="false" autocapitalize="off">
@@ -126,6 +128,6 @@
       </div>
     </form>
   </dialog>
-  <script src="share.js?v=85"></script>
+  <script src="share.js?v=87"></script>
 </body>
 </html>

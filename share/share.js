@@ -65,6 +65,12 @@
     clear() { if (DEMO) return; try { localStorage.removeItem(STORE); } catch {} },
   };
 
+  // The new look (../top2000.html) or this one: a switch in the settings of both, remembered on this device. The new one reads
+  // the same remembered lists, so it only takes over when there is one.
+  const LOOK = "friends2000-look";
+  const newLook = () => { try { return localStorage.getItem(LOOK) === "new"; } catch { return false; } };
+  if (!DEMO && !QS.size && newLook() && store.get()) return void location.replace("../top2000.html");
+
   // ---------------------------------------------------------------- language
   let LANG = (() => { try { return localStorage.getItem(LANG_STORE); } catch { return null; } })() === "en" ? "en" : "nl";
   const L = (en, nl) => (LANG === "nl" ? nl : en);
@@ -1037,9 +1043,10 @@
   document.addEventListener("touchcancel", swEnd);
 
   // ---------------------------------------------------------------- Spotify: what you're listening to now
-  // Settings (the gear) links your Spotify account: paste the Client ID of your own Spotify app
+  // Settings (the gear) links your Spotify account with the Client ID of your Spotify app
   // (developer.spotify.com → Dashboard), then Link logs in with PKCE
-  // (no secret) and asks only "read what's playing". Pasting a temporary access token works too (lasts an hour).
+  // (no secret) and asks only "read what's playing". A temporary access token works too (lasts an hour).
+  // Don't explain on the page how to make an app of your own: Spotify's terms (VI.1) allow one Client ID per service.
   // While linked, the page asks Spotify every 10 seconds (only while it's visible). A new song that is in our list
   // (or else in the Top2000) becomes the song looked up on Vergelijk. Stored here only; the red X forgets it.
   const SP_STORE = "friends2000-spotify", SP_VERIFIER = "friends2000-sp-verifier", SP_SCOPE = "user-read-currently-playing";
@@ -1181,13 +1188,13 @@
       ? `<p>${L("Spotify is linked. On <b>Compare</b>, the song you're listening to is looked up by itself when it's in our list or the Top2000.",
           "Spotify is gekoppeld. Op <b>Vergelijk</b> wordt het nummer waar je naar luistert vanzelf opgezocht als het in onze lijst of de Top2000 staat.")}</p>`
       : `<p>${L("Link Spotify and <b>Compare</b> follows the song you're listening to.", "Koppel Spotify en <b>Vergelijk</b> volgt het nummer waar je naar luistert.")}</p>
-        <ol class="small muted"><li>${L("Make an app on <a href=\"https://developer.spotify.com/dashboard\" target=\"_blank\" rel=\"noopener\">developer.spotify.com</a> (Web API).", "Maak een app op <a href=\"https://developer.spotify.com/dashboard\" target=\"_blank\" rel=\"noopener\">developer.spotify.com</a> (Web API).")}</li>
-        <li>${L("Its Redirect URIs must include (already there if “Create on Spotify” works in the app):", "Bij de Redirect URI's moet staan (staat er al als “Create on Spotify” in de app werkt):")} <code class="sp-uri">${esc(spRedirect())}</code></li>
-        <li>${L("Paste its <b>Client ID</b> below and press Link. (A temporary access token works too, for an hour.)", "Plak de <b>Client ID</b> hieronder en druk op Koppelen. (Een tijdelijk access token kan ook, voor een uur.)")}</li></ol>
-        <p class="small muted">${L("Only stored on this device; the red X removes it. Friends need their own app, or their account added under User Management.", "Alleen bewaard op dit apparaat; het rode kruis wist het. Vrienden hebben een eigen app nodig, of hun account onder User Management.")}</p>`;
+        <p class="small muted">${L("Only stored on this device; the red X removes it.", "Alleen bewaard op dit apparaat; het rode kruis wist het.")}</p>`;
+    $("#look").checked = false; $("#look").disabled = !kept;
+    $("#lookNote").textContent = kept ? L("In English. You can switch back in the settings there.", "In het Engels. Terug kan in de instellingen daar.")
+      : L("Remember this list on this device first.", "Onthoud deze lijst eerst op dit apparaat.");
     const key = $("#spKey");
     key.hidden = linked;
-    key.placeholder = L("Client ID (or access token)", "Client ID (of access token)");
+    key.placeholder = "Client ID";
     key.value = linked ? "" : c.clientId || appClientId();
     $("#spMsg").textContent = NP.err;
     $("#spLink").hidden = linked; $("#spUnlink").hidden = !linked;
@@ -1195,6 +1202,11 @@
     if (!dlg.open) dlg.showModal();
   }
   $("#gearBtn").addEventListener("click", spOpen);
+  $("#look").addEventListener("change", () => {
+    try { localStorage.setItem(LOOK, "new"); } catch {}
+    if (store.all().cur !== S.id) store.setCur(S.id);
+    location.href = "../top2000.html";
+  });
   $("#spLink").addEventListener("click", async () => {
     const v = $("#spKey").value.trim(), msg = $("#spMsg");
     msg.textContent = "";
@@ -1206,7 +1218,7 @@
       sp.set({ access: v, refresh: null, until: Date.now() + 55 * 60 * 1000 });
       NP.err = ""; NP.last = null; spSync(); spOpen(); spPoll(); return;
     }
-    msg.textContent = L("Paste a Client ID (32 letters and digits) or an access token.", "Plak een Client ID (32 letters en cijfers) of een access token.");
+    msg.textContent = L("This isn't a Client ID (32 letters and digits).", "Dit is geen Client ID (32 letters en cijfers).");
   });
   $("#spUnlink").addEventListener("click", () => { spForget(); spOpen(); });
   $("#spDlg").addEventListener("click", (e) => {

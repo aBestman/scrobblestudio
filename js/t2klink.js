@@ -346,16 +346,13 @@ window.T2kLink = (() => {
   }
   function beat() { clearInterval(now.timer); now.timer = linked() ? setInterval(poll, 10000) : 0; poll(); }
   function drawSpotify() {
-    const on = linked(), tr = now.track, key = $("#spKey");
+    const on = linked(), tr = now.track;
     const html = on
       ? now.guest === false ? `<p><b>Not on the list.</b></p>` : `<p><b>Connected.</b> ${now.guest && shared() ? "You're on the list. " : ""}${tr ? `${tr.playing ? "Playing now" : "Paused"}: ${esc(tr.t)} · ${esc(tr.as.join(", "))}` : "Nothing is playing now."}</p>`
       : `<p>See where the song you're listening to stands. Spotify only lets in people who are on the list of this page. You'll see right away if you are.</p>`;
-    const own = `<ol><li>Make an app on <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com</a> (Web API).</li>
-        <li>Add this to its Redirect URIs: <code>${esc(redirect())}</code></li><li>Paste its Client ID here.</li></ol>`;
     if ($("#spText").dataset.html !== html) { $("#spText").innerHTML = html; $("#spText").dataset.html = html; }
-    if (!$("#spSteps").innerHTML) $("#spSteps").innerHTML = own;
     $("#spAuto").hidden = !on || now.guest === false; $("#autoplay").checked = read(AUTO) === true;
-    $("#spOwn").hidden = on; $("#spOff").hidden = !on; $("#spOn").hidden = on && !now.again;
+    $("#spOff").hidden = !on; $("#spOn").hidden = on && !now.again;
     $("#spOn").textContent = on ? "Connect again" : "Connect Spotify";
     if (now.err || on) $("#spMsg").textContent = now.err || (now.again ? "Playing songs needs one more permission from Spotify. Connect again to allow it." : "");
   }
@@ -364,8 +361,6 @@ window.T2kLink = (() => {
   function openSettings() {
     $("#spMsg").textContent = "";
     drawLists(); drawSpotify();
-    const mine = [sp.get().clientId, read("ss-settings")?.spotify_client_id].find((x) => x && x !== CLIENT);
-    if (!linked()) $("#spKey").value = mine || "";
     if (now.guest === false) { now.wait = 0; poll(); }          // added in the meantime?
     $("#listMsg").textContent = ""; $("#addForm").hidden = true; $("#addBtn").hidden = false;
     if (!$("#settings").open) $("#settings").showModal();
@@ -401,19 +396,8 @@ window.T2kLink = (() => {
       b.disabled = false;
     });
     $("#spOn").addEventListener("click", async () => { now.err = ""; try { await login((linked() && sp.get().clientId) || CLIENT); } catch (err) { $("#spMsg").textContent = err.message; } });
-    $("#spForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const v = $("#spKey").value.trim(), msg = $("#spMsg");
-      msg.textContent = ""; now.err = "";
-      if (/^[0-9a-f]{32}$/i.test(v)) { try { await login(v); } catch (err) { msg.textContent = err.message; } return; }
-      if (v.length <= 60 || /\s/.test(v)) return (msg.textContent = "Paste a Client ID (32 letters and digits).");
-      const r = await fetch("https://api.spotify.com/v1/me/player/currently-playing", { headers: { Authorization: "Bearer " + v } }).catch(() => null);   // an access token: check it first
-      if (!r) return (msg.textContent = "Can't reach Spotify. Are you online?");
-      if (!r.ok) return (msg.textContent = r.status === 403 ? `This token may not read what's playing (it needs ${SP_SCOPE}).` : "Spotify doesn't accept this token.");
-      sp.set({ access: v, refresh: null, until: Date.now() + 55 * 60 * 1000 });
-      $("#spKey").value = "";
-      drawSpotify(); beat();
-    });
+    // The same switch is in the settings of share/ (share/share.js), which sends you here while this says "new".
+    $("#look").addEventListener("change", () => { localStorage.removeItem("friends2000-look"); location.href = "share/"; });
     $("#autoplay").addEventListener("change", (e) => { write(AUTO, e.target.checked); told.clear(); });
     $("#spOff").addEventListener("click", () => {
       write(SP_STORE, null); write(SP_VERIFIER, null);

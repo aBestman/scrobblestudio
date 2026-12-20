@@ -7,7 +7,7 @@
   <title>Top 2000 · Scrobble Studio</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
-  <link rel="stylesheet" href="glass.css?v=85">
+  <link rel="stylesheet" href="glass.css?v=87">
 </head>
 <body>
   <!-- The Top 2000 list in the new look (glass.css): first page of the redesign, next to the old one (#top2000).
@@ -78,13 +78,6 @@
       <h3>Spotify</h3>
       <div id="spText"></div>
       <button type="button" class="do" id="spOn">Connect Spotify</button>
-      <details id="spOwn"><summary>Not on the list? Use your own Client ID</summary>
-      <div id="spSteps"></div>
-      <form id="spForm">
-        <input type="text" id="spKey" placeholder="Client ID" aria-label="Client ID" autocomplete="off" autocapitalize="off" spellcheck="false">
-        <button type="submit" class="small">Link</button>
-      </form>
-      </details>
       <label class="switch" id="spAuto" hidden><span>Play songs when I open them<small>Replaces what's playing on Spotify</small></span><input type="checkbox" role="switch" id="autoplay"></label>
       <button type="button" class="small" id="spOff" hidden>Disconnect</button>
       <p class="msg" id="spMsg" role="status"></p>
@@ -100,6 +93,10 @@
       </form>
       <p class="msg" id="listMsg" role="status"></p>
       </section>
+      <section>
+      <h3>Look</h3>
+      <label class="switch"><span>New look<small>Off: back to the Friends2000 page</small></span><input type="checkbox" role="switch" id="look" checked></label>
+      </section>
     </div>
   </dialog>
 
@@ -113,11 +110,11 @@
     </filter>
   </svg>
 
-  <script src="js/engine.js?v=85"></script>
-  <script src="js/engine-top2000.js?v=85"></script>
-  <script src="js/engine-friends.js?v=85"></script>
-  <script src="js/t2klink.js?v=85"></script>
-  <script src="js/t2kyou.js?v=85"></script>
-  <script src="js/t2klist.js?v=85"></script>
+  <script src="js/engine.js?v=87"></script>
+  <script src="js/engine-top2000.js?v=87"></script>
+  <script src="js/engine-friends.js?v=87"></script>
+  <script src="js/t2klink.js?v=87"></script>
+  <script src="js/t2kyou.js?v=87"></script>
+  <script src="js/t2klist.js?v=87"></script>
 </body>
 </html>

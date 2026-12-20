@@ -144,9 +144,9 @@ window.T2kYou = (() => {
   // A year: the votes of that year, next to the Top 2000 of that year. All years: every vote, next to the latest Top 2000.
   const FATES = [["up", "Rising", "#2fa866"], ["new", "New in list", "#3f8ae0"], ["back", "Back in list", "#c98a12"], ["same", "Unchanged", "#fff"],
     ["down", "Dropping", "#e0343a"], ["out", "Out of list", "#9a63d8"], ["wild", "Wildcard", "#7c7c85"]];
-  let cut = {};                                                 // { me, year (null: all), fate (null: all) }
+  let cut = {};                                                 // { me, year (null: all), fate (null: all), song (the open one) }
   function votes(f) {
-    if (cut.me !== f.who.name) cut = { me: f.who.name, year: null, fate: null };
+    if (cut.me !== f.who.name) cut = { me: f.who.name, year: null, fate: null, song: null };
     const y = cut.year, n = (s) => (y ? 1 : f.count(s)), mine = y ? f.mine.filter((s) => f.in(s, y)) : f.mine;
     const parts = FATES.map(([key, name, color]) => ({ key, name, color, n: mine.filter((s) => f.fate(s, y) === key).reduce((t, s) => t + n(s), 0) })).filter((p) => p.n);
     if (!parts.some((p) => p.key === cut.fate)) cut.fate = null;
@@ -157,15 +157,37 @@ window.T2kYou = (() => {
       const from = turn + GAP, to = (turn += (p.n / all) * 2 * Math.PI) - GAP, half = (from + to) / 2;      // in two halves: an arc can't go all the way round
       return `<path class="${on && on !== p ? "dim" : ""}" data-fate="${p.key}" stroke="${p.color}" d="M${pt(from)}A${R} ${R} 0 0 1 ${pt(half)}A${R} ${R} 0 0 1 ${pt(to)}"><title>${p.name}: ${many(p.n, "vote")} (${pct(p.n / all)})</title></path>`;
     }).join("");
-    const place = (s) => f.place(s, y) || 1e5, list = mine.filter((s) => !on || f.fate(s, y) === on.key).sort((a, b) => n(b) - n(a) || place(a) - place(b));
+    const place = (s) => f.place(s, y) || 1e5, list = mine.filter((s) => !on || f.fate(s, y) === on.key).sort((a, b) => place(a) - place(b));
     return `<section class="pane votes"><div class="head"><h2>Your votes</h2><div class="years" role="group" aria-label="Year">${[null, ...f.years].map((x) =>
       `<button type="button" data-year="${x || ""}" aria-pressed="${x === y}">${x || "All"}</button>`).join("")}</div></div>
       <div class="split"><svg class="ring" viewBox="0 0 160 160" aria-hidden="true">${ring}<text x="80" y="${88}">${fmt(shown)}</text><text class="of" x="80" y="106">${shown === 1 ? "vote" : "votes"}</text></svg>
       <ul class="fates">${parts.map((p) => `<li><button type="button" data-fate="${p.key}" aria-pressed="${p === on}"${on && on !== p ? ` class="dim"` : ""}><i style="--c:${p.color}"></i><span>${p.name}</span><b>${fmt(p.n)}</b></button></li>`).join("")}</ul></div>
-      <ul class="rows ten">${list.map((s) => row(s, `<span>${f.place(s, y) ? `#${fmt(f.place(s, y))}` : "–"}</span>${y ? "" : `<span>${n(s)}×<span class="sr"> voted</span></span>`}`)).join("")}</ul></section>`;
+      <ul class="rows ten">${list.map((s) => `<li${s.id === cut.song ? ` class="open"` : ""}><button type="button" class="srow" data-song="${s.id}" aria-expanded="${s.id === cut.song}"><span><b>${esc(s.t)}</b><small>${esc(s.a)}</small></span><em>${f.place(s, y) ? `#${fmt(f.place(s, y))}` : "–"}</em></button>${s.id === cut.song ? about(f, s) : ""}</li>`).join("")}</ul></section>`;
+  }
+  function about(f, s) {                                        // what unfolds under a song of the list
+    const high = s.real && f.high(s), rest = s.by.filter((p) => p.name !== f.who.name), votes = rest.reduce((n, p) => n + p.years.length, 0);
+    const fact = (value, label) => `<div><b>${value}</b><small>${label}</small></div>`;
+    return `<div class="about"><div class="facts">${fact(f.count(s), f.count(s) === 1 ? "vote by you" : "votes by you")}${fact(s.y || "–", s.y ? "released" : "year unknown")}${high ? fact(`#${fmt(high.pos)}`, `highest, in ${high.year}`) : fact("–", "never in the list")}</div>
+      <div class="rest">${fact(votes, `${votes === 1 ? "vote" : "votes"} by others`)}<div class="dots">${rest.map((p) => `<span class="dot" role="img" style="--c:${p.color}" title="${esc(p.name)}" aria-label="${esc(`${p.name}: ${many(p.years.length, "vote")}`)}">${esc(p.initials)}<sup>${p.years.length}</sup></span>`).join("")}</div></div>
+      ${s.real ? `<button type="button" class="small" data-top="${s.real.id}">Show in Top 2000</button>` : ""}</div>`;
+  }
+  function unfold(b) {                                          // a song of the list opens, the one that was open closes
+    const list = b.closest(".ten"), li = b.parentNode, id = Number(b.dataset.song), old = list.querySelector("li.open");
+    if (old) { old.classList.remove("open"); old.querySelector(".about").remove(); old.firstElementChild.setAttribute("aria-expanded", false); }
+    cut.song = old === li ? null : id;
+    if (cut.song !== null) {
+      li.classList.add("open"); li.insertAdjacentHTML("beforeend", about(facts(me()), song(id))); b.setAttribute("aria-expanded", true);
+      const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", box = list.getBoundingClientRect(), r = li.getBoundingClientRect();
+      const inside = Math.max(0, Math.min(r.bottom - box.bottom, r.top - box.top));      // all of it in the list, and then above the tabs
+      if (r.top < box.top) list.scrollBy({ top: r.top - box.top, behavior }); else if (inside) list.scrollBy({ top: inside, behavior });
+      const below = r.bottom - inside - (innerHeight - 150);
+      if (below > 0) scrollBy({ top: below, behavior });
+    }
+    list.dispatchEvent(new Event("scroll"));                    // the bar beside it
   }
   function filterVotes(b) {                                     // a year or a part of the ring; the same part again: all of them
     if (b.dataset.fate) cut.fate = cut.fate === b.dataset.fate ? null : b.dataset.fate; else cut.year = Number(b.dataset.year) || null;
+    cut.song = null;
     const same = b.tagName === "BUTTON" && (b.dataset.fate ? `[data-fate="${b.dataset.fate}"]` : `[data-year="${b.dataset.year}"]`);
     $(".votes").outerHTML = votes(facts(me()));
     goesOn($(".votes .ten"));
@@ -493,6 +515,9 @@ window.T2kYou = (() => {
     $("#extra").addEventListener("click", (e) => {
       const part = e.target.closest(".votes [data-fate], .votes [data-year]");
       if (part) return filterVotes(part);
+      const one = e.target.closest(".votes [data-song]"), top = e.target.closest(".votes [data-top]");
+      if (one) return unfold(one);
+      if (top) return hooks.open("t2k", Number(top.dataset.top));
       const pick = e.target.closest("[data-me]"), play = e.target.closest("[data-play]"), s = e.target.closest("[data-own]");
       if (pick) { localStorage.setItem(ME, pick.dataset.me); return draw(); }
       if (play) {

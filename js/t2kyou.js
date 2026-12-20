@@ -68,12 +68,6 @@ window.T2kYou = (() => {
       for (const s of known) { const d = Math.floor(s.y / 10) * 10; n.set(d, (n.get(d) || 0) + 1 / known.length); }
       return n;
     };
-    const middle = (list) => { const y = list.map((s) => s.y).filter(Boolean).sort((a, b) => a - b); return y[y.length >> 1] || null; };
-    const artists = (list, T) => {
-      const n = new Map(), names = Engine.t2k.artists(T);
-      for (const s of list) for (const k of Engine.t2k.who(s.a)) n.set(k, (n.get(k) || 0) + 1);
-      return [...n].map(([k, c]) => ({ name: names.get(k)?.name || k, n: c })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
-    };
     const others = voters(O).filter((p) => p.name !== who.name).map((p) => {
       const theirs = of(p.name), shared = mine.filter((s) => by(s, p.name));
       return { ...p, shared, match: shared.length / Math.max(1, Math.min(mine.length, theirs.length)) };   // share of the shorter list
@@ -110,10 +104,9 @@ window.T2kYou = (() => {
       who, year, years, mine, nl, oi, others, list: O.name,
       votes: mine.reduce((n, s) => n + by(s, who.name).years.length, 0),
       listed,
-      share: { you: listed.length / Math.max(1, mine.length), all: all.filter(nl).length / Math.max(1, all.length) },
-      median: { you: middle(mine), all: middle(all), top: middle(top) },
+      share: listed.length / Math.max(1, mine.length),
       decades: { you: decades(mine), all: decades(all), top: decades(top) },
-      artists: { you: artists(mine, O), all: artists(all, O), top: artists(top, R) },
+      artists: [...new Set(mine.flatMap((s) => Engine.t2k.who(s.a)))],
       loyal: years.length > 1 ? mine.filter((s) => by(s, who.name).years.length === years.length) : [],
       solo: mine.filter((s) => s.by.length === 1),
       ...more(),
@@ -124,19 +117,30 @@ window.T2kYou = (() => {
     return f;
   }
 
+  // A list that scrolls fades out at the bottom, until you're at its end; the bar beside it says where you are.
+  function goesOn(r) {
+    const bar = document.createElement("i");
+    bar.className = "slider"; r.after(bar);
+    const fade = () => {
+      const all = r.scrollHeight, seen = r.clientHeight, long = all > seen + 4, END = 14, way = seen - 2 * END, h = Math.max(20, (way * seen) / all);      // END: clear of the box's round corners
+      r.classList.toggle("fades", long && r.scrollTop + seen < all - 4);
+      bar.hidden = !long;
+      if (long) { bar.style.height = h + "px"; bar.style.top = r.offsetTop + END + "px"; bar.style.translate = `0 ${Math.max(0, Math.min(1, r.scrollTop / (all - seen))) * (way - h)}px`; }
+    };
+    r.addEventListener("scroll", fade, { passive: true }); new ResizeObserver(fade).observe(r);
+    if (r.scrollHeight > r.clientHeight + 4) r.classList.add("long");
+  }
+
   // ---------------------------------------------------------------- "Stats"
   const row = (s, right, sub = s.a) => `<li><button type="button" class="srow" data-own="${s.id}"><span><b>${esc(s.t)}</b><small>${esc(sub)}</small></span><em>${right}</em></button></li>`;
   const pane = (title, html, note = "") => `<section class="pane"><h2>${title}</h2>${note ? `<p class="why">${note}</p>` : ""}${html}</section>`;
   const songs = (title, list, right, note) => (list.length ? pane(title, `<ul class="rows">${list.slice(0, 5).map((s) => row(s, right(s))).join("")}</ul>`, note) : "");
   const signed = (n) => `<span class="chg ${n > 0 ? "up" : "down"}"><span class="sr">${n > 0 ? "up" : "down"}</span>${fmt(Math.abs(n))}</span>`;
   const STATS = [
-    (f) => `<div class="tiles">${[[f.mine.length, f.mine.length === 1 ? "song" : "songs"], [f.votes, f.votes === 1 ? "vote" : "votes"], [pct(f.share.you), "in the Top 2000"], [f.solo.length, "only you chose"]]
+    (f) => `<div class="tiles">${[[`${f.mine.length}/${f.votes}`, "songs / votes"], [f.artists.length, f.artists.length === 1 ? "artist" : "artists"], [pct(f.share), "in the Top 2000"], [f.solo.length, "only you chose"]]
       .map(([n, t]) => `<div class="pane"><b>${n}</b><span>${t}</span></div>`).join("")}</div>`,
-    (f) => pane("Next to the lists", `<table class="versus"><thead><tr><td></td><th>You</th><th>${esc(f.list)}</th><th>Top 2000</th></tr></thead><tbody>${[
-      ["In the Top 2000", pct(f.share.you), pct(f.share.all), "100%"],
-      ["Typical release year", f.median.you || "–", f.median.all || "–", f.median.top || "–"],
-      ["Most songs by", ...[f.artists.you, f.artists.all, f.artists.top].map((a) => (a[0] ? `${esc(a[0].name)} <small>${a[0].n}</small>` : "–"))],
-    ].map(([t, ...v]) => `<tr><th>${t}</th>${v.map((x) => `<td>${x}</td>`).join("")}</tr>`).join("")}</tbody></table>`),
+    (f) => pane("Your top list", `<ul class="rows ten">${[...f.mine].sort((a, b) => f.count(b) - f.count(a) || f.rank(a) - f.rank(b)).map((s) =>
+      row(s, `<span>${f.nl(s) ? `#${fmt(f.nl(s))}` : "–"}</span><span>${f.count(s)}×<span class="sr"> voted</span></span>`)).join("")}</ul>`, "Most votes first, then by place in the Top 2000"),
     (f) => {
       const { you, all, top } = f.decades, ds = [...new Set([...you.keys(), ...all.keys(), ...top.keys()])].sort(), max = Math.max(...[you, all, top].flatMap((m) => [...m.values()]));
       if (!you.size) return "";
@@ -158,6 +162,7 @@ window.T2kYou = (() => {
     const who = me();
     $("#extra").innerHTML = `<div class="you"><h1><span class="fit">${who ? esc(who.name) : "Who are you?"}</span></h1>${picker(who)}${who ? STATS.map((p) => p(facts(who))).join("") : ""}</div>`;
     const names = $(".you .pickme"); names.classList.add("lines"); lines(names);
+    const list = $(".you .ten"); if (list) goesOn(list);
   }
 
   // ---------------------------------------------------------------- "Story"
@@ -248,19 +253,7 @@ window.T2kYou = (() => {
     leaves.forEach((l) => seen.observe(l));
     T2kLink.drawn();                                            // what's playing now: see playing()
     for (const by of [turnByTouch, turnByWheel, turnByKey]) by($("#leaves"));
-    // A list that goes on fades out at the bottom, until you're at its end; the bar beside it says where you are.
-    for (const r of document.querySelectorAll(".leaf .rows")) {
-      const bar = document.createElement("i");
-      bar.className = "slider"; r.after(bar);
-      const fade = () => {
-        const all = r.scrollHeight, seen = r.clientHeight, long = all > seen + 4, END = 14, way = seen - 2 * END, h = Math.max(20, (way * seen) / all);      // END: clear of the box's round corners
-        r.classList.toggle("fades", long && r.scrollTop + seen < all - 4);
-        bar.hidden = !long;
-        if (long) { bar.style.height = h + "px"; bar.style.top = r.offsetTop + END + "px"; bar.style.translate = `0 ${Math.max(0, Math.min(1, r.scrollTop / (all - seen))) * (way - h)}px`; }
-      };
-      r.addEventListener("scroll", fade, { passive: true }); new ResizeObserver(fade).observe(r);
-      if (r.scrollHeight > r.clientHeight + 4) r.classList.add("long");
-    }
+    for (const r of document.querySelectorAll(".leaf .rows")) goesOn(r);
   }
 
   // The cover of the album behind the lower part of a card, once it has arrived.

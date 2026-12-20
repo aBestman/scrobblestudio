@@ -91,12 +91,12 @@ button, select { font: inherit; color: inherit; }
 .chip small { font-weight: 400; color: var(--soft); } .hit.chip.on { background: var(--white); color: var(--black); } .chip.on small { color: #55555c; }
 .hit.at, .hit:active { background: rgba(255, 255, 255, .13); }
 
-/* the badges as a filter: two rows that unfold under the search box and scroll sideways together */
+/* the badges as a filter: all of them, unfolding under the search box; js/t2klist.js decides which share a line */
 #sort { position: relative; } #sort[aria-expanded="true"] { background: rgba(255, 255, 255, .2); } #sort.lit::after { content: ""; position: absolute; right: 2px; top: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 2px var(--black); }
 .own #hours { display: none; } .own .search { flex-basis: calc(100% - 54px); max-width: calc(100% - 54px); }      /* your own list isn't on the radio */
-.badges { flex: 0 0 100%; min-width: 0; display: grid; gap: 6px; padding: 0 2px; border-radius: 20px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; } .badges::-webkit-scrollbar { display: none; } .badges > div { display: flex; gap: 6px; width: max-content; }
-.badge { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px; border: 1px solid var(--edge); border-radius: 20px; background: rgba(255, 255, 255, .07); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22); font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; font-variant-numeric: tabular-nums; }
-.badge svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; } .badge b { font-size: 13px; font-weight: 800; } .badge small { font-size: 13px; font-weight: 400; color: var(--soft); }
+.badges { flex: 0 0 100%; min-width: 0; display: grid; gap: 5px; overflow: hidden; } .badges > div { display: flex; gap: 5px; min-width: 0; } .badges > div:not(.loose) .badge { flex-grow: 1; }
+.badge { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 36px; padding: 0 9px; border: 1px solid var(--edge); border-radius: 18px; background: rgba(255, 255, 255, .07); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22); font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; font-variant-numeric: tabular-nums; }
+.badge svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; } .badge b { font-size: 12px; font-weight: 800; } .badge small { font-size: 12px; font-weight: 400; color: var(--soft); }
 .badge[aria-pressed="true"] { background: var(--white); color: var(--black); } .badge[aria-pressed="true"] small { color: #55555c; } .badge:active { background: rgba(255, 255, 255, .24); }
 
 /* ---- title */

@@ -562,9 +562,9 @@
     }
     return { name, now, not: not.map((x) => x.s.id), head: `<div><h1>${esc(name)}</h1>${line}</div>${now.length && filter.artist ? `<button type="button" class="chart" id="toChart">Chart</button>` : ""}` };
   }
-  // The badges as a filter: two rows under the search box (the button next to it), with how many songs of this edition have each.
-  // Your own list: its voters in the first row (their badges are in the list), the badges in the second.
-  let sorting = false, counted = null;
+  // The badges as a filter: all of them under the search box (the button next to it), with how many songs of this edition have each.
+  // Your own list: its voters first (their badges are in the list), then the badges.
+  let sorting = false, counted = null, sortRoom = 0;
   const explain = (k) => LABEL[k][1].replace("the edition before", before(year) ?? "$&").replace("the Top 2000", kind === "t2k" ? "$&" : esc(T.name)).replace("250", T.jump);
   function labelled(yi) {                                       // label -> its songs in this edition, by position
     if (counted?.T !== T || counted.yi !== yi) {
@@ -574,20 +574,47 @@
     }
     return counted.by;
   }
+  // Which buttons share a line: as few lines as possible, then evenly filled, then as close to their own order as possible.
+  function pack(wide, room, gap) {                              // widths -> lines of indexes; tries every combination (12 buttons: some 4000)
+    const all = (1 << wide.length) - 1, best = [[0, 0, 0]];     // set of buttons -> [lines, cost, the line with its first button]
+    for (let set = 1; set <= all; set++) {
+      const first = set & -set, rest = set ^ first;
+      for (let more = rest; ; more = (more - 1) & rest) {
+        const line = first | more, was = best[set ^ line];
+        let w = -gap, n = 0, last = 0;
+        for (let i = 0; i < wide.length; i++) if (line >> i & 1) { w += wide[i] + gap; n++; last = i; }
+        if (w <= room || n === 1) {
+          const jumps = last - (31 - Math.clz32(first)) + 1 - n, cost = was[1] + ((room - w) / room) ** 2 + jumps * .004;
+          if (!best[set] || was[0] + 1 < best[set][0] || (was[0] + 1 === best[set][0] && cost < best[set][1])) best[set] = [was[0] + 1, cost, line];
+        }
+        if (!more) break;
+      }
+    }
+    const lines = [];
+    for (let set = all; set; set ^= best[set][2]) lines.push(wide.map((_, i) => i).filter((i) => best[set][2] >> i & 1));
+    return lines;
+  }
+  const packed = new Map();                                     // the same widths again: the same lines
   function drawSort() {
     const box = $("#badges"), open = sorting && !artist, b = $("#sort"), yi = T.years.indexOf(year);
     box.hidden = !open; b.hidden = Boolean(artist);
     b.setAttribute("aria-expanded", open); b.classList.toggle("lit", Boolean(filter?.label || (kind === "own" && filter?.voter)));
     document.body.classList.toggle("own", kind === "own");
     if (!open) return;
-    const at = box.dataset.of === kind ? box.scrollLeft : 0;
     const chip = (data, on, html, title) => `<button type="button" class="badge" ${data} aria-pressed="${on}" title="${esc(title)}">${html}</button>`;
     const who = kind !== "own" ? [] : T.people.map((p) => [p, votedBy(p.name).filter((s) => s.p[yi]).length]).filter((x) => x[1]);
     const names = who.map(([p, n]) => chip(`data-by="${esc(p.name)}"`, filter?.voter === p.name, `${esc(p.name)} <small>${n}</small>`, `${p.name}'s votes`)),
-      has = [...labelled(yi)].filter(([, l]) => l.length).map(([k, l]) => chip(`data-has="${k}"`, filter?.label === k, `${NUM[k] ? `<b>${NUM[k]}</b>` : icon(LABEL[k][2])}${LABEL[k][0]} <small>${fmt(l.length)}</small>`, explain(k))), half = Math.ceil(has.length / 2);
-    box.innerHTML = (names.length ? [names, has] : [has.slice(0, half), has.slice(half)]).map((r) => (r.length ? `<div>${r.join("")}</div>` : "")).join("");
-    box.dataset.of = kind; box.scrollLeft = at;
+      has = [...labelled(yi)].filter(([, l]) => l.length).map(([k, l]) => chip(`data-has="${k}"`, filter?.label === k, `${NUM[k] ? `<b>${NUM[k]}</b>` : icon(LABEL[k][2])}${LABEL[k][0]} <small>${fmt(l.length)}</small>`, explain(k)));
+    const groups = [names, has].filter((g) => g.length), room = sortRoom = box.clientWidth, GAP = 5;
+    box.innerHTML = groups.map((g) => `<div class="loose">${g.join("")}</div>`).join("");
+    const wides = [...box.children].map((d) => [...d.children].map((c) => Math.ceil(c.getBoundingClientRect().width)));
+    box.innerHTML = groups.map((g, i) => {
+      const key = `${room}:${wides[i]}`;
+      if (!packed.has(key)) packed.set(key, pack(wides[i], room, GAP));
+      return packed.get(key).map((line) => `<div>${line.map((n) => g[n]).join("")}</div>`).join("");
+    }).join("");
   }
+  new ResizeObserver(() => { const w = $("#badges").clientWidth; if (w && w !== sortRoom) drawSort(); }).observe($("#badges"));
   $("#sort").addEventListener("click", () => { const p = place(); sorting = !sorting; drawSort(); putBack(p); });
   $("#badges").addEventListener("click", (e) => {
     const b = e.target.closest(".badge");

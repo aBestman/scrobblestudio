@@ -190,7 +190,7 @@ window.T2kLink = (() => {
       if (r.status === 401) { const c = sp.get(); sp.set({ ...c, until: 1 }); return; }      // next time: a new token, or "expired"
       if (r.status === 403) {
         now.guest = false; now.track = null; now.hit = {}; now.wait = Date.now() + 60000;
-        now.err = shared() ? "You're logged in, but not on the list yet. Ask the person who runs this page to add the name and email address of your Spotify account. It then works by itself, you don't have to connect again."
+        now.err = shared() ? "Contact the owner to be added, limited space."
           : "Spotify refused. Is your account added to the Spotify app (Dashboard → User Management)?";
         return show();
       }

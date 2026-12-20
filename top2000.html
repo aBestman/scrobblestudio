@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0a0b">
+  <title>Top 2000 · Scrobble Studio</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <link rel="stylesheet" href="glass.css?v=85">
+</head>
+<body>
+  <!-- The Top 2000 list in the new look (glass.css): first page of the redesign, next to the old one (#top2000).
+       The record behind the list is what the glass has to work with; it stays put while the list scrolls. -->
+  <div class="record" aria-hidden="true"></div>
+
+  <!-- Pinned: which edition, and which edition the changes are counted from. -->
+  <div class="bar glass" id="bar">
+    <label class="pick"><span>Edition</span>
+      <select id="year"></select></label>
+    <label class="pick"><span>Change since</span>
+      <select id="cmp"></select></label>
+  </div>
+
+  <header class="mast">
+    <h1>Top 2000</h1>
+    <p id="sub"></p>
+  </header>
+
+  <main>
+    <div class="songs" id="songs"></div>
+    <p class="problem" id="problem" role="alert" hidden></p>
+  </main>
+
+  <div class="tip glass" id="tip" role="status" hidden></div>
+
+  <!-- The bending at the edge of the bar; the picture is made to the bar's size in t2klist.js (Chrome only). -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <filter id="lens" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" x="0" y="0" width="1" height="1">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="2.5" result="soft"/>
+      <feImage id="lensMap" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map"/>
+      <feDisplacementMap in="soft" in2="map" scale="90" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </svg>
+
+  <script src="js/engine.js?v=85"></script>
+  <script src="js/engine-top2000.js?v=85"></script>
+  <script src="js/t2klist.js?v=85"></script>
+</body>
+</html>

@@ -387,6 +387,7 @@
     ofSong: (key) => { const m = t2kMatch(); const id = m && m.keyToId.get(key); return id === undefined ? null : t2kFacts(id); },
     ofArtist: (artist) => (T2K.data ? t2kOfArtist(artist) : null),
     pair,                                                      // (artist, title) -> { t2k, key, plays }
+    labels: t2kLabels,                                         // (song from data(), edition index) -> ["record", …]
     data: () => T2K.data,                                      // { years, songs: [{ a, t, y, p: [position per edition] }] } once loaded
   };
   window.Engine.route("t2k/list", t2kList);

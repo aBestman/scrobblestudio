@@ -26,6 +26,7 @@
     lab ? ["lab", "🧪 Song visual test", onIndex ? "#lab" : "./#lab"] : undefined,
     ["race", "Bar race", onIndex ? "#race" : "./#race"],
     ["top2000", "Top 2000", onIndex ? "#top2000" : "./#top2000"],
+    ["t2knew", "Top 2000, new look", "top2000.html", "top2000"],
     ["friends", "Friends2000", onIndex ? "#friends" : "./#friends"],
     ["playlists", "Playlist Studio", onIndex ? "#playlists" : "./#playlists"],
     null,

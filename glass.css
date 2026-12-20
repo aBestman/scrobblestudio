@@ -1,0 +1,103 @@
+/* Scrobble Studio, the new look: clear glass over a black record with a red label.
+   In the spirit of the Top 2000 (black, white, one red, heavy numbers); our own design, no NPO logo or fonts.
+   Rules: text is plain white on near-black and always sharp; glass shows in its rim and in what it bends, not in
+   a haze over the text; red is for the record and the chosen thing, the other tints only for tiny arrows.
+   Only the pinned bar and the tip really filter what's behind them (costly); the rows are clear panes. */
+:root {
+  --black: #0a0a0b; --white: #fff; --soft: #cfcfd4; --red: #d9151b;
+  --up: #6fdc9a; --down: #ff8f8f;
+  --pane: rgba(14, 14, 16, .46);                              /* the rows: dark enough to read on over the red */
+  --edge: rgba(255, 255, 255, .17); --shine: rgba(255, 255, 255, .5);
+  --gap: 12px;
+  --num: "Arial Narrow", "Roboto Condensed", sans-serif-condensed, "Helvetica Neue", system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { background: var(--black); -webkit-text-size-adjust: 100%; }
+body { margin: 0; color: var(--white); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  padding: 0 max(var(--gap), env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) max(var(--gap), env(safe-area-inset-left)); }
+h1, h2, p { margin: 0; }
+button, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--white); outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---- the record behind everything */
+.record { position: fixed; z-index: -1; width: 860px; height: 860px; left: calc(50% - 320px); top: calc(50% - 330px); border-radius: 50%;
+  background:
+    radial-gradient(circle, var(--black) 0 11px, var(--red) 12px 150px, #8f0c11 151px 153px, transparent 154px),
+    conic-gradient(from 20deg, transparent 0 8%, rgba(255, 255, 255, .13) 13%, transparent 19% 56%, rgba(255, 255, 255, .1) 62%, transparent 69%),
+    repeating-radial-gradient(circle, #242428 0 1px, #101012 2px 6px); }
+
+/* ---- glass */
+.glass { border: 1px solid var(--edge); background: rgba(22, 22, 25, .58);
+  -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5);
+  box-shadow: inset 0 1px 0 var(--shine), inset 0 -1px 0 rgba(255, 255, 255, .1), inset 0 0 14px rgba(255, 255, 255, .05), 0 12px 32px rgba(0, 0, 0, .55); }
+.bar.lens { background: rgba(16, 16, 18, .42); backdrop-filter: url(#lens) saturate(1.4); }
+
+/* ---- pinned bar */
+.bar { position: sticky; z-index: 5; top: calc(10px + env(safe-area-inset-top)); margin: 10px auto 0; max-width: 720px; border-radius: 30px; padding: 6px; display: flex; gap: 6px; }
+.pick { position: relative; flex: 1; min-width: 0; height: 48px; border-radius: 24px; padding: 0 18px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pick + .pick { flex: 1.35; }
+.pick:first-child { background: var(--red); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 -1px 0 rgba(0, 0, 0, .25); }
+.pick span { font-size: 14px; white-space: nowrap; pointer-events: none; }
+.pick select { appearance: none; border: 0; background: none; outline: 0; cursor: pointer; font: 700 24px/48px var(--num); font-stretch: condensed; font-variant-numeric: tabular-nums;
+  position: absolute; inset: 0; width: 100%; height: 100%; padding: 0 38px 0 0; text-align: right; text-align-last: right; border-radius: inherit; }
+.pick select:disabled { opacity: .6; cursor: default; }
+.pick option { background: #1a1a1d; color: var(--white); font: 16px system-ui, sans-serif; }
+.pick::after { content: ""; position: absolute; right: 19px; top: 18px; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); pointer-events: none; }
+.pick:has(select:focus-visible) { outline: 2px solid var(--white); outline-offset: 2px; }
+
+/* ---- title */
+.mast { max-width: 720px; margin: 0 auto; padding: 44px 6px 30px; }
+.mast h1 { font: 700 clamp(76px, 25.5vw, 196px)/.84 var(--num); font-stretch: condensed; letter-spacing: -.03em; white-space: nowrap; }
+.mast h1 { padding-bottom: .13em; }
+.mast p { margin-top: 8px; max-width: 32ch; font-size: 17px; text-wrap: balance; min-height: 2.8em; }
+
+/* ---- the list */
+.songs { max-width: 720px; margin: 0 auto; }
+.group { list-style: none; margin: 0 0 8px; padding: 0; content-visibility: auto; contain-intrinsic-size: auto 5900px; }   /* 50 rows, skipped while off screen */
+.song + .song { margin-top: 8px; }
+.song { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; column-gap: 12px; align-items: start; padding: 18px 16px 18px 12px; border-radius: 22px;
+  border: 1px solid var(--edge); background: var(--pane); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 -1px 0 rgba(255, 255, 255, .06), inset 0 0 16px rgba(255, 255, 255, .045); }
+.pos { font: 700 32px/1 var(--num); font-stretch: condensed; letter-spacing: -.02em; font-variant-numeric: tabular-nums; text-align: center; padding-top: 1px; }
+.what { min-width: 0; overflow-wrap: anywhere; }
+.what h2 { font-size: 18px; line-height: 1.25; font-weight: 700; text-wrap: pretty; }
+.what p { margin-top: 4px; font-size: 15px; color: var(--soft); }
+.rel { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rel::before { content: "· "; }
+
+/* change since the other edition */
+.chg { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 44px; padding-top: 2px; font: 700 20px/1.1 var(--num); font-stretch: condensed; font-variant-numeric: tabular-nums; }
+.chg.up::before, .chg.down::before { content: ""; width: 11px; height: 9px; background: var(--up); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.chg.down::before { background: var(--down); transform: scaleY(-1); }
+.chg.same::after { content: ""; width: 11px; height: 2px; margin-top: 10px; background: var(--soft); }
+.chg.word { justify-content: center; padding: 4px 10px; border-radius: 99px; background: var(--white); color: var(--black); font: 700 13px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+
+/* labels: little glass pills */
+.labels { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.label { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px 0 9px; border-radius: 14px; border: 1px solid var(--edge); cursor: pointer;
+  background: linear-gradient(rgba(255, 255, 255, .13), rgba(255, 255, 255, .05)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.label::after { content: ""; position: absolute; inset: -6px -4px; }      /* easier to hit with a thumb */
+.label svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.label:active { background: rgba(255, 255, 255, .24); }
+
+.tip { position: fixed; z-index: 6; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: min(420px, calc(100vw - 32px)); padding: 13px 20px; border-radius: 24px; font-size: 15px; }
+.tip b { display: block; }
+.problem { max-width: 720px; margin: 0 auto; padding: 20px 6px; }
+
+@media (max-width: 400px) {                                  /* narrow phones: the red year speaks for itself */
+  .pick:first-child { flex: 0 0 104px; }
+  .pick:first-child span { clip-path: inset(50%); width: 1px; }
+}
+@media (hover: hover) { .label:hover { background: rgba(255, 255, 255, .2); } .song:hover { border-color: rgba(255, 255, 255, .28); } }
+@media (min-width: 700px) {
+  .song { grid-template-columns: 76px minmax(0, 1fr) auto; padding: 20px 24px 20px 14px; }
+  .pos { font-size: 38px; } .what h2 { font-size: 20px; }
+  .record { left: calc(50% - 130px); }
+  .mast p { max-width: none; min-height: 0; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root { --pane: #141416; --edge: rgba(255, 255, 255, .4); }
+  .glass, .bar.lens { background: #1a1a1d; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}

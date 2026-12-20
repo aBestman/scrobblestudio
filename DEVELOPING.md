@@ -110,6 +110,8 @@ The redesign and its fixes are built next to the live app, not in it:
   chrome://inspect/#devices → Port forwarding → 8766 → localhost:8766, and open http://localhost:8766 on the phone.
 - Urgent fixes go to `main` and are released there; then merge `main` into `dev`. No version bumps on `dev`.
 - Data on the device must stay readable for v85, or going back isn't possible.
+- **New look**: glass.css (rules at the top), so far only on top2000.html + js/t2klist.js, next to the old #top2000 page.
+  Long lists go in groups of 50 with `content-visibility` on the group: per row it scrolled much slower.
 - **Release**: merge `dev` into `main`, run the smoke test, then step 4 above.
 
 ### Conventions on the pages

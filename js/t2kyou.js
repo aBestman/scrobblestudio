@@ -12,6 +12,42 @@ window.T2kYou = (() => {
   let hooks = null, view = null, seen = null;                   // seen: the observer of the page you're at
   let cache = null;                                             // { own, me, f }
 
+  // Which buttons share a line: as few lines as possible, then evenly filled, then as close to their own order as possible.
+  function pack(wide, room, gap) {                              // widths -> lines of indexes; tries every combination (12 buttons: some 4000)
+    const all = (1 << wide.length) - 1, best = [[0, 0, 0]];     // set of buttons -> [lines, cost, the line with its first button]
+    for (let set = 1; set <= all; set++) {
+      const first = set & -set, rest = set ^ first;
+      for (let more = rest; ; more = (more - 1) & rest) {
+        const line = first | more, was = best[set ^ line];
+        let w = -gap, n = 0, last = 0;
+        for (let i = 0; i < wide.length; i++) if (line >> i & 1) { w += wide[i] + gap; n++; last = i; }
+        if (w <= room || n === 1) {
+          const jumps = last - (31 - Math.clz32(first)) + 1 - n, cost = was[1] + ((room - w) / room) ** 2 + jumps * .004;
+          if (!best[set] || was[0] + 1 < best[set][0] || (was[0] + 1 === best[set][0] && cost < best[set][1])) best[set] = [was[0] + 1, cost, line];
+        }
+        if (!more) break;
+      }
+    }
+    const lines = [];
+    for (let set = all; set; set ^= best[set][2]) lines.push(wide.map((_, i) => i).filter((i) => best[set][2] >> i & 1));
+    return lines;
+  }
+  const packed = new Map();                                     // the same widths again: the same lines
+  function lines(box, gap = 5) {                                // a box of buttons: in lines that fill its width, and again when that changes
+    const all = [...box.children];
+    let room = 0;
+    const place = () => {
+      if (!box.clientWidth || box.clientWidth === room) return;
+      room = box.clientWidth;
+      const row = (list) => { const d = document.createElement("div"); d.append(...list); return d; }, loose = row(all);
+      loose.className = "loose"; box.replaceChildren(loose);
+      const wide = all.map((c) => Math.ceil(c.getBoundingClientRect().width)), key = `${room}:${wide}`;
+      if (!packed.has(key)) packed.set(key, pack(wide, room, gap));
+      box.replaceChildren(...packed.get(key).map((l) => row(l.map((i) => all[i]))));
+    };
+    place(); new ResizeObserver(place).observe(box);
+  }
+
   // ---------------------------------------------------------------- the facts
   const voters = (O) => O.people.filter((p) => O.songs.some((s) => s.by.some((b) => b.name === p.name)));
   function me() {
@@ -121,6 +157,7 @@ window.T2kYou = (() => {
   function drawYou() {
     const who = me();
     $("#extra").innerHTML = `<div class="you"><h1><span class="fit">${who ? esc(who.name) : "Who are you?"}</span></h1>${picker(who)}${who ? STATS.map((p) => p(facts(who))).join("") : ""}</div>`;
+    const names = $(".you .pickme"); names.classList.add("lines"); lines(names);
   }
 
   // ---------------------------------------------------------------- "Story"
@@ -454,5 +491,5 @@ window.T2kYou = (() => {
     draw();
   }
   function hide() { if (T2kEmbed.on) T2kEmbed.stop(); seen?.disconnect(); seen = null; view = null; $("#extra").innerHTML = ""; }
-  return { show, hide, playing, redraw: () => view && draw() };
+  return { show, hide, playing, lines, redraw: () => view && draw() };
 })();

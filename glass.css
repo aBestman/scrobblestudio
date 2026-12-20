@@ -91,10 +91,11 @@ button, select { font: inherit; color: inherit; }
 .chip small { font-weight: 400; color: var(--soft); } .hit.chip.on { background: var(--white); color: var(--black); } .chip.on small { color: #55555c; }
 .hit.at, .hit:active { background: rgba(255, 255, 255, .13); }
 
-/* the badges as a filter: all of them, unfolding under the search box; js/t2klist.js decides which share a line */
+/* the badges as a filter: all of them, unfolding under the search box; lines() in js/t2kyou.js decides which share a line */
 #sort { position: relative; } #sort[aria-expanded="true"] { background: rgba(255, 255, 255, .2); } #sort.lit::after { content: ""; position: absolute; right: 2px; top: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 2px var(--black); }
 .own #hours { display: none; } .own .search { flex-basis: calc(100% - 54px); max-width: calc(100% - 54px); }      /* your own list isn't on the radio */
-.badges { flex: 0 0 100%; min-width: 0; display: grid; gap: 5px; overflow: hidden; } .badges > div { display: flex; gap: 5px; min-width: 0; } .badges > div:not(.loose) .badge { flex-grow: 1; }
+.badges { flex: 0 0 100%; min-width: 0; display: grid; gap: 5px; overflow: hidden; }
+.lines { display: grid; gap: 5px; overflow: hidden; } .lines > div { display: flex; gap: 5px; min-width: 0; } .lines button { flex: none; justify-content: center; white-space: nowrap; } .lines > div:not(.loose) button { flex-grow: 1; }
 .badge { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 36px; padding: 0 9px; border: 1px solid var(--edge); border-radius: 18px; background: rgba(255, 255, 255, .07); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22); font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; font-variant-numeric: tabular-nums; }
 .badge svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; } .badge b { font-size: 12px; font-weight: 800; } .badge small { font-size: 12px; font-weight: 400; color: var(--soft); }
 .badge[aria-pressed="true"] { background: var(--white); color: var(--black); } .badge[aria-pressed="true"] small { color: #55555c; } .badge:active { background: rgba(255, 255, 255, .24); }
@@ -268,7 +269,7 @@ button, select { font: inherit; color: inherit; }
 /* ---- the tabs You and Story (js/t2kyou.js): the list, the bar and what belongs to them step aside */
 .view .bar, .view .mast, .view main, .view .live, .view .top { display: none; } body:has(.dressed) .record { visibility: hidden; }   /* covers instead of the record */
 .you { max-width: 720px; margin: 0 auto; padding-top: calc(34px + env(safe-area-inset-top)); } .you h1 { padding: 0 6px 16px; font: 800 calc(min(15vw, 72px) * var(--fit, 1))/1 var(--num); letter-spacing: -.012em; } .fit { display: inline-block; white-space: nowrap; }
-.pickme { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; } .pickme .chip { color: inherit; cursor: pointer; }
+.pickme { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; } .pickme .chip { color: inherit; cursor: pointer; } .pickme.lines { display: grid; gap: 5px; } .pickme.lines .chip { min-height: 36px; padding: 0 10px; font-size: 14px; }
 .pane { margin-bottom: 8px; padding: 18px 16px; border: 1px solid var(--edge); border-radius: 22px; background: var(--pane); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 -1px 0 rgba(255, 255, 255, .06), inset 0 0 16px rgba(255, 255, 255, .045); }
 .pane h2 { font-size: 18px; line-height: 1.25; } .why { margin-top: 3px; font-size: 14px; color: var(--soft); } .pane h2 + :not(.why), .why + * { margin-top: 14px; }
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; } .tiles .pane { margin: 0; } .tiles b { display: block; font: 800 38px/1 var(--num); } .tiles span { display: block; margin-top: 6px; font-size: 14px; color: var(--soft); }

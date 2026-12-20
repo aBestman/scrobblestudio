@@ -282,7 +282,7 @@ button, select { font: inherit; color: inherit; }
 
 /* Story: one page per screen, swiping up; black, red and white take turns */
 .tale { padding: 0; overflow: hidden; } .tale .page { min-height: 0; } .extra { position: relative; }
-.story { height: 100vh; height: 100dvh; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; outline: 0; } .story::-webkit-scrollbar { display: none; }
+.story { height: 100vh; height: 100dvh; overflow: hidden; scroll-snap-type: y mandatory; overscroll-behavior: contain; touch-action: none; scrollbar-width: none; outline: 0; } .story::-webkit-scrollbar { display: none; }
 .leaf { position: relative; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); align-items: center; padding: calc(20px + env(safe-area-inset-top)) max(26px, calc(50% - 300px)) calc(142px + env(safe-area-inset-bottom)); color: var(--white); overflow: hidden; }
 .leaf > div { position: relative; display: flex; flex-direction: column; max-height: 100%; min-height: 0; } .leaf > div > * { flex: none; }
 .leaf:nth-child(3n + 2) { background: var(--red); } .story:not(.dressed) .leaf:nth-child(3n) { background: #f4f4f2; color: var(--black); }
@@ -296,7 +296,7 @@ button, select { font: inherit; color: inherit; }
 .leaf .rows { --row: 44px; } .leaf .rows:not(.all) { flex: 0 1 auto; min-height: calc(2 * var(--row)); max-height: calc(5 * var(--row)); overflow-y: auto; scrollbar-width: none; touch-action: pan-y; } .leaf .rows::-webkit-scrollbar { display: none; }
 .leaf .rows:not(.all):not(:has(li:nth-child(2))) { min-height: var(--row); }
 @media (max-height: 500px) { .leaf .rows:not(.all) { min-height: 0; } }      /* a phone on its side */
-.leaf .rows.long { overscroll-behavior: contain; }      /* js/t2kyou.js turns the page at its end */
+.leaf .rows:not(.long) { touch-action: none; } .leaf .rows.long { overscroll-behavior: contain; }      /* js/t2kyou.js turns the pages */
 .leaf .rows.fades { -webkit-mask: linear-gradient(#000 calc(100% - 22px), rgba(0, 0, 0, .25)); mask: linear-gradient(#000 calc(100% - 22px), rgba(0, 0, 0, .25)); }
 .slider { position: absolute; right: 5px; top: 0; width: 3px; border-radius: 2px; background: currentColor; opacity: .55; pointer-events: none; }
 .leaf .rows li { height: var(--row); } .leaf .rows li + li { border-color: color-mix(in srgb, currentColor 24%, transparent); } .leaf .rows .srow { min-height: 0; height: 100%; padding: 0; color: inherit; font-size: 16px; }

@@ -206,7 +206,7 @@ window.T2kYou = (() => {
     }, { root: $("#leaves"), threshold: 0.6 });
     if (told.at) $("#leaves").scrollTop = told.at * $("#leaves").clientHeight;      // back from a song: the card you were at
     leaves.forEach((l) => seen.observe(l));
-    turnByWheel($("#leaves"));
+    for (const by of [turnByTouch, turnByWheel, turnByKey]) by($("#leaves"));
     // A list that goes on fades out at the bottom, until you're at its end; the bar beside it says where you are.
     for (const r of document.querySelectorAll(".leaf .rows")) {
       const bar = document.createElement("i");
@@ -218,7 +218,7 @@ window.T2kYou = (() => {
         if (long) { bar.style.height = h + "px"; bar.style.top = r.offsetTop + "px"; bar.style.translate = `0 ${Math.max(0, Math.min(1, r.scrollTop / (all - seen))) * (seen - h)}px`; }
       };
       r.addEventListener("scroll", fade, { passive: true }); new ResizeObserver(fade).observe(r);
-      if (r.scrollHeight > r.clientHeight + 4) turnAtEnd(r);
+      if (r.scrollHeight > r.clientHeight + 4) r.classList.add("long");
     }
   }
 
@@ -332,10 +332,9 @@ window.T2kYou = (() => {
     finally { b.disabled = false; }
   }
 
-  // Turning the page. A list in a card keeps you there: a swipe that scrolls it never turns the page. At its end (or start) a new
-  // swipe slides the page along slowly, so the next one shows up; past PULL it goes on, let go earlier and it bounces back. The
-  // browser itself stays out of it (.long). The wheel of a mouse turns a page per notch (by itself it would move a little and snap
-  // back); at the end of a list it takes a short rest and a few notches, sliding along in the same way.
+  // Turning the page, all done here (.story doesn't scroll by itself): a swipe slides the page along slowly, so the next one shows
+  // up; past PULL it goes on, let go earlier and it bounces back. A list in a card keeps you there: a swipe that scrolls it never
+  // turns the page, only a new one at its end (or start). The wheel of a mouse takes a few notches, after a list also a short rest.
   const PULL = 130, SLIDE = 80;                                 // how far your finger goes, and the page with it
   const ended = (r, way) => (way > 0 ? r.scrollTop + r.clientHeight >= r.scrollHeight - 2 : r.scrollTop <= 1);
   const leafAt = (i) => document.querySelectorAll(".leaf")[i];
@@ -361,21 +360,29 @@ window.T2kYou = (() => {
     sliding = requestAnimationFrame(step);
   }
   const turn = (way) => { if (leafAt(told.at + way)) settle(told.at + way, 420); };
-  function turnAtEnd(r) {
-    r.classList.add("long");
-    let x = 0, y = 0, from = 0, done = true, leaning = false;
+  function turnByTouch(box) {
+    let r = null, x = 0, y = 0, from = 0, done = true, leaning = false;      // r: the list your finger is on
     const back = () => { if (leaning) { leaning = false; settle(told.at, 320); } };
-    r.addEventListener("touchstart", (e) => { if (e.touches.length > 1) { done = true; return back(); } ({ clientX: x, clientY: y } = e.touches[0]); from = r.scrollTop; done = Boolean(sliding); }, { passive: true });
-    r.addEventListener("touchmove", (e) => {
+    box.addEventListener("touchstart", (e) => {
+      if (e.touches.length > 1) { done = true; return back(); }
+      ({ clientX: x, clientY: y } = e.touches[0]);
+      r = e.target.closest(".rows.long"); from = r?.scrollTop; done = Boolean(sliding);
+    }, { passive: true });
+    box.addEventListener("touchmove", (e) => {
       if (done) return;
       const t = e.changedTouches[0], d = y - t.clientY, way = Math.sign(d), k = Math.abs(d) / PULL;
-      if (Math.abs(r.scrollTop - from) > 2) { done = true; return back(); }       // this swipe scrolls the list
-      if (!way || (!leaning && Math.abs(t.clientX - x) > Math.abs(d)) || !ended(r, way)) return back();
+      if (r && Math.abs(r.scrollTop - from) > 2) { done = true; return back(); }       // this swipe scrolls the list
+      if (!leaning) {
+        const side = Math.abs(t.clientX - x);
+        if (Math.max(side, Math.abs(d)) < 10) return;           // a tap
+        if (side > Math.abs(d)) return void (done = true);      // to another tab
+      }
+      if (!way || (r && !ended(r, way))) return back();
       leaning = true;
       if (k >= 1 && leafAt(told.at + way)) { done = true; leaning = false; return turn(way); }
       lean(way, k);
     }, { passive: true });
-    for (const t of ["touchend", "touchcancel"]) r.addEventListener(t, () => { done = true; back(); }, { passive: true });
+    for (const t of ["touchend", "touchcancel"]) box.addEventListener(t, () => { done = true; back(); }, { passive: true });
   }
   function turnByWheel(box) {
     let rest = 0, sum = 0, at = -1e4, scrolled = -1e4, last = -1e4;        // when: the page turned, a list scrolled, the wheel moved
@@ -390,11 +397,22 @@ window.T2kYou = (() => {
       if (e.timeStamp - at < 700) return;                       // the rest of the same turn of the wheel
       const n = e.deltaY * (e.deltaMode ? 40 : 1);              // some browsers count in lines
       sum = Math.sign(sum) === way ? sum + n : n;
-      const k = Math.abs(sum) / (r ? 250 : 40);
+      const k = Math.abs(sum) / 250;
       clearTimeout(rest);
       if (k >= 1 && leafAt(told.at + way)) { sum = 0; at = e.timeStamp; return turn(way); }
-      if (r) { lean(way, k); rest = setTimeout(() => { sum = 0; if (box.isConnected) settle(told.at, 320); }, 500); }
+      lean(way, k);
+      rest = setTimeout(() => { sum = 0; if (box.isConnected) settle(told.at, 320); }, 500);
     }, { passive: false });
+  }
+  function turnByKey(box) {
+    box.addEventListener("keydown", (e) => {
+      if (e.target !== box) return;                             // in a list or on a button the keys do what they always do
+      const way = { ArrowDown: 1, PageDown: 1, " ": e.shiftKey ? -1 : 1, ArrowUp: -1, PageUp: -1 }[e.key];
+      const to = e.key === "Home" ? 0 : e.key === "End" ? document.querySelectorAll(".leaf").length - 1 : way ? told.at + way : null;
+      if (to === null) return;
+      e.preventDefault();
+      if (!sliding && leafAt(to)) settle(to, 420);
+    });
   }
 
   // ---------------------------------------------------------------- both

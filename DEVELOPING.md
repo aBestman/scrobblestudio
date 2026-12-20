@@ -112,6 +112,9 @@ The redesign and its fixes are built next to the live app, not in it:
 - Data on the device must stay readable for v85, or going back isn't possible.
 - **New look**: glass.css (rules at the top), so far only on top2000.html + js/t2klist.js, next to the old #top2000 page.
   Long lists go in groups of 50 with `content-visibility` on the group: per row it scrolled much slower.
+- **Broadcast hours** (`hours` in data/top2000.json, per edition): `last` = the last hour on air (Dutch time), `from` =
+  the first position of each hour, one hour back each time. Read from the headings on nporadio2.nl/top2000 (2021-2026;
+  25 Dec 00:00 to 31 Dec 24:00, 168 hours each; NPO has none for 2020 and 2010). Every year again: they aren't in NPO's spreadsheet.
 - **Release**: merge `dev` into `main`, run the smoke test, then step 4 above.
 
 ### Conventions on the pages

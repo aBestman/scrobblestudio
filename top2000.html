@@ -28,6 +28,8 @@
         role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list">
       <button type="button" class="clear" id="clear" aria-label="Clear search" hidden></button>
     </div>
+    <button type="button" class="names" id="hours" aria-pressed="false" aria-label="Show broadcast hours" title="Show broadcast hours">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM12 7v5l3.2 2"/></svg></button>
     <div class="hits" id="hits" role="listbox" aria-label="Search results" hidden></div>
   </div>
 
@@ -43,6 +45,8 @@
     <p class="problem" id="problem" role="alert" hidden></p>
   </main>
 
+  <button type="button" class="top glass" id="top" aria-label="Back to the top" title="Back to the top" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></button>
   <div class="tip glass" id="tip" role="status" hidden></div>
 
   <!-- The bending at the edge of the bar; the picture is made to the bar's size in t2klist.js (Chrome only). -->

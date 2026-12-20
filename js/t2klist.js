@@ -269,6 +269,32 @@
     draw(); scrollTo(0, 0);
   });
 
+  // ---------------------------------------------------------------- broadcast hours
+  // T.hours[year] = { last: "2026-12-31T23", from: [1, 10, …] }: the last hour on air (Dutch time) and the first
+  // position of every hour, going back one hour each time. #1 is played last.
+  const HOURS = "t2k-hours";
+  let timed = localStorage.getItem(HOURS) === "1";
+  function hoursOf(y) {
+    const h = T.hours[y];
+    if (!h) return null;
+    const last = new Date(h.last + ":00:00+01:00").getTime(), clock = (t) => new Date(t).toLocaleTimeString("en-GB", { timeZone: "Europe/Amsterdam", hour: "2-digit", minute: "2-digit" });
+    return h.from.map((from, i) => {
+      const t = last - i * 36e5;
+      return { from, to: (h.from[i + 1] || 2001) - 1, time: `${clock(t)} – ${clock(t + 36e5)}`, now: Date.now() >= t && Date.now() < t + 36e5,
+        day: new Date(t).toLocaleDateString("en-GB", { timeZone: "Europe/Amsterdam", weekday: "long", day: "numeric", month: "long" }) };
+    });
+  }
+  $("#hours").addEventListener("click", () => {
+    if (!hoursOf(year)) return say("No broadcast hours", `They're only known from ${Object.keys(T.hours).sort()[0]} on.`);
+    timed = !timed;
+    localStorage.setItem(HOURS, timed ? "1" : "0");
+    inPlace(draw, timed ? 62 : 14);
+  });
+
+  // ---------------------------------------------------------------- back to the top
+  addEventListener("scroll", () => { $("#top").hidden = scrollY < innerHeight * 1.5; }, { passive: true });
+  $("#top").addEventListener("click", () => scrollTo({ top: 0, behavior: scrollY < innerHeight * 6 ? "smooth" : "auto" }));   // far away: at once
+
   // ---------------------------------------------------------------- the page
   const rows = () => document.querySelectorAll(".song");
   const options = (list, on) => list.map((y) => `<option value="${y}"${y === on ? " selected" : ""}>${y}</option>`).join("");
@@ -281,7 +307,17 @@
     const ids = a ? a.now : f ? f.now : [...T.byYear[yi]].filter((id) => id >= 0);
     // In groups of 50: the browser skips whole groups that are off screen (glass.css). Per row that was 4 times slower.
     let html = "";
-    for (let i = 0; i < ids.length; i += 50) html += `<ol class="group" start="${i + 1}">${ids.slice(i, i + 50).map((id) => row(id, yi, ci)).join("")}</ol>`;
+    const blocks = !a && timed && hoursOf(year);
+    $("#hours").hidden = Boolean(a);
+    $("#hours").setAttribute("aria-pressed", Boolean(blocks));
+    $("#hours").classList.toggle("none", !hoursOf(year));
+    document.body.classList.toggle("timed", Boolean(blocks));
+    if (blocks) {
+      for (const h of blocks) {
+        const inHour = ids.filter((id) => T.songs[id].p[yi] >= h.from && T.songs[id].p[yi] <= h.to);
+        if (inHour.length) html += `<section class="hour" style="--n:${inHour.length}"><h2${h.now ? ` class="now"` : ""}><span>${h.day}</span> <b>${h.time}</b>${h.now ? " <em>On air</em>" : ""}</h2><ol class="group">${inHour.map((id) => row(id, yi, ci)).join("")}</ol></section>`;
+      }
+    } else for (let i = 0; i < ids.length; i += 50) html += `<ol class="group" start="${i + 1}">${ids.slice(i, i + 50).map((id) => row(id, yi, ci)).join("")}</ol>`;
     if (a && a.gone.length) html += `<h2 class="part">Out since ${since}</h2><ol class="group">${a.gone.map((id) => row(id, yi, ci)).join("")}</ol>`;
     if (f && f.not.length) html += `${filter.artist ? `<h2 class="part">Not in the ${year} list <span>${f.not.length}</span></h2>` : ""}<ol class="group">${f.not.map((id) => absent(id, yi)).join("")}</ol>`;
     $("#songs").innerHTML = html;
@@ -315,10 +351,11 @@
     scrollTo(0, 0);
   });
   // Change the list but stay at the same song.
-  function inPlace(change) {
-    const line = $("#bar").getBoundingClientRect().bottom;
-    const i = scrollY > 0 ? [...rows()].findIndex((li) => li.getBoundingClientRect().bottom > line) : -1;
-    const top = i >= 0 ? rows()[i].getBoundingClientRect().top : 0;
+  function inPlace(change, clear = 0) {                         // clear: put it this far under the bar
+    const line = $("#bar").getBoundingClientRect().bottom, edge = line + (document.body.classList.contains("timed") ? 50 : 0);   // an hour's heading covers some too
+    const middle = (li) => { const r = li.getBoundingClientRect(); return (r.top + r.bottom) / 2; };
+    const i = scrollY > 0 ? [...rows()].findIndex((li) => middle(li) > edge) : -1;   // the first song you see at least half of
+    const top = i < 0 ? 0 : clear ? line + clear : rows()[i].getBoundingClientRect().top;
     change();
     if (i >= 0) hold(rows()[i], top);
   }
@@ -384,7 +421,7 @@
     if (y !== year) setYear(y);
     filter = null; artist = null; opened = id;
     draw();
-    const li = $(`.song[data-id="${id}"]`), top = $("#bar").getBoundingClientRect().bottom + 14;
+    const li = $(`.song[data-id="${id}"]`), top = $("#bar").getBoundingClientRect().bottom + (document.body.classList.contains("timed") ? 62 : 14);
     scrollBy(0, li.getBoundingClientRect().top - top);
     hold(li, li.getBoundingClientRect().top > top + 2 ? li.getBoundingClientRect().top : top);
   }
@@ -477,14 +514,17 @@
 
   // Tap a label: what it means.
   let tipTimer;
+  function say(name, text) {
+    $("#tip").innerHTML = `<b>${name}</b> ${text}`;
+    $("#tip").hidden = false;
+    clearTimeout(tipTimer);
+    tipTimer = setTimeout(() => ($("#tip").hidden = true), 3500);
+  }
   $("#songs").addEventListener("click", (e) => {
     const b = e.target.closest("[data-label]");
     if (!b) return;
     const [name, text] = LABEL[b.dataset.label];
-    $("#tip").innerHTML = `<b>${name}</b> ${text.replace("the edition before", before(year))}`;   // say which: it may not be "Change since"
-    $("#tip").hidden = false;
-    clearTimeout(tipTimer);
-    tipTimer = setTimeout(() => ($("#tip").hidden = true), 3500);
+    say(name, text.replace("the edition before", before(year)));   // say which: it may not be "Change since"
   });
 
   // ---------------------------------------------------------------- the lens: light bends at the rim of the bar

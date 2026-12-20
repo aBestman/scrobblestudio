@@ -24,7 +24,7 @@
             for (const s of songs) if (s.p[yi]) list[s.p[yi] - 1] = s.id;
             return list;
           });
-          return (T2K.data = { years: d.years, songs, byYear });
+          return (T2K.data = { years: d.years, songs, byYear, hours: d.hours || {} });   // hours: see top2000.json in DEVELOPING.md
         })
         .catch((e) => { T2K.loading = null; throw new Error("Couldn't load the Top 2000 lists (" + e.message + ")."); });
     }

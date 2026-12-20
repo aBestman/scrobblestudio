@@ -123,7 +123,7 @@ and the file names give nothing away. `shareKey()` in engine-friends.js and shar
   `friends2000-share` as `{ cur, lists: [{ id, key, title }] }`; the older `{ id, key }` is read as one list). Several
   lists can be kept: Settings (gear) → "Lists on this device" switches or forgets them, "+ Open another list" shows
   the lock screen again (with "Back" and the other remembered lists). The red X still removes everything.
-- Colour-scheme tests: `share/?theme=name` loads `share/themes.css` (studio, oxblood, papier, nacht, grafiet) for that
+- Colour-scheme tests: `share/?theme=name` loads `share/themes.css` (the original's crisp black/white/red with a neutral palette: mono, neutraal, messing, staal, inkt) for that
   visit only; `share/?demo` opens a made-up list (`share/demo.js`, built from top2000.json; never touches the
   remembered lists) with a bar to flip schemes. The app links all five under the experimental pages. share.css takes
   every colour from `:root` variables, so adopting a scheme = copying its values into `:root`.

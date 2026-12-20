@@ -26,7 +26,7 @@
   const addScript = (src) => new Promise((ok, no) => { const el = document.createElement("script"); el.src = src; el.onload = ok; el.onerror = no; document.head.append(el); });
   // Colour-scheme test (?theme=name, see themes.css): only for this visit, nothing is remembered. With ?demo a small
   // bar at the bottom switches between the schemes and shows their colours.
-  const THEMES = [["", "Origineel"], ["studio", "Studio"], ["oxblood", "Ossenbloed"], ["papier", "Papier"], ["nacht", "Nachtblauw"], ["grafiet", "Grafiet"]];
+  const THEMES = [["", "Origineel"], ["mono", "Mono"], ["neutraal", "Neutraal"], ["messing", "Messing"], ["staal", "Staal"], ["inkt", "Inkt"]];
   function setTheme(name) {
     if (name && !document.querySelector("link[data-themes]")) {
       const l = document.createElement("link"); l.rel = "stylesheet"; l.href = `themes.css?v=${VER}`; l.dataset.themes = ""; document.head.append(l);

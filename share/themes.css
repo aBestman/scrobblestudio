@@ -1,65 +1,57 @@
-/* Friends2000 colour-scheme tests: five muted takes on the share page, in the spirit of the Top 2000 broadcast
-   look (black and white, one red, slate greys). Our own colours; nothing from NPO. Only used with share/?theme=name
-   (and the demo list: share/?demo&theme=name, linked from the app's experimental pages). Each scheme sets the base
-   colours; everything else (glows, badges, gradients, hits) is mixed from them in the block below.
-   Picking one for real = copy its colours into :root in share.css. */
+/* Friends2000 colour-scheme tests, round 3: the crispness of the original (near-black, clean white type, one sharp
+   red, strong light/dark contrast) with a neutral palette. The contrast comes from lightness, not from many bright
+   hues: each scheme keeps the red and builds everything else from greys plus at most one quiet tint.
+   Only used with share/?theme=name (and the demo list: share/?demo&theme=name, linked from the app's experimental
+   pages). Picking one for real = copy its colours into :root in share.css. */
 :root[data-theme] {
-  --strong: var(--text); --on-accent: #fff;
+  --bg: #0b0b10; --bg2: #12121a; --card: #17171f; --card2: #1e1e28; --line: #2b2b38;
+  --text: #f5f5f7; --muted: #a2a2b0; --faint: #6d6d7c;
+  --strong: #fff; --on-accent: #fff;
   --ours: var(--accent2); --theirs: var(--gold);
-  --hit: var(--up); --hit-text: color-mix(in srgb, var(--up) 65%, var(--text)); --si-hi: var(--up); --si-lo: var(--accent2);
-  --glow-lock: color-mix(in srgb, var(--accent) 20%, var(--bg)); --glow-top: color-mix(in srgb, var(--accent) 13%, var(--bg));
-  --tabs-bg: color-mix(in srgb, var(--bg) 96%, transparent); --accent-shadow: color-mix(in srgb, var(--accent) 30%, transparent);
-  --hero2: color-mix(in srgb, var(--accent) 62%, #000); --gold-ink: color-mix(in srgb, var(--gold) 14%, #000);
-  --heat: linear-gradient(90deg, var(--accent2), color-mix(in srgb, var(--accent2) 45%, var(--gold)) 55%, var(--gold));
-  --tk100: linear-gradient(90deg, var(--gold), color-mix(in srgb, var(--gold) 65%, #fff)); --tk100-ink: var(--gold-ink);
-  --tk500: linear-gradient(90deg, color-mix(in srgb, var(--accent2) 55%, var(--gold)), color-mix(in srgb, var(--accent2) 25%, var(--gold))); --tk500-ink: var(--gold-ink);
-  --tk2000: linear-gradient(90deg, var(--accent), var(--accent2)); --tk-ink: #fff;
-  --tknever: linear-gradient(90deg, var(--tr-outside), color-mix(in srgb, var(--tr-outside) 70%, #fff));
-  --us: linear-gradient(135deg, var(--accent), var(--accent2)); --nl: linear-gradient(135deg, var(--gold), color-mix(in srgb, var(--gold) 65%, #fff));
+  --hit: var(--up); --hit-text: var(--up); --si-hi: var(--up); --si-lo: var(--accent2);
+  --hero2: color-mix(in srgb, var(--accent) 55%, #000); --gold-ink: #111;
+  --heat: linear-gradient(90deg, var(--accent2), var(--gold));
+  --tk100: var(--gold); --tk100-ink: #111; --tk500: color-mix(in srgb, var(--gold) 60%, var(--faint)); --tk500-ink: #111;
+  --tk2000: var(--accent); --tk-ink: #fff; --tknever: var(--tr-outside);
+  --us: var(--accent); --nl: var(--gold);
+  --voter-chroma: .45;       /* the voters' own colours (set in the app): same lightness, less colour */
+  --spotify: oklch(from #1db954 l calc(c * .6) h);   /* still Spotify green, less loud */
 }
 
-/* 1 · Studio: the slate greys of a radio studio, a toned-down red. Closest to the broadcast look. */
-:root[data-theme="studio"] {
-  --bg: #161b20; --bg2: #1b2127; --card: #22282e; --card2: #2a3138; --line: #353b41;
-  --text: #eceeef; --muted: #a2a9b0; --faint: #6b737b;
-  --accent: #c0392f; --accent2: #dc5a50; --up: #62ad80; --gold: #d2a64e; --group: #8ea9c8;
-  --tr-rising: #62ad80; --tr-steady: #8b929a; --tr-dipping: #d0564d; --tr-fresh: #6f95c8; --tr-dropped: #d2a64e; --tr-outside: #9a7fc0;
+/* 1 · Mono: black, white and the red. Everything else is grey, told apart by how light it is. */
+:root[data-theme="mono"] {
+  --accent: #e30613; --accent2: #ff3b47; --up: #ececf0; --gold: #c9c9d1; --group: #8a8a98;
+  --voter-chroma: .2;
+  --tr-rising: #f0f0f3; --tr-steady: #6d6d7a; --tr-dipping: #e30613; --tr-fresh: #b3b3bd; --tr-dropped: #4a4a55; --tr-outside: #8f8f9c;
 }
 
-/* 2 · Ossenbloed: warm near-black, a deep wine red, cream type, ochre. Like an old valve radio. */
-:root[data-theme="oxblood"] {
-  --bg: #15100f; --bg2: #1c1615; --card: #231b19; --card2: #2c2220; --line: #3b2e2b;
-  --text: #f0e7dd; --muted: #b3a497; --faint: #7a6c62;
-  --accent: #9e3a34; --accent2: #c65c50; --up: #85a875; --gold: #c9a15a; --group: #9fb0c4;
-  --on-accent: #f7efe6; --tk-ink: #f7efe6;
-  --tr-rising: #85a875; --tr-steady: #a0948a; --tr-dipping: #c65c50; --tr-fresh: #7290ae; --tr-dropped: #c9a15a; --tr-outside: #9d7c9f;
+/* 2 · Neutraal: the original, with every colour but the red turned down to a light, quiet tint. */
+:root[data-theme="neutraal"] {
+  --accent: #dc1f27; --accent2: #f0444c; --up: #9cc4a8; --gold: #d2bf98; --group: #9fb3cc;
+  --tr-rising: #9cc4a8; --tr-steady: #7c7c8a; --tr-dipping: #f0444c; --tr-fresh: #9fb3cc; --tr-dropped: #d2bf98; --tr-outside: #b3a6c6;
 }
 
-/* 3 · Papier: light. Off-white paper, ink-black type, a printed red. Like the list in the newspaper. */
-:root[data-theme="papier"] {
-  color-scheme: light;
-  --bg: #f2eee6; --bg2: #e9e4da; --card: #fbf9f4; --card2: #f1ece3; --line: #d8d0c2;
-  --text: #1d1b18; --muted: #5f5a52; --faint: #938c80;
-  --accent: #b3302b; --accent2: #b3302b; --up: #3d8657; --gold: #b4852b; --group: #4f6f99;
-  --strong: #111; --hit-text: #2b6a41; --shadow: rgba(60, 40, 20, .18);
-  --glow-lock: #eadbd0; --glow-top: #ece2d6; --hero2: #7f1f1b;
-  --tr-rising: #3d8657; --tr-steady: #9a9389; --tr-dipping: #b3302b; --tr-fresh: #3f6fa8; --tr-dropped: #c08b2c; --tr-outside: #7f5a9e;
-}
-:root[data-theme="papier"] .tab[aria-current="page"] svg { stroke: var(--accent); }
-:root[data-theme="papier"] .lang svg { box-shadow: 0 0 0 1px rgba(0, 0, 0, .15); }
-
-/* 4 · Nachtblauw: the night shift. Muted navy, a dusty rose-red, sand. */
-:root[data-theme="nacht"] {
-  --bg: #10141c; --bg2: #151a24; --card: #1a202b; --card2: #212835; --line: #2d3544;
-  --text: #e8ebf0; --muted: #9aa3b2; --faint: #636c7b;
-  --accent: #b94a55; --accent2: #d6717a; --up: #6fb08f; --gold: #d6b37a; --group: #86a6d6;
-  --tr-rising: #6fb08f; --tr-steady: #8a93a3; --tr-dipping: #d6717a; --tr-fresh: #7f9fd6; --tr-dropped: #d6b37a; --tr-outside: #a48ac9;
+/* 3 · Messing: red and one warm brass, the rest greys. Like a gold record on a black wall. */
+:root[data-theme="messing"] {
+  --accent: #e30613; --accent2: #ff3b47; --up: #d6b878; --gold: #d6b878; --group: #9a9aa8;
+  --voter-chroma: .35;
+  --tr-rising: #d6b878; --tr-steady: #6d6d7a; --tr-dipping: #e30613; --tr-fresh: #f0f0f3; --tr-dropped: #4e4e5a; --tr-outside: #8c7a54;
 }
 
-/* 5 · Grafiet: almost no colour. Graphite greys, one muted coral, sage and sand for the rest. */
-:root[data-theme="grafiet"] {
-  --bg: #121212; --bg2: #181818; --card: #1e1e1e; --card2: #262626; --line: #333333;
-  --text: #ededed; --muted: #a0a0a0; --faint: #6a6a6a;
-  --accent: #c8665a; --accent2: #e08a7e; --up: #8fb59a; --gold: #c9b48a; --group: #9aa9b8;
-  --tr-rising: #8fb59a; --tr-steady: #8c8c8c; --tr-dipping: #d47468; --tr-fresh: #8fa6c0; --tr-dropped: #c9b48a; --tr-outside: #a693b5;
+/* 4 · Staal: cold steel. A slightly blue black, the red, and greys that lean blue. */
+:root[data-theme="staal"] {
+  --bg: #0a0c10; --bg2: #10141a; --card: #151a21; --card2: #1c222b; --line: #29313c;
+  --text: #f3f6f9; --muted: #9eabb9; --faint: #66727f;
+  --accent: #e0141e; --accent2: #ff4049; --up: #cfdcea; --gold: #b9c9da; --group: #7f93aa;
+  --voter-chroma: .35;
+  --tr-rising: #dde7f1; --tr-steady: #66727f; --tr-dipping: #e0141e; --tr-fresh: #9fb7d1; --tr-dropped: #46515e; --tr-outside: #7d8aa0;
+}
+
+/* 5 · Inkt: deep black like printing ink, warm off-white, the red, and greys that lean to paper. */
+:root[data-theme="inkt"] {
+  --bg: #0a0908; --bg2: #121110; --card: #181615; --card2: #201e1c; --line: #2f2c29;
+  --text: #f6f2ea; --muted: #b0a89c; --faint: #756e65;
+  --accent: #e30613; --accent2: #ff3b47; --up: #eae0cc; --gold: #d9c7a3; --group: #9c9488;
+  --voter-chroma: .35;
+  --tr-rising: #eee4d0; --tr-steady: #756e65; --tr-dipping: #e30613; --tr-fresh: #c4b59a; --tr-dropped: #4d4842; --tr-outside: #9a8c76;
 }

@@ -31,7 +31,7 @@
     null,
     ["settings", "Settings", "settings.html"],
     // Experimental: colour-scheme tests for the Friends2000 share page (a made-up demo list; share/themes.css).
-    ...(lab ? [null, ...[["studio", "Studio"], ["oxblood", "Ossenbloed"], ["papier", "Papier"], ["nacht", "Nachtblauw"], ["grafiet", "Grafiet"]]
+    ...(lab ? [null, ...[["mono", "Mono"], ["neutraal", "Neutraal"], ["messing", "Messing"], ["staal", "Staal"], ["inkt", "Inkt"]]
       .map(([k, n]) => ["theme-" + k, `🎨 Share · ${n}`, `share/?demo&theme=${k}`, "friends"])] : []),
   ].filter((it) => it !== undefined);
 

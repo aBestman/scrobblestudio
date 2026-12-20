@@ -36,9 +36,9 @@
   const before = (y) => T.years[T.years.indexOf(y) - 1] ?? null;
 
   // ---------------------------------------------------------------- one song
-  function change(s, yi, ci) {
+  function change(s, yi, ci, years = T.years) {
     if (ci < 0) return { html: "" };
-    const now = s.p[yi], was = s.p[ci], from = T.years[ci];
+    const now = s.p[yi], was = s.p[ci], from = years[ci];
     if (!now) return { type: "out", html: `<span class="chg word gone" title="#${was} in ${from}">Out</span>` };
     if (!was) {
       const known = s.p.slice(0, ci).some(Boolean);
@@ -69,6 +69,12 @@
     const R = kept.t2k.T, i = R.years.indexOf(T.years[yi]);
     return i >= 0 && s.real.p[i] ? { id: s.real.id, year: R.years[i], pos: s.real.p[i] } : null;
   };
+  // And how it moved there between the same two editions ("" when it was in neither).
+  const moved = (s, yi, ci) => {
+    if (kind !== "own" || !s.real || ci < 0) return "";
+    const years = kept.t2k.T.years, i = years.indexOf(T.years[yi]), j = years.indexOf(T.years[ci]);
+    return i >= 0 && j >= 0 && (s.real.p[i] || s.real.p[j]) ? `<span class="nlchg"><span class="sr">In the Top 2000: </span>${change(s.real, i, j, years).html}</span>` : "";
+  };
   function absent(id, yi) {
     const s = T.songs[id], e = elsewhere(s, yi);
     return `<li class="song absent${votersOf(id) ? " voted" : ""}" data-id="${id}"><span class="pos">–</span>
@@ -80,12 +86,12 @@
     const s = T.songs[id], c = change(s, yi, ci);
     // "New" / "Back" in the change column already says it, unless you compare with an older edition.
     const said = ci === yi - 1 ? [c.type] : [];
-    const nl = there(s, yi);
+    const nl = there(s, yi), m = moved(s, yi, ci);
     const labels = Engine.t2k.labels(s, yi, T).filter((k) => LABEL[k] && !said.includes(k));
     return `<li class="song${s.p[yi] ? "" : " out"}${votersOf(id) ? " voted" : ""}" data-id="${id}"><span class="pos">${s.p[yi] || s.p[ci]}${nl ? `<button type="button" class="nl" data-top="${nl.id}" tabindex="-1" title="#${fmt(nl.pos)} in the Top 2000 of ${nl.year}" aria-label="Number ${nl.pos} in the Top 2000 of ${nl.year}: go there">${fmt(nl.pos)}</button>` : ""}</span>
       <div class="what"><h2><button type="button" class="open" aria-expanded="false">${esc(s.t)}</button></h2><p><span class="who">${esc(s.a)}</span>${s.y ? ` <span class="rel">${s.y}</span>` : ""}</p>${labels.length
         ? `<div class="labels">${labels.map((k) => `<button type="button" class="label" data-label="${k}" title="${LABEL[k][0]}">${NUM[k] ? `<span class="num" aria-hidden="true">${NUM[k]}</span>` : ""}${icon(LABEL[k][2])}<span class="name">${LABEL[k][0]}</span></button>`).join("")}</div>` : ""}</div>
-      ${c.html}</li>`;
+      ${m ? `<span class="chgs">${c.html}${m}</span>` : c.html}</li>`;
   }
 
   // ---------------------------------------------------------------- a song opened: its position in every edition

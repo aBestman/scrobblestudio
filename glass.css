@@ -136,6 +136,15 @@ button, select { font: inherit; color: inherit; }
 .on .nl { position: relative; z-index: 1; pointer-events: auto; cursor: pointer; min-height: 34px; border: 1px solid rgba(255, 255, 255, .34); border-radius: 17px; background: linear-gradient(rgba(255, 255, 255, .17), rgba(255, 255, 255, .07)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .34); color: var(--white); }
 .on .nl::after { content: ""; position: absolute; inset: -5px 0; } .on .nl:active { background: rgba(255, 255, 255, .3); }
 
+/* and the change there under your own change; the two lines are at the same height */
+.chgs { display: grid; grid-template-rows: 25px auto; justify-items: end; align-items: center; }
+.chgs > .chg.same::after { margin-top: 0; }
+.nlchg { display: grid; justify-items: end; }
+.nlchg::before { content: ""; width: 22px; height: 1px; margin: 7px 0 6px; background: rgba(255, 255, 255, .42); }
+.nlchg .chg { gap: 5px; min-width: 0; padding-top: 0; color: var(--soft); font-size: 14px; line-height: 1.2; }
+.nlchg .chg::before { width: 9px; height: 7px; } .nlchg .chg.same::after { width: 9px; margin: 7px 0; }
+.nlchg .chg.word { padding: 1px 7px; border: 1px solid rgba(255, 255, 255, .34); background: none; font-size: 12px; }
+
 /* a song opened: its position over the years */
 .song.on { background: rgba(14, 14, 16, .8); } .song.voted.on { background: rgba(48, 12, 15, .86); }
 .more { grid-column: 1 / -1; display: grid; grid-template-rows: 0fr; transition: grid-template-rows .22s ease-out; }
@@ -233,7 +242,7 @@ button, select { font: inherit; color: inherit; }
 @media (hover: hover) { .menu button:not([aria-selected="true"]):hover, .hit:hover, .bubble:hover, .back:hover, .chart:hover { background: rgba(255, 255, 255, .24); } .label:hover { background: rgba(255, 255, 255, .2); } .song:hover { border-color: rgba(255, 255, 255, .28); } }
 @media (min-width: 700px) {
   .song { grid-template-columns: 76px minmax(0, 1fr) auto; padding: 20px 24px 20px 14px; }
-  .pos { font-size: 30px; } .what h2 { font-size: 20px; }
+  .pos { font-size: 30px; } .chgs { grid-template-rows: 32px auto; } .what h2 { font-size: 20px; }
   .record { left: calc(50% - 130px); }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {

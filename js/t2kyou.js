@@ -51,9 +51,9 @@ window.T2kYou = (() => {
     const now = (list, name) => list.filter((s) => by(s, name).years.includes(year)), fresh = now(mine, who.name), voted = all.filter((s) => s.by.some((b) => b.years.includes(year)));
     const more = () => {
       const group = voters(O), lists = group.map((p) => now(of(p.name), p.name)).filter((l) => l.length), mean = (way) => lists.reduce((n, l) => n + sum(l, way), 0) / Math.max(1, lists.length);
-      const most = Math.max(0, ...mine.map(count)), dated = mine.filter((s) => s.y), dv = dated.reduce((n, s) => n + count(s), 0);
+      const most = Math.max(0, ...mine.map(count)), dated = fresh.filter((s) => s.y);
       const perDecade = new Map();
-      for (const s of dated) { const d = Math.floor(s.y / 10) * 10; perDecade.set(d, (perDecade.get(d) || 0) + count(s)); }
+      for (const s of dated) { const d = Math.floor(s.y / 10) * 10; perDecade.set(d, (perDecade.get(d) || 0) + 1); }
       const high = (s) => { const pos = Math.min(...s.real.p.filter(Boolean)); return { pos, year: R.years[s.real.p.indexOf(pos)] }; };
       return {
         group: group.length, step, count, rank, high,
@@ -63,10 +63,11 @@ window.T2kYou = (() => {
         fresh, made: fresh.filter(nl).sort((a, b) => nl(a) - nl(b)), groupMade: voted.filter(nl).length / Math.max(1, voted.length),
         gone: fresh.filter((s) => s.real && !nl(s)).sort((a, b) => high(a).pos - high(b).pos),
         own: mine.filter((s) => s.by.length === 1 && !nl(s)).sort((a, b) => count(b) - count(a) || a.a.localeCompare(b.a)),
-        age: dv ? Math.round(dated.reduce((n, s) => n + s.y * count(s), 0) / dv) : null, dated,
+        age: dated.length ? Math.round(dated.reduce((n, s) => n + s.y, 0) / dated.length) : null, dated,
         fav: [...perDecade].sort((a, b) => b[1] - a[1])[0] || null,
+        ownNow: fresh.filter((s) => s.by.length === 1 && !nl(s)).length,
         shared: [...all].sort((a, b) => b.by.length - a.by.length || rank(a) - rank(b) || a.p[oi] - b.p[oi]),
-        best: (name) => of(name).sort((a, b) => rank(a) - rank(b)),
+        theirs: (name) => of(name).filter((s) => nl(s) && !by(s, who.name)).sort((a, b) => nl(a) - nl(b)),      // in the Top 2000, never chosen by you
       };
     };
     const f = {
@@ -124,6 +125,8 @@ window.T2kYou = (() => {
 
   // ---------------------------------------------------------------- "Story"
   // list: [song, what's on the right]; it scrolls after five rows, unless all = true. song: what plays at this card.
+  // Which votes count: all years in Votes, Go Your Own Way (the big number: this year), Loyalty, the classic, Musical Match and
+  // A matter of taste; everywhere else only those of this year.
   // fresh(list): the first song of it that no earlier card plays (or just the first); fresh(list, true): any of those, by chance.
   const diff = (a, b) => `${Math.abs(a - b)}% ${a > b ? "higher" : "lower"} than`;
   const at = (f) => (s) => [s, f.nl(s) ? `#${fmt(f.nl(s))}` : "–"];
@@ -142,7 +145,7 @@ window.T2kYou = (() => {
       list: f.down.map((s) => [s, signed(f.step(s))]), song: f.down[0] },
     (f) => f.gone.length > 0 && { title: "In the end...", value: fmt(f.gone.length), text: "Your vote didn't even matter. These just lost out.",
       list: f.gone.map((s) => [s, `#${fmt(f.high(s).pos)} <small>in ${f.high(s).year}</small>`]), song: f.gone[0] },
-    (f, fresh) => f.own.length > 0 && { title: "Go Your Own Way", value: fmt(f.own.length), text: `${f.own.length === 1 ? "Song" : "Songs"} only you appreciate, you special snowflake.`,
+    (f, fresh) => f.own.length > 0 && { title: "Go Your Own Way", value: fmt(f.ownNow), text: `${f.ownNow === 1 ? "song" : "songs"} only you appreciate this year, ${fmt(f.own.length)} over all years. You special snowflake.`,
       list: f.own.map((s) => [s, ""]), song: fresh(f.own, true) },
     (f) => {
       if (!f.age) return null;
@@ -154,11 +157,15 @@ window.T2kYou = (() => {
     (f) => { const s = f.shared[0]; return s.by.length > 1 && { title: esc(s.t), value: `${s.by.length}/${f.group}`, text: "of you voted for this song at some point, a classic!",
       list: f.shared.slice(0, 5).map((x) => [x, `${x.by.length}/${f.group}`]), all: true, song: s }; },
     (f, fresh) => { const o = f.others[0]; return o?.shared.length > 0 && { title: "Musical Match", value: esc(o.name), text: `${many(o.shared.length, "song")} in common, the closest match.`, list: ranked(f, o.shared).map(at(f)), song: fresh(o.shared, true) }; },
-    (f, fresh) => { const o = f.others.at(-1); return f.others.length > 1 && { title: "A matter of taste", value: esc(o.name), text: `You guys have ${o.shared.length ? "almost " : ""}nothing in common! But I'm sure you know this favorite of theirs!`, song: fresh(f.best(o.name)) }; },
+    (f, fresh) => {
+      if (f.others.length < 2) return null;
+      const o = f.others.at(-1), s = fresh(f.theirs(o.name));
+      return { title: "A matter of taste", value: esc(o.name), text: `You guys have ${o.shared.length ? "almost " : ""}nothing in common!${s ? " But I'm sure you know this favorite of theirs!" : ""}`, song: s };
+    },
     // The last one: everything in short, over the cover of your number one.
-    (f) => ({ title: "Your story in short", value: esc(f.who.name), art: f.first[0], sum: [
-      ["Votes", fmt(f.votes)], f.fresh.length && ["Made the Top 2000", `${f.made.length} of ${f.fresh.length}`], ["Places gained", fmt(f.won)], ["Places lost", fmt(f.lost)],
-      f.age && ["Musical age", String(new Date().getFullYear() - f.age)], ["Only you chose", many(f.own.length, "song")], f.others[0]?.shared.length && ["Musical match", esc(f.others[0].name)]].filter(Boolean) }),
+    (f) => ({ title: `Your ${f.year} in short`, value: esc(f.who.name), art: f.first[0], sum: [
+      ["Votes", fmt(f.fresh.length)], f.fresh.length && ["Made the Top 2000", `${f.made.length} of ${f.fresh.length}`], f.fresh.length && ["Places gained", fmt(f.won)], f.fresh.length && ["Places lost", fmt(f.lost)],
+      f.age && ["Musical age", String(new Date().getFullYear() - f.age)], f.fresh.length && ["Only you chose", many(f.ownNow, "song")], f.others[0]?.shared.length && ["Musical match", esc(f.others[0].name)]].filter(Boolean) }),
   ];
   function pages(f) {
     const played = new Set();
@@ -166,10 +173,12 @@ window.T2kYou = (() => {
     return STORY.map((p) => { const c = p(f, fresh); if (c?.song) played.add(c.song.id); return c; }).filter(Boolean);
   }
   const SHARE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8M5 12.5v7h14v-7"/></svg>`;
+  const playsAlong = () => document.body.classList.toggle("auto", T2kLink.linked() && sound());      // no player or play buttons then (glass.css)
   const sound = () => localStorage.getItem(SOUND) !== "0";
   let told = {};                                                // the story you're in: its facts, cards (chance picks their songs only once) and where you are
   function drawStory() {
     const who = me(), f = who && facts(who), on = T2kLink.linked();
+    playsAlong();
     if (told.f !== f) told = { f, cards: f ? pages(f) : [], at: 0 };
     const list = told.cards;
     const big = (t, unit) => `<h2 style="--len:${Math.max(String(t).replace(/&[^;]+;/g, "x").length, 3)}"><span class="fit">${t}</span>${unit ? ` <small>${unit}</small>` : ""}</h2>`;
@@ -370,7 +379,7 @@ window.T2kYou = (() => {
       if (e.target.closest("[data-again]")) { told = {}; return draw(); }      // from the top, with other songs where chance picks them
       if (e.target.closest("#joinSp")) T2kLink.settings();
     });
-    $("#extra").addEventListener("change", (e) => { if (e.target.id === "along") localStorage.setItem(SOUND, e.target.checked ? "1" : "0"); });
+    $("#extra").addEventListener("change", (e) => { if (e.target.id === "along") { localStorage.setItem(SOUND, e.target.checked ? "1" : "0"); playsAlong(); } });
   }
   // h: { lists() -> { t2k, own }, open(kind, song), say(name, text) }
   function show(v, h) {

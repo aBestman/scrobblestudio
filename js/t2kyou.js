@@ -72,6 +72,12 @@ window.T2kYou = (() => {
       const theirs = of(p.name), shared = mine.filter((s) => by(s, p.name));
       return { ...p, shared, match: shared.length / Math.max(1, Math.min(mine.length, theirs.length)) };   // share of the shorter list
     }).sort((a, b) => b.match - a.match || b.shared.length - a.shared.length);
+    // For "Your votes": its place in the Top 2000 of a year (null: the latest), and how it got there.
+    const edition = (y) => (y ? Math.max(0, R.years.findLastIndex((x) => x <= y)) : ri), place = (s, y) => s.real?.p[edition(y)] || 0;
+    const fate = (s, y) => {
+      const i = edition(y), p = s.real?.p || [], now = p[i], then = i ? p[i - 1] : 0, ever = p.slice(0, i).some(Boolean);
+      return now ? (then ? (now < then ? "up" : now > then ? "down" : "same") : ever ? "back" : "new") : ever ? "out" : "wild";
+    };
     const listed = mine.filter(nl).sort((a, b) => nl(a) - nl(b));
     // For Story. Places won or lost in the Top 2000 since the edition before, of songs that were in both.
     const step = (s) => (nl(s) && was(s) ? was(s) - nl(s) : 0);
@@ -101,7 +107,7 @@ window.T2kYou = (() => {
       };
     };
     const f = {
-      who, year, years, mine, nl, oi, others, list: O.name,
+      who, year, years, mine, nl, oi, place, fate, in: (s, y) => by(s, who.name).years.includes(y), others, list: O.name,
       votes: mine.reduce((n, s) => n + by(s, who.name).years.length, 0),
       listed,
       share: listed.length / Math.max(1, mine.length),
@@ -110,7 +116,6 @@ window.T2kYou = (() => {
       loyal: years.length > 1 ? mine.filter((s) => by(s, who.name).years.length === years.length) : [],
       solo: mine.filter((s) => s.by.length === 1),
       ...more(),
-      moves: listed.filter(was).map((s) => ({ s, n: was(s) - nl(s) })).sort((a, b) => b.n - a.n),
     };
     f.era = [...f.decades.you].sort((a, b) => b[1] - a[1])[0] || null;                          // [decade, share]
     cache = { own: O, me: who.name, f };
@@ -133,36 +138,60 @@ window.T2kYou = (() => {
 
   // ---------------------------------------------------------------- "Stats"
   const row = (s, right, sub = s.a) => `<li><button type="button" class="srow" data-own="${s.id}"><span><b>${esc(s.t)}</b><small>${esc(sub)}</small></span><em>${right}</em></button></li>`;
-  const pane = (title, html, note = "") => `<section class="pane"><h2>${title}</h2>${note ? `<p class="why">${note}</p>` : ""}${html}</section>`;
-  const songs = (title, list, right, note) => (list.length ? pane(title, `<ul class="rows">${list.slice(0, 5).map((s) => row(s, right(s))).join("")}</ul>`, note) : "");
+  const pane = (title, html) => `<section class="pane"><h2>${title}</h2>${html}</section>`;
   const signed = (n) => `<span class="chg ${n > 0 ? "up" : "down"}"><span class="sr">${n > 0 ? "up" : "down"}</span>${fmt(Math.abs(n))}</span>`;
+  // "Your votes": a ring of how the songs you voted for do in the Top 2000, and the songs; a part of the ring or a year filters them.
+  // A year: the votes of that year, next to the Top 2000 of that year. All years: every vote, next to the latest Top 2000.
+  const FATES = [["up", "Rising", "#2fa866"], ["new", "New in list", "#3f8ae0"], ["back", "Back in list", "#c98a12"], ["same", "Unchanged", "#fff"],
+    ["down", "Dropping", "#e0343a"], ["out", "Out of list", "#9a63d8"], ["wild", "Wildcard", "#7c7c85"]];
+  let cut = {};                                                 // { me, year (null: all), fate (null: all) }
+  function votes(f) {
+    if (cut.me !== f.who.name) cut = { me: f.who.name, year: null, fate: null };
+    const y = cut.year, n = (s) => (y ? 1 : f.count(s)), mine = y ? f.mine.filter((s) => f.in(s, y)) : f.mine;
+    const parts = FATES.map(([key, name, color]) => ({ key, name, color, n: mine.filter((s) => f.fate(s, y) === key).reduce((t, s) => t + n(s), 0) })).filter((p) => p.n);
+    if (!parts.some((p) => p.key === cut.fate)) cut.fate = null;
+    const all = parts.reduce((t, p) => t + p.n, 0), on = parts.find((p) => p.key === cut.fate), shown = on ? on.n : all;
+    const R = 66, GAP = parts.length > 1 ? 1.2 / R : 0, pt = (a) => `${(80 + R * Math.sin(a)).toFixed(2)} ${(80 - R * Math.cos(a)).toFixed(2)}`;
+    let turn = 0;
+    const ring = parts.map((p) => {
+      const from = turn + GAP, to = (turn += (p.n / all) * 2 * Math.PI) - GAP, half = (from + to) / 2;      // in two halves: an arc can't go all the way round
+      return `<path class="${on && on !== p ? "dim" : ""}" data-fate="${p.key}" stroke="${p.color}" d="M${pt(from)}A${R} ${R} 0 0 1 ${pt(half)}A${R} ${R} 0 0 1 ${pt(to)}"><title>${p.name}: ${many(p.n, "vote")} (${pct(p.n / all)})</title></path>`;
+    }).join("");
+    const place = (s) => f.place(s, y) || 1e5, list = mine.filter((s) => !on || f.fate(s, y) === on.key).sort((a, b) => n(b) - n(a) || place(a) - place(b));
+    return `<section class="pane votes"><div class="head"><h2>Your votes</h2><div class="years" role="group" aria-label="Year">${[null, ...f.years].map((x) =>
+      `<button type="button" data-year="${x || ""}" aria-pressed="${x === y}">${x || "All"}</button>`).join("")}</div></div>
+      <div class="split"><svg class="ring" viewBox="0 0 160 160" aria-hidden="true">${ring}<text x="80" y="${88}">${fmt(shown)}</text><text class="of" x="80" y="106">${shown === 1 ? "vote" : "votes"}</text></svg>
+      <ul class="fates">${parts.map((p) => `<li><button type="button" data-fate="${p.key}" aria-pressed="${p === on}"${on && on !== p ? ` class="dim"` : ""}><i style="--c:${p.color}"></i><span>${p.name}</span><b>${fmt(p.n)}</b></button></li>`).join("")}</ul></div>
+      <ul class="rows ten">${list.map((s) => row(s, `<span>${f.place(s, y) ? `#${fmt(f.place(s, y))}` : "–"}</span>${y ? "" : `<span>${n(s)}×<span class="sr"> voted</span></span>`}`)).join("")}</ul></section>`;
+  }
+  function filterVotes(b) {                                     // a year or a part of the ring; the same part again: all of them
+    if (b.dataset.fate) cut.fate = cut.fate === b.dataset.fate ? null : b.dataset.fate; else cut.year = Number(b.dataset.year) || null;
+    const same = b.tagName === "BUTTON" && (b.dataset.fate ? `[data-fate="${b.dataset.fate}"]` : `[data-year="${b.dataset.year}"]`);
+    $(".votes").outerHTML = votes(facts(me()));
+    goesOn($(".votes .ten"));
+    if (same) $(`.votes button${same}`)?.focus({ preventScroll: true });
+  }
   const STATS = [
     (f) => `<div class="tiles">${[[`${f.mine.length}/${f.votes}`, "songs / votes"], [f.artists.length, f.artists.length === 1 ? "artist" : "artists"], [pct(f.share), "in the Top 2000"], [f.solo.length, "only you chose"]]
       .map(([n, t]) => `<div class="pane"><b>${n}</b><span>${t}</span></div>`).join("")}</div>`,
-    (f) => pane("Your top list", `<ul class="rows ten">${[...f.mine].sort((a, b) => f.count(b) - f.count(a) || f.rank(a) - f.rank(b)).map((s) =>
-      row(s, `<span>${f.nl(s) ? `#${fmt(f.nl(s))}` : "–"}</span><span>${f.count(s)}×<span class="sr"> voted</span></span>`)).join("")}</ul>`, "Most votes first, then by place in the Top 2000"),
+    (f) => votes(f),
     (f) => {
       const { you, all, top } = f.decades, ds = [...new Set([...you.keys(), ...all.keys(), ...top.keys()])].sort(), max = Math.max(...[you, all, top].flatMap((m) => [...m.values()]));
       if (!you.size) return "";
       const bar = (c, v) => `<i class="${c}" style="--v:${(v || 0) / max}"></i>`;
       return pane("By decade", `<div class="decades" role="img" aria-label="${esc(ds.map((d) => `${d}s: you ${pct(you.get(d) || 0)}, ${f.list} ${pct(all.get(d) || 0)}, Top 2000 ${pct(top.get(d) || 0)}`).join("; "))}">${ds.map((d) =>
         `<div title="${esc(`${d}s: you ${pct(you.get(d) || 0)}, ${f.list} ${pct(all.get(d) || 0)}, Top 2000 ${pct(top.get(d) || 0)}`)}"><b>${you.get(d) ? pct(you.get(d)) : ""}</b><span>${bar("a", you.get(d))}${bar("b", all.get(d))}${bar("c", top.get(d))}</span><small>${String(d).slice(2)}s</small></div>`).join("")}</div>
-        <ul class="key"><li><i class="a"></i>You</li><li><i class="b"></i>${esc(f.list)}</li><li><i class="c"></i>Top 2000</li></ul>`, "Share of the songs whose release year is known");
+        <ul class="key"><li><i class="a"></i>You</li><li><i class="b"></i>${esc(f.list)}</li><li><i class="c"></i>Top 2000</li></ul>`);
     },
     (f) => (f.others.length ? pane("You and the others", f.others.map((o) => `<details class="match"><summary><span class="dot" style="--c:${o.color}">${esc(o.initials)}</span><span class="tx"><b>${esc(o.name)}</b><i style="--v:${o.match}"></i></span><em>${pct(o.match)}<small>${many(o.shared.length, "song")}</small></em></summary>
-      ${o.shared.length ? `<ul class="rows">${o.shared.map((s) => row(s, `#${fmt(s.p[f.oi])}`)).join("")}</ul>` : "<p>Nothing in common yet.</p>"}</details>`).join(""), "Songs you both chose, as a share of the shorter of your two lists") : ""),
-    (f) => songs("Highest in the Top 2000", f.listed, (s) => `#${fmt(f.nl(s))}`),
-    (f) => songs("Just made it", f.listed.slice(5).slice(-5).reverse(), (s) => `#${fmt(f.nl(s))}`, "Your songs closest to the end of the Top 2000"),
-    (f) => songs("Climbing", f.moves.filter((m) => m.n > 0).map((m) => m.s), (s) => signed(f.moves.find((m) => m.s === s).n), `Places won in the Top 2000 of ${f.year}`),
-    (f) => songs("Every time", f.loyal, (s) => `#${fmt(s.p[f.oi])}`, `You chose ${f.loyal.length === 1 ? "this one" : `these ${f.loyal.length}`} in ${f.years.join(" and ")}`),
-    (f) => songs("Only you", f.solo, (s) => `#${fmt(s.p[f.oi])}`, `${many(f.solo.length, "song")} nobody else chose`),
+      ${o.shared.length ? `<ul class="rows">${o.shared.map((s) => row(s, `#${fmt(s.p[f.oi])}`)).join("")}</ul>` : "<p>Nothing in common yet.</p>"}</details>`).join("")) : ""),
   ];
   const picker = (who) => `<div class="pickme" role="group" aria-label="Who are you?">${voters(hooks.lists().own).map((p) => `<button type="button" class="hit chip${p.name === who?.name ? " on" : ""}" data-me="${esc(p.name)}" aria-pressed="${p.name === who?.name}">${esc(p.name)}</button>`).join("")}</div>`;
   function drawYou() {
     const who = me();
     $("#extra").innerHTML = `<div class="you"><h1><span class="fit">${who ? esc(who.name) : "Who are you?"}</span></h1>${picker(who)}${who ? STATS.map((p) => p(facts(who))).join("") : ""}</div>`;
     const names = $(".you .pickme"); names.classList.add("lines"); lines(names);
-    const list = $(".you .ten"); if (list) goesOn(list);
+    if (who) goesOn($(".votes .ten"));
   }
 
   // ---------------------------------------------------------------- "Story"
@@ -462,6 +491,8 @@ window.T2kYou = (() => {
   addEventListener("resize", () => { if (view) fit(); });
   function wire() {
     $("#extra").addEventListener("click", (e) => {
+      const part = e.target.closest(".votes [data-fate], .votes [data-year]");
+      if (part) return filterVotes(part);
       const pick = e.target.closest("[data-me]"), play = e.target.closest("[data-play]"), s = e.target.closest("[data-own]");
       if (pick) { localStorage.setItem(ME, pick.dataset.me); return draw(); }
       if (play) {

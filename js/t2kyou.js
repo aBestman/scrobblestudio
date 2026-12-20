@@ -187,7 +187,7 @@ window.T2kYou = (() => {
     const big = (t, unit) => `<h2 style="--len:${Math.max(String(t).replace(/&[^;]+;/g, "x").length, 3)}"><span class="fit">${t}</span>${unit ? ` <small>${unit}</small>` : ""}</h2>`;
     const cover = `<section class="leaf cover"><div><p>${who ? esc(hooks.lists().own.name) : "Story"}</p>${big(who ? esc(who.name) : "Who?")}${picker(who)}
       ${!who ? "" : on ? `<label class="switch"><span>Autoplay Spotify</span><input type="checkbox" role="switch" id="along"${sound() ? " checked" : ""}></label>` : `<button type="button" class="do" id="joinSp">Connect Spotify</button><small class="hint">to hear your songs along the way</small>`}</div>${who ? `<i class="swipe" aria-hidden="true"></i>` : ""}</section>`;
-    const leaf = ({ title, value, unit, text, list, all, sum, art, song: s }) => `<section class="leaf"${s || art ? ` data-cover="${(s || art).id}"` : ""}><div><p class="name"><span>${title}</span>${sum ? "" : `<button type="button" class="share" data-share aria-label="Share this page as an image" title="Share as an image">${SHARE}</button>`}</p>${big(value, unit)}${text ? `<p class="say">${text}</p>` : ""}${sum ? `<div class="slab"><ul class="rows sum" tabindex="0">${sum.map(([k, v]) => `<li><span>${k}</span><em>${v}</em></li>`).join("")}</ul></div><div class="end"><button type="button" class="do" data-share>${SHARE}Share</button><button type="button" class="small" data-again>Start again</button></div>` : ""}${list ? `<div class="slab"><ul class="rows${all ? " all" : ""}"${all ? "" : ' tabindex="0"'}>${list.map(([x, r]) => `<li><button type="button" class="srow${x === s ? " on" : ""}" data-own="${x.id}"><span><b>${esc(x.t)}</b> <small>${esc(x.a)}</small></span><em>${r}</em></button></li>`).join("")}</ul></div>` : ""}${s ? `<div class="tune" data-tune="${s.id}"><button type="button" class="play" data-play aria-label="Play ${esc(s.t)} on Spotify"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10l8-5z"/></svg></button><button type="button" class="srow" data-own="${s.id}"><span>${T2kLink.linked() && !T2kEmbed.on ? `<small class="nowp">Now playing</small>` : ""}<b>${esc(s.t)}</b><small>${esc(s.a)}</small></span></button></div>` : ""}</div></section>`;
+    const leaf = ({ title, value, unit, text, list, all, sum, art, song: s }) => `<section class="leaf"${s || art ? ` data-cover="${(s || art).id}"` : ""}><div><p class="name"><span>${title}</span>${sum ? "" : `<button type="button" class="share" data-share aria-label="Share this page as an image" title="Share as an image">${SHARE}</button>`}</p>${big(value, unit)}${text ? `<p class="say">${text}</p>` : ""}${sum ? `<div class="slab"><ul class="rows sum" tabindex="0">${sum.map(([k, v]) => `<li><span>${k}</span><em>${v}</em></li>`).join("")}</ul></div><div class="end"><button type="button" class="do" data-share>${SHARE}Share</button><button type="button" class="small" data-again>Start again</button></div>` : ""}${list ? `<div class="slab"><ul class="rows${all ? " all" : ""}"${all ? "" : ' tabindex="0"'}>${list.map(([x, r]) => `<li><button type="button" class="srow${x === s ? " on" : ""}" data-own="${x.id}"><span><b>${esc(x.t)}</b> <small>${esc(x.a)}</small></span><em>${r}</em></button></li>`).join("")}</ul></div>` : ""}</div>${s ? `<aside class="tune" data-tune="${s.id}"><button type="button" class="play" data-play aria-label="Play ${esc(s.t)} on Spotify"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="toplay" d="M5 3v10l8-5z"/><path class="topause" d="M4 3h3v10H4zM9 3h3v10H9z"/></svg></button><button type="button" class="srow" data-own="${s.id}"><span>${T2kLink.linked() && !T2kEmbed.on ? `<small class="nowp">Now playing</small>` : ""}<b>${esc(s.t)}</b><small>${esc(s.a)}</small></span></button></aside>` : ""}</section>`;
     $("#extra").innerHTML = `<div class="story${on ? " dressed" : ""}" id="leaves" tabindex="0" aria-label="Story, swipe up for the next page">${cover}${list.map(leaf).join("")}</div>${list.length ? `<div class="dotsv" aria-hidden="true">${"<i></i>".repeat(list.length + 1)}</div>` : ""}`;
     halt();
     seen?.disconnect();
@@ -202,6 +202,7 @@ window.T2kYou = (() => {
         $(".dotsv")?.classList.toggle("ink", !on && i % 3 === 2);        // on a white page (glass.css)
         for (const l of leaves.slice(i, i + 3)) dress(l);         // this one and the two to come
         const tune = e.target.querySelector("[data-tune]");
+        document.body.classList.toggle("tuned", Boolean(tune));  // its song bar takes the place of the player
         if (T2kEmbed.on) { T2kEmbed.card(tune && song(tune.dataset.tune), sound); continue; }
         if (tune && sound()) T2kLink.along(song(tune.dataset.tune), tune.querySelector(".play")); else T2kLink.along(null);
       }
@@ -433,7 +434,10 @@ window.T2kYou = (() => {
     $("#extra").addEventListener("click", (e) => {
       const pick = e.target.closest("[data-me]"), play = e.target.closest("[data-play]"), s = e.target.closest("[data-own]");
       if (pick) { localStorage.setItem(ME, pick.dataset.me); return draw(); }
-      if (play) return T2kLink.play(song(play.closest("[data-tune]").dataset.tune), play);
+      if (play) {
+        const bar = play.closest("[data-tune]");
+        return bar.classList.contains("playing") ? T2kLink.hold() : T2kLink.play(song(bar.dataset.tune), play);
+      }
       if (s) return hooks.open("own", Number(s.dataset.own));
       const out = e.target.closest("[data-share]");
       if (out) return share(out.closest(".leaf"), out);

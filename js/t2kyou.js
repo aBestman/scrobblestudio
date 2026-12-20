@@ -174,6 +174,8 @@ window.T2kYou = (() => {
   }
   const SHARE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8M5 12.5v7h14v-7"/></svg>`;
   const playsAlong = () => document.body.classList.toggle("auto", T2kEmbed.on || (T2kLink.linked() && sound()));      // no player or play buttons then (glass.css)
+  // Spotify plays this song of your own list, or nothing of it (null): the card of that song says so (js/t2klink.js).
+  function playing(id) { for (const t of document.querySelectorAll("#extra .tune")) t.classList.toggle("playing", id != null && t.dataset.tune === String(id)); }
   const sound = () => localStorage.getItem(SOUND) !== "0";
   let told = {};                                                // the story you're in: its facts, cards (chance picks their songs only once) and where you are
   function drawStory() {
@@ -185,7 +187,7 @@ window.T2kYou = (() => {
     const big = (t, unit) => `<h2 style="--len:${Math.max(String(t).replace(/&[^;]+;/g, "x").length, 3)}"><span class="fit">${t}</span>${unit ? ` <small>${unit}</small>` : ""}</h2>`;
     const cover = `<section class="leaf cover"><div><p>${who ? esc(hooks.lists().own.name) : "Story"}</p>${big(who ? esc(who.name) : "Who?")}${picker(who)}
       ${!who ? "" : on ? `<label class="switch"><span>Autoplay Spotify</span><input type="checkbox" role="switch" id="along"${sound() ? " checked" : ""}></label>` : `<button type="button" class="do" id="joinSp">Connect Spotify</button><small class="hint">to hear your songs along the way</small>`}</div>${who ? `<i class="swipe" aria-hidden="true"></i>` : ""}</section>`;
-    const leaf = ({ title, value, unit, text, list, all, sum, art, song: s }) => `<section class="leaf"${s || art ? ` data-cover="${(s || art).id}"` : ""}><div><p class="name"><span>${title}</span>${sum ? "" : `<button type="button" class="share" data-share aria-label="Share this page as an image" title="Share as an image">${SHARE}</button>`}</p>${big(value, unit)}${text ? `<p class="say">${text}</p>` : ""}${sum ? `<div class="slab"><ul class="rows sum" tabindex="0">${sum.map(([k, v]) => `<li><span>${k}</span><em>${v}</em></li>`).join("")}</ul></div><div class="end"><button type="button" class="do" data-share>${SHARE}Share</button><button type="button" class="small" data-again>Start again</button></div>` : ""}${list ? `<div class="slab"><ul class="rows${all ? " all" : ""}"${all ? "" : ' tabindex="0"'}>${list.map(([x, r]) => `<li><button type="button" class="srow${x === s ? " on" : ""}" data-own="${x.id}"><span><b>${esc(x.t)}</b> <small>${esc(x.a)}</small></span><em>${r}</em></button></li>`).join("")}</ul></div>` : ""}${s ? `<div class="tune" data-tune="${s.id}"><button type="button" class="play" data-play aria-label="Play ${esc(s.t)} on Spotify"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10l8-5z"/></svg></button><button type="button" class="srow" data-own="${s.id}"><span><b>${esc(s.t)}</b><small>${esc(s.a)}</small></span></button></div>` : ""}</div></section>`;
+    const leaf = ({ title, value, unit, text, list, all, sum, art, song: s }) => `<section class="leaf"${s || art ? ` data-cover="${(s || art).id}"` : ""}><div><p class="name"><span>${title}</span>${sum ? "" : `<button type="button" class="share" data-share aria-label="Share this page as an image" title="Share as an image">${SHARE}</button>`}</p>${big(value, unit)}${text ? `<p class="say">${text}</p>` : ""}${sum ? `<div class="slab"><ul class="rows sum" tabindex="0">${sum.map(([k, v]) => `<li><span>${k}</span><em>${v}</em></li>`).join("")}</ul></div><div class="end"><button type="button" class="do" data-share>${SHARE}Share</button><button type="button" class="small" data-again>Start again</button></div>` : ""}${list ? `<div class="slab"><ul class="rows${all ? " all" : ""}"${all ? "" : ' tabindex="0"'}>${list.map(([x, r]) => `<li><button type="button" class="srow${x === s ? " on" : ""}" data-own="${x.id}"><span><b>${esc(x.t)}</b> <small>${esc(x.a)}</small></span><em>${r}</em></button></li>`).join("")}</ul></div>` : ""}${s ? `<div class="tune" data-tune="${s.id}"><button type="button" class="play" data-play aria-label="Play ${esc(s.t)} on Spotify"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10l8-5z"/></svg></button><button type="button" class="srow" data-own="${s.id}"><span>${T2kLink.linked() && !T2kEmbed.on ? `<small class="nowp">Now playing</small>` : ""}<b>${esc(s.t)}</b><small>${esc(s.a)}</small></span></button></div>` : ""}</div></section>`;
     $("#extra").innerHTML = `<div class="story${on ? " dressed" : ""}" id="leaves" tabindex="0" aria-label="Story, swipe up for the next page">${cover}${list.map(leaf).join("")}</div>${list.length ? `<div class="dotsv" aria-hidden="true">${"<i></i>".repeat(list.length + 1)}</div>` : ""}`;
     halt();
     seen?.disconnect();
@@ -206,6 +208,7 @@ window.T2kYou = (() => {
     }, { root: $("#leaves"), threshold: 0.6 });
     if (told.at) $("#leaves").scrollTop = told.at * $("#leaves").clientHeight;      // back from a song: the card you were at
     leaves.forEach((l) => seen.observe(l));
+    T2kLink.drawn();                                            // what's playing now: see playing()
     for (const by of [turnByTouch, turnByWheel, turnByKey]) by($("#leaves"));
     // A list that goes on fades out at the bottom, until you're at its end; the bar beside it says where you are.
     for (const r of document.querySelectorAll(".leaf .rows")) {
@@ -297,12 +300,12 @@ window.T2kYou = (() => {
       if (rest) { font(14, 400); put(`and ${fmt(rest)} more`, L + 8, y + 2 + rows.length * ROW + 17); }
     }]);
     const tune = leaf.querySelector(".tune");
-    if (tune) parts.push([72, (y) => {
-      y += 14;
+    if (tune) parts.push([84, (y) => {
+      y += 26;
       font(17, 700);
       const t = clip(text("b", tune), R - L - 80), tw = wide(t);
       font(14, 400);
-      const a = clip(text("small", tune), R - L - 80), w = Math.max(tw, wide(a));
+      const a = clip(text("small:not(.nowp)", tune), R - L - 80), w = Math.max(tw, wide(a));
       glass(L - 6, y, w + 78, 56, 28);
       g.beginPath(); g.arc(L + 22, y + 28, 21, 0, 7); g.fillStyle = white ? "#0a0a0b" : "#fff"; g.fill();
       g.beginPath(); g.moveTo(L + 17, y + 19.5); g.lineTo(L + 17, y + 36.5); g.lineTo(L + 31, y + 28); g.closePath(); g.fillStyle = white ? "#fff" : "#111113"; g.fill();
@@ -447,5 +450,5 @@ window.T2kYou = (() => {
     draw();
   }
   function hide() { if (T2kEmbed.on) T2kEmbed.stop(); seen?.disconnect(); seen = null; view = null; $("#extra").innerHTML = ""; }
-  return { show, hide, redraw: () => view && draw() };
+  return { show, hide, playing, redraw: () => view && draw() };
 })();

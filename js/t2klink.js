@@ -331,6 +331,7 @@ window.T2kLink = (() => {
   function show() {
     if (!hooks) return;
     const tr = now.track, b = $("#np");
+    T2kYou.playing(tr?.playing && linked() ? now.hit.own : null);
     $("#gear").classList.toggle("warn", Boolean(now.err));
     if ($("#settings").open) drawSpotify();
     b.hidden = !tr || !linked();

@@ -191,7 +191,7 @@ window.T2kLink = (() => {
       now.track?.id === old ? show() : rematch();
     } finally { now.asking = false; }
   }
-  // The pill at the bottom: what's playing and where it stands, first in the list you're looking at.
+  // The pill at the bottom: what's playing and its place in the list you're looking at, "#12". Not in that one: "– | #34 in the other".
   let go = null;                                                // where a tap leads: [list, song]
   function show() {
     if (!hooks) return;
@@ -202,15 +202,17 @@ window.T2kLink = (() => {
     if (b.hidden) return;
     const lists = hooks.lists(), here = hooks.kind(), year = hooks.year();
     const spots = [here, here === "own" ? "t2k" : "own"].filter((k) => now.hit[k] != null && lists[k]).map((k) => {
-      const T = lists[k], y = T.years.includes(year) ? year : T.years.at(-1), p = T.songs[now.hit[k]].p[T.years.indexOf(y)], name = k === "t2k" ? "Top 2000" : T.name;
-      return { k, p, text: p ? `#${p.toLocaleString("en-GB")} in ${name}` : `${name}, not in ${y}` };
+      const T = lists[k], y = T.years.includes(year) ? year : T.years.at(-1), song = T.songs[now.hit[k]];
+      return { k, song, p: song.p[T.years.indexOf(y)], name: k === "t2k" ? "Top 2000" : T.name };
     });
-    const at = spots.find((s) => s.p) || spots[0];
-    go = at ? [at.k, now.hit[at.k]] : null;
-    const html = `${/^https:\/\//.test(tr.img) ? `<img src="${esc(tr.img)}" alt="" width="40" height="40">` : ""}<span><b>${esc(tr.t)}</b><small>${at ? esc(at.text) : "Not in your lists"}</small></span>`;
+    const at = spots.find((s) => s.p), any = at || spots[0];    // in neither this year, but in another one: a tap still goes there
+    go = any ? [any.k, now.hit[any.k]] : null;
+    const text = at ? `${at.k === here ? "" : "– | "}#${at.p.toLocaleString("en-GB")}${at.k === here ? "" : ` in ${at.name}`}` : any ? `Not in any ${year} list` : "Not in any list";
+    const what = any ? `${any.song.t} - ${any.song.a}` : `${tr.t} - ${tr.as.join(", ")}`;      // our own spelling: without "2011 Remaster"
+    const html = `${/^https:\/\//.test(tr.img) ? `<img src="${esc(tr.img)}" alt="" width="40" height="40">` : ""}<span><b>${esc(what)}</b><small>${esc(text)}</small></span>`;
     if (b.dataset.html !== html) { b.innerHTML = html; b.dataset.html = html; }
     b.classList.toggle("paused", !tr.playing);
-    b.setAttribute("aria-label", `${tr.playing ? "Playing now" : "Paused"} on Spotify: ${tr.t} by ${tr.as.join(", ")}. ${at ? at.text + ": go there" : "Not in your lists"}`);
+    b.setAttribute("aria-label", `${tr.playing ? "Playing now" : "Paused"} on Spotify: ${tr.t} by ${tr.as.join(", ")}. ${at ? `Number ${at.p} in ${at.name}: go there` : text}`);
     b.title = `${tr.t} · ${tr.as.join(", ")}`;
   }
   function beat() { clearInterval(now.timer); now.timer = linked() ? setInterval(poll, 10000) : 0; poll(); }
@@ -284,7 +286,7 @@ window.T2kLink = (() => {
       $("#spMsg").textContent = "";
       show(); drawSpotify();
     });
-    $("#np").addEventListener("click", () => (go ? hooks.open(...go) : hooks.say(esc(now.track.t), `${esc(now.track.as.join(", "))}. Not in your lists.`)));
+    $("#np").addEventListener("click", () => (go ? hooks.open(...go) : hooks.say(esc(now.track.t), `${esc(now.track.as.join(", "))}. Not in any list.`)));
     document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
   }
   // h: { kind(), year(), lists() -> { t2k, own }, replace(list), open(kind, song), say(name, text) }

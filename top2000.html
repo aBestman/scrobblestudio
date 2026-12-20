@@ -37,6 +37,7 @@
 
   <!-- The bending at the edge of the bar; the picture is made to the bar's size in t2klist.js (Chrome only). -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V7" stroke="#fff" stroke-opacity=".2" stroke-width="2"/></pattern>
     <filter id="lens" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" x="0" y="0" width="1" height="1">
       <feGaussianBlur in="SourceGraphic" stdDeviation="2.5" result="soft"/>
       <feImage id="lensMap" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map"/>

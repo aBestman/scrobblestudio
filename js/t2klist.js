@@ -53,7 +53,7 @@
   }
 
   // ---------------------------------------------------------------- a song opened: its position in every edition
-  const opened = new Set();                                     // song ids
+  let opened = null;                                            // song id; one at a time
   const H = 190, TOP = 36, LOW = 138, AXIS = 164, SIDE = 12;    // the chart's height, the band of the line, the axis, the margin
   // Highest position on top, so up is better. A year without the song breaks the line.
   function chart(s, w) {
@@ -70,17 +70,21 @@
       const at = inList.filter((i) => s.p[i] === p), i = at.at(-1), cx = x(i);
       return `<circle class="${cls}" cx="${cx}" cy="${y(p)}" r="6"/><text class="val" y="${y(p) + dy}" x="${cx < 60 ? 2 : cx > w - 60 ? w - 2 : cx}" text-anchor="${cx < 60 ? "start" : cx > w - 60 ? "end" : "middle"}">#${fmt(p)} · ${at.length > 1 ? `${at.length} times` : T.years[i]}</text>`;
     };
+    // Out since 2000 or later: the editions before that are shaded, up to a line. (The year itself still counts.)
+    const out = T.years.indexOf(s.y), edge = out > 0 ? x(out - 0.5) : 0;
+    const closed = out > 0 ? `<rect class="closed" x="${SIDE}" y="${TOP - 8}" width="${edge - SIDE}" height="${AXIS - TOP + 8}" fill="url(#hatch)"/>
+      <path class="release" d="M${edge} ${TOP - 8}V${AXIS}"/>${edge - SIDE > 96 ? `<text x="${(SIDE + edge) / 2}" y="${(TOP + AXIS) / 2 + 1}" text-anchor="middle">Not out yet</text>` : ""}` : "";
     const ticks = [0, 1, 2, 3].map((k) => Math.round((k / 3) * (n - 1)));
-    return `<svg viewBox="0 0 ${w} ${H}" role="img" aria-label="${esc(inList.map((i) => `${T.years[i]}: ${s.p[i]}`).join(", "))}">
-      <path class="axis" d="M${SIDE} ${AXIS}H${w - SIDE}"/>${ticks.map((i, k) => `<text x="${k === 0 ? 2 : k === 3 ? w - 2 : x(i)}" y="${AXIS + 19}" text-anchor="${["start", "middle", "middle", "end"][k]}">${T.years[i]}</text>`).join("")}
+    return `<svg viewBox="0 0 ${w} ${H}" role="img" aria-label="${out > 0 ? `Released in ${s.y}. ` : ""}${esc(inList.map((i) => `${T.years[i]}: ${s.p[i]}`).join(", "))}">
+      ${closed}<path class="axis" d="M${SIDE} ${AXIS}H${w - SIDE}"/>${ticks.map((i, k) => `<text x="${k === 0 ? 2 : k === 3 ? w - 2 : x(i)}" y="${AXIS + 19}" text-anchor="${["start", "middle", "middle", "end"][k]}">${T.years[i]}</text>`).join("")}
       <path class="cross" d=""/><path class="line" d="${d}"/>${alone}${worst > best ? mark(worst, "worst", 21) : ""}${mark(best, "best", -13)}<circle class="here" r="5" cy="-20"/></svg>`;
   }
-  const CAPTION = "Position in each edition";
+  const caption = (s) => `Position in each edition${T.years.indexOf(s.y) > 0 ? ` · released in ${s.y}` : ""}`;
   function expand(li) {
     const s = T.songs[li.dataset.id];
     let more = li.querySelector(".more");
     if (!more) {
-      li.insertAdjacentHTML("beforeend", `<div class="more"><div><p>${CAPTION}</p><div class="plot"></div></div></div>`);
+      li.insertAdjacentHTML("beforeend", `<div class="more"><div><p>${caption(s)}</p><div class="plot"></div></div></div>`);
       more = li.querySelector(".more");
     }
     const plot = more.querySelector(".plot"), w = Math.round(plot.clientWidth);
@@ -92,31 +96,38 @@
       svg.querySelector(".cross").setAttribute("d", `M${x} ${TOP - 8}V${AXIS}`);
       svg.querySelector(".here").setAttribute("cx", x);
       svg.querySelector(".here").setAttribute("cy", p ? TOP + ((p - best) / Math.max(Math.max(...all) - best, 9)) * (LOW - TOP) : -20);
-      text.innerHTML = `<b>${T.years[i]}</b> ${p ? `#${fmt(p)}` : "not in the list"}`;
+      text.innerHTML = `<b>${T.years[i]}</b> ${p ? `#${fmt(p)}` : T.years[i] < s.y ? "not out yet" : "not in the list"}`;
     };
     svg.addEventListener("pointerdown", point);
     svg.addEventListener("pointermove", point);
     svg.addEventListener("pointerleave", (e) => {
       if (e.pointerType !== "mouse") return;                    // after a tap the reading stays
       svg.querySelector(".cross").setAttribute("d", ""); svg.querySelector(".here").setAttribute("cy", -20);
-      text.textContent = CAPTION;
+      text.textContent = caption(s);
     });
     more.offsetHeight;                                          // so that it unfolds instead of popping open
     li.classList.add("on");
     li.querySelector(".open").setAttribute("aria-expanded", true);
   }
-  function fold(li) {
+  function fold(li, now) {
     const more = li.querySelector(".more");
     li.classList.remove("on");
     li.querySelector(".open").setAttribute("aria-expanded", false);
-    setTimeout(() => { if (!li.classList.contains("on")) more.remove(); }, 250);
+    if (now) more.remove();
+    else setTimeout(() => { if (!li.classList.contains("on")) more.remove(); }, 250);
   }
   $("#songs").addEventListener("click", (e) => {
     const b = e.target.closest(".open");
     if (!b) return;
     const li = b.closest(".song"), id = Number(li.dataset.id);
-    if (opened.delete(id)) return fold(li);
-    opened.add(id);
+    if (opened === id) { opened = null; return fold(li); }
+    const old = $(".song.on"), top = li.getBoundingClientRect().top;
+    opened = id;
+    if (old) {                                                  // the earlier one closes; at once if it's above, so this song stays put
+      const above = old.compareDocumentPosition(li) & Node.DOCUMENT_POSITION_FOLLOWING;
+      fold(old, above);
+      if (above) scrollBy(0, li.getBoundingClientRect().top - top);
+    }
     expand(li);
     setTimeout(() => { if (li.classList.contains("on")) li.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, 250);   // the whole chart in view
   });
@@ -140,7 +151,8 @@
     let html = "";
     for (let i = 0; i < ids.length; i += 50) html += `<ol class="group" start="${i + 1}">${ids.slice(i, i + 50).map((id) => row(id, yi, ci)).join("")}</ol>`;
     $("#songs").innerHTML = html;
-    for (const id of opened) { const li = $(`.song[data-id="${id}"]`); if (li) expand(li); }
+    const open = opened !== null && $(`.song[data-id="${opened}"]`);
+    if (open) expand(open);
     document.title = `Top 2000 of ${year} · Scrobble Studio`;
     const u = new URL(location.href);
     year === T.years.at(-1) ? u.searchParams.delete("year") : u.searchParams.set("year", year);
@@ -152,7 +164,7 @@
     year = Number(e.target.value);
     // Changes stay "since the edition before", unless you chose another one that still comes earlier (or Off).
     if (usual || (since !== null && since >= year)) since = before(year);
-    opened.clear();
+    opened = null;
     draw();
     scrollTo(0, 0);
   });

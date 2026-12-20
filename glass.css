@@ -131,7 +131,7 @@ button, select { font: inherit; color: inherit; }
 .artist .plot svg { display: block; width: 100%; margin-top: 8px; touch-action: pan-y; cursor: crosshair; }
 .artist text { font-size: 13px; fill: var(--soft); font-variant-numeric: tabular-nums; }
 .artist .axis { stroke: rgba(255, 255, 255, .12); }
-.bar-now { fill: var(--red); background: var(--red); } .won { fill: #ff9a9d; background: #ff9a9d; } .was { fill: #6e6e76; background: #6e6e76; }
+.bar-now { fill: var(--red); background: var(--red); } .won { fill: var(--up); background: var(--up); } .lost { fill: var(--down); background: var(--down); } .was { fill: #6e6e76; background: #6e6e76; }
 .star { fill: var(--white); stroke: var(--white); stroke-width: 1.2; stroke-linejoin: round; } .star.back { fill: none; }
 .pick1 g { opacity: .35; } .pick1 g.lit { opacity: 1; }
 .key { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--soft); }

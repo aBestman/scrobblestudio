@@ -149,8 +149,8 @@
   });
 
   // ---------------------------------------------------------------- one artist: all songs in this edition as bars
-  // Highest position first, higher bar = higher position. Red = this edition; light red = won since the other
-  // edition; grey = where it was (lost, or out of the list: those come last). A star = new, an open star = back.
+  // Highest position first, higher bar = higher position. Red = this edition; green = won since the other
+  // edition, light red = lost (the colours of the arrows); grey = out of the list: those come last. A star = new, an open star = back.
   const mine = () => {                                          // { now: ids in this edition, gone: ids that were in the other one }
     const yi = T.years.indexOf(year), ci = since === null ? -1 : T.years.indexOf(since);
     const all = T.songs.filter((s) => Engine.t2k.who(s.a).includes(artist));
@@ -179,7 +179,7 @@
         g = rect("bar-now", y(p), BOT, x);
         if (ci >= 0) { seen.add(types[i]); g += `<path class="star ${types[i]}" d="${STAR}" transform="translate(${(x + bw / 2).toFixed(1)} ${(y(p) - 10).toFixed(1)}) scale(${Math.min(1, Math.max(0.75, step / 13)).toFixed(2)})"/>`; }
       } else if (was > p) { seen.add("won"); g = rect("bar-now", y(was), BOT, x) + rect("won", y(p), y(was), x); }
-      else { if (was < p) seen.add("was"); g = rect("bar-now", y(p), BOT, x) + rect("was", y(was), y(p), x); }
+      else { if (was < p) seen.add("lost"); g = rect("bar-now", y(p), BOT, x) + rect("lost", y(was), y(p), x); }
       return `<g data-id="${id}" data-x="${x + bw / 2}">${g}</g>`;
     });
     const gx = LEFT + (now.length + split) * step;              // where the songs that are out begin
@@ -187,7 +187,7 @@
       ${[1, 500, 1000, 1500, 2000].map((p) => `<path class="axis" d="M${LEFT} ${y(p).toFixed(1)}H${w}"/><text x="${LEFT - 8}" y="${(y(p) + 4.5).toFixed(1)}" text-anchor="end">${p}</text>`).join("")}
       ${bars.join("")}${gone.length ? `<text x="${Math.min(gx + (gone.length * step) / 2, w - 13)}" y="${BOT + 20}" text-anchor="middle">Out</text>` : ""}</svg>`;
     const sw = (c) => `<i class="${c}"></i>`, st = (c) => `<svg viewBox="-8 -8 16 16"><path class="star ${c}" d="${STAR}"/></svg>`;
-    box.querySelector(".key").innerHTML = [now.length && [sw("bar-now"), `Position in ${year}`], seen.has("won") && [sw("won"), `Won since ${since}`], seen.has("was") && [sw("was"), gone.length ? `Lost or out since ${since}` : `Lost since ${since}`],
+    box.querySelector(".key").innerHTML = [now.length && [sw("bar-now"), `Position in ${year}`], seen.has("won") && [sw("won"), `Won since ${since}`], seen.has("lost") && [sw("lost"), `Lost since ${since}`], seen.has("was") && [sw("was"), `Out since ${since}`],
       seen.has("new") && [st("new"), "New"], seen.has("back") && [st("back"), "Back"]].filter(Boolean).map(([i, t]) => `<li>${i}${t}</li>`).join("");
     // Slide or tap: which song is this?
     const svg = box.querySelector(".plot svg"), gs = [...svg.querySelectorAll("g")], read = box.querySelector(".read");

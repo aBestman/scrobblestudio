@@ -172,7 +172,7 @@ window.T2kYou = (() => {
     if (same) $(`.votes button${same}`)?.focus({ preventScroll: true });
   }
   const STATS = [
-    (f) => `<div class="tiles">${[[`${f.mine.length}/${f.votes}`, "songs / votes"], [f.artists.length, f.artists.length === 1 ? "artist" : "artists"], [pct(f.share), "in the Top 2000"], [f.solo.length, "only you chose"]]
+    (f) => `<div class="tiles">${[[`${f.mine.length}<i>/</i><i class="less">${f.votes}</i>`, "songs / votes"], [f.artists.length, f.artists.length === 1 ? "artist" : "artists"], [pct(f.share), "in the Top 2000"], [f.solo.length, "only you chose"]]
       .map(([n, t]) => `<div class="pane"><b>${n}</b><span>${t}</span></div>`).join("")}</div>`,
     (f) => votes(f),
     (f) => {

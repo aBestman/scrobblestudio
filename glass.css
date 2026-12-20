@@ -53,20 +53,22 @@ button, select { font: inherit; color: inherit; }
 .pick:has(select:focus-visible) { outline: 2px solid var(--white); outline-offset: 2px; }
 
 /* ---- title */
-.mast { max-width: 720px; margin: 0 auto; padding: 44px 6px 30px; }
+.mast { max-width: 720px; margin: 0 auto; padding: 44px 6px 22px; }
 .mast h1 { font: 800 clamp(60px, 19.4vw, 150px)/.95 var(--num); letter-spacing: -.012em; white-space: nowrap; }
 .mast h1 { padding-bottom: .13em; }
-.mast p { margin-top: 8px; max-width: 32ch; font-size: 17px; text-wrap: balance; min-height: 2.8em; }
 
 /* ---- the list */
 .songs { max-width: 720px; margin: 0 auto; }
 .group { list-style: none; margin: 0 0 8px; padding: 0; content-visibility: auto; contain-intrinsic-size: auto 5900px; }   /* 50 rows, skipped while off screen */
 .song + .song { margin-top: 8px; }
-.song { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; column-gap: 12px; align-items: start; padding: 18px 16px 18px 12px; border-radius: 22px;
+.song { position: relative; scroll-margin: 88px 0 12px; display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; column-gap: 12px; align-items: start; padding: 18px 16px 18px 12px; border-radius: 22px;
   border: 1px solid var(--edge); background: var(--pane); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 -1px 0 rgba(255, 255, 255, .06), inset 0 0 16px rgba(255, 255, 255, .045); }
 .pos { font: 700 23px/1.05 var(--num); font-variant-numeric: tabular-nums; text-align: center; padding-top: 1px; }
 .what { min-width: 0; overflow-wrap: anywhere; }
 .what h2 { font-size: 18px; line-height: 1.25; font-weight: 700; text-wrap: pretty; }
+.open { border: 0; padding: 0; background: none; font: inherit; color: inherit; text-align: left; text-wrap: inherit; overflow-wrap: anywhere; cursor: pointer; outline: 0; }
+.open::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }      /* the whole row opens the chart */
+.song:has(.open:focus-visible) { outline: 2px solid var(--white); outline-offset: 2px; }
 .what p { margin-top: 4px; font-size: 15px; color: var(--soft); }
 .rel { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .rel::before { content: "· "; }
@@ -80,7 +82,7 @@ button, select { font: inherit; color: inherit; }
 
 /* labels: little glass buttons with only an icon; .named on the list (button in the bar) adds the names */
 .labels { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.label { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 30px; min-width: 30px; padding: 0 7px; justify-content: center; border-radius: 15px; border: 1px solid var(--edge); cursor: pointer;
+.label { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 6px; height: 30px; min-width: 30px; padding: 0 7px; justify-content: center; border-radius: 15px; border: 1px solid var(--edge); cursor: pointer;
   background: linear-gradient(rgba(255, 255, 255, .13), rgba(255, 255, 255, .05)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .label::after { content: ""; position: absolute; inset: -6px -4px; }      /* easier to hit with a thumb */
 .label .name, .songs.named .label .num { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -90,6 +92,22 @@ button, select { font: inherit; color: inherit; }
 .label .num + svg { display: none; } .songs.named .label .num + svg { display: block; }   /* first top 10 / 100: the number is the icon */
 .label svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .label:active { background: rgba(255, 255, 255, .24); }
+
+/* a song opened: its position over the years */
+.song.on { background: rgba(14, 14, 16, .8); }
+.more { grid-column: 1 / -1; display: grid; grid-template-rows: 0fr; transition: grid-template-rows .22s ease-out; }
+.song.on .more { grid-template-rows: 1fr; }
+.more > div { overflow: hidden; min-height: 0; }
+.more p { padding: 20px 4px 0; font-size: 14px; color: var(--soft); font-variant-numeric: tabular-nums; }
+.more p b { color: var(--white); }
+.more svg { position: relative; z-index: 1; display: block; width: 100%; height: 190px; touch-action: pan-y; cursor: crosshair; }
+.more text { font-size: 13px; fill: var(--soft); font-variant-numeric: tabular-nums; }
+.more text.val { font-weight: 700; fill: var(--white); }
+.line { fill: none; stroke: var(--white); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.alone { fill: var(--white); }
+.axis { stroke: rgba(255, 255, 255, .2); } .cross { stroke: rgba(255, 255, 255, .55); }
+.best, .worst, .here { stroke: #0e0e10; stroke-width: 2; }
+.best { fill: #3ecf7a; } .worst { fill: #ff4545; } .here { fill: var(--white); }
 
 .tip { position: fixed; z-index: 6; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: min(420px, calc(100vw - 32px)); padding: 13px 20px; border-radius: 24px; font-size: 15px; }
 .tip b { display: block; }
@@ -101,12 +119,12 @@ button, select { font: inherit; color: inherit; }
   .pick:first-child span { clip-path: inset(50%); width: 1px; }
 }
 @media (max-width: 390px) { .pick i { display: none; } .pick span::first-letter { text-transform: uppercase; } }
+@media (prefers-reduced-motion: reduce) { .more { transition: none; } }
 @media (hover: hover) { .label:hover { background: rgba(255, 255, 255, .2); } .song:hover { border-color: rgba(255, 255, 255, .28); } }
 @media (min-width: 700px) {
   .song { grid-template-columns: 76px minmax(0, 1fr) auto; padding: 20px 24px 20px 14px; }
   .pos { font-size: 30px; } .what h2 { font-size: 20px; }
   .record { left: calc(50% - 130px); }
-  .mast p { max-width: none; min-height: 0; }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   :root { --pane: #141416; --edge: rgba(255, 255, 255, .4); }

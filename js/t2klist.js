@@ -46,11 +46,86 @@
     // "New" / "Back" in the change column already says it, unless you compare with an older edition.
     const said = ci === yi - 1 ? [c.type] : [];
     const labels = Engine.t2k.labels(s, yi).filter((k) => LABEL[k] && !said.includes(k));
-    return `<li class="song"><span class="pos">${s.p[yi]}</span>
-      <div class="what"><h2>${esc(s.t)}</h2><p>${esc(s.a)}${s.y ? ` <span class="rel">${s.y}</span>` : ""}</p>${labels.length
+    return `<li class="song" data-id="${id}"><span class="pos">${s.p[yi]}</span>
+      <div class="what"><h2><button type="button" class="open" aria-expanded="false">${esc(s.t)}</button></h2><p>${esc(s.a)}${s.y ? ` <span class="rel">${s.y}</span>` : ""}</p>${labels.length
         ? `<div class="labels">${labels.map((k) => `<button type="button" class="label" data-label="${k}" title="${LABEL[k][0]}">${NUM[k] ? `<span class="num" aria-hidden="true">${NUM[k]}</span>` : ""}${icon(LABEL[k][2])}<span class="name">${LABEL[k][0]}</span></button>`).join("")}</div>` : ""}</div>
       ${c.html}</li>`;
   }
+
+  // ---------------------------------------------------------------- a song opened: its position in every edition
+  const opened = new Set();                                     // song ids
+  const H = 190, TOP = 36, LOW = 138, AXIS = 164, SIDE = 12;    // the chart's height, the band of the line, the axis, the margin
+  // Highest position on top, so up is better. A year without the song breaks the line.
+  function chart(s, w) {
+    const n = T.years.length, x = (i) => SIDE + (i / (n - 1)) * (w - 2 * SIDE);
+    const inList = s.p.map((p, i) => (p ? i : -1)).filter((i) => i >= 0), all = inList.map((i) => s.p[i]);
+    const best = Math.min(...all), worst = Math.max(...all);
+    const y = (p) => TOP + ((p - best) / Math.max(worst - best, 9)) * (LOW - TOP);   // at least 10 places high: #1 to #3 is no cliff
+    let d = "", alone = "";
+    for (const i of inList) {
+      d += `${s.p[i - 1] ? "L" : "M"}${x(i).toFixed(1)} ${y(s.p[i]).toFixed(1)}`;
+      if (!s.p[i - 1] && !s.p[i + 1]) alone += `<circle class="alone" cx="${x(i)}" cy="${y(s.p[i])}" r="3"/>`;
+    }
+    const mark = (p, cls, dy) => {
+      const at = inList.filter((i) => s.p[i] === p), i = at.at(-1), cx = x(i);
+      return `<circle class="${cls}" cx="${cx}" cy="${y(p)}" r="6"/><text class="val" y="${y(p) + dy}" x="${cx < 60 ? 2 : cx > w - 60 ? w - 2 : cx}" text-anchor="${cx < 60 ? "start" : cx > w - 60 ? "end" : "middle"}">#${fmt(p)} · ${at.length > 1 ? `${at.length} times` : T.years[i]}</text>`;
+    };
+    const ticks = [0, 1, 2, 3].map((k) => Math.round((k / 3) * (n - 1)));
+    return `<svg viewBox="0 0 ${w} ${H}" role="img" aria-label="${esc(inList.map((i) => `${T.years[i]}: ${s.p[i]}`).join(", "))}">
+      <path class="axis" d="M${SIDE} ${AXIS}H${w - SIDE}"/>${ticks.map((i, k) => `<text x="${k === 0 ? 2 : k === 3 ? w - 2 : x(i)}" y="${AXIS + 19}" text-anchor="${["start", "middle", "middle", "end"][k]}">${T.years[i]}</text>`).join("")}
+      <path class="cross" d=""/><path class="line" d="${d}"/>${alone}${worst > best ? mark(worst, "worst", 21) : ""}${mark(best, "best", -13)}<circle class="here" r="5" cy="-20"/></svg>`;
+  }
+  const CAPTION = "Position in each edition";
+  function expand(li) {
+    const s = T.songs[li.dataset.id];
+    let more = li.querySelector(".more");
+    if (!more) {
+      li.insertAdjacentHTML("beforeend", `<div class="more"><div><p>${CAPTION}</p><div class="plot"></div></div></div>`);
+      more = li.querySelector(".more");
+    }
+    const plot = more.querySelector(".plot"), w = Math.round(plot.clientWidth);
+    plot.innerHTML = chart(s, w);
+    const svg = plot.firstChild, text = more.querySelector("p");
+    const point = (e) => {                                      // slide over the chart to read each edition
+      const n = T.years.length, i = Math.max(0, Math.min(n - 1, Math.round(((e.clientX - svg.getBoundingClientRect().left - SIDE) / (w - 2 * SIDE)) * (n - 1))));
+      const p = s.p[i], x = SIDE + (i / (n - 1)) * (w - 2 * SIDE), all = s.p.filter(Boolean), best = Math.min(...all);
+      svg.querySelector(".cross").setAttribute("d", `M${x} ${TOP - 8}V${AXIS}`);
+      svg.querySelector(".here").setAttribute("cx", x);
+      svg.querySelector(".here").setAttribute("cy", p ? TOP + ((p - best) / Math.max(Math.max(...all) - best, 9)) * (LOW - TOP) : -20);
+      text.innerHTML = `<b>${T.years[i]}</b> ${p ? `#${fmt(p)}` : "not in the list"}`;
+    };
+    svg.addEventListener("pointerdown", point);
+    svg.addEventListener("pointermove", point);
+    svg.addEventListener("pointerleave", (e) => {
+      if (e.pointerType !== "mouse") return;                    // after a tap the reading stays
+      svg.querySelector(".cross").setAttribute("d", ""); svg.querySelector(".here").setAttribute("cy", -20);
+      text.textContent = CAPTION;
+    });
+    more.offsetHeight;                                          // so that it unfolds instead of popping open
+    li.classList.add("on");
+    li.querySelector(".open").setAttribute("aria-expanded", true);
+  }
+  function fold(li) {
+    const more = li.querySelector(".more");
+    li.classList.remove("on");
+    li.querySelector(".open").setAttribute("aria-expanded", false);
+    setTimeout(() => { if (!li.classList.contains("on")) more.remove(); }, 250);
+  }
+  $("#songs").addEventListener("click", (e) => {
+    const b = e.target.closest(".open");
+    if (!b) return;
+    const li = b.closest(".song"), id = Number(li.dataset.id);
+    if (opened.delete(id)) return fold(li);
+    opened.add(id);
+    expand(li);
+    setTimeout(() => { if (li.classList.contains("on")) li.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, 250);   // the whole chart in view
+  });
+  let width = innerWidth;
+  addEventListener("resize", () => {
+    if (innerWidth === width) return;                           // a phone's address bar only changes the height
+    width = innerWidth;
+    document.querySelectorAll(".song.on").forEach(expand);
+  });
 
   // ---------------------------------------------------------------- the page
   const rows = () => document.querySelectorAll(".song");
@@ -65,7 +140,7 @@
     let html = "";
     for (let i = 0; i < ids.length; i += 50) html += `<ol class="group" start="${i + 1}">${ids.slice(i, i + 50).map((id) => row(id, yi, ci)).join("")}</ol>`;
     $("#songs").innerHTML = html;
-    $("#sub").textContent = `The ${year} edition of NPO Radio 2's list${since === null ? "" : `, with every move since ${since}`}.`;
+    for (const id of opened) { const li = $(`.song[data-id="${id}"]`); if (li) expand(li); }
     document.title = `Top 2000 of ${year} · Scrobble Studio`;
     const u = new URL(location.href);
     year === T.years.at(-1) ? u.searchParams.delete("year") : u.searchParams.set("year", year);
@@ -77,6 +152,7 @@
     year = Number(e.target.value);
     // Changes stay "since the edition before", unless you chose another one that still comes earlier (or Off).
     if (usual || (since !== null && since >= year)) since = before(year);
+    opened.clear();
     draw();
     scrollTo(0, 0);
   });

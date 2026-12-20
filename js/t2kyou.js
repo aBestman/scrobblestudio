@@ -1,6 +1,6 @@
-// The tabs "You" and "Story" of top2000.html: one voter of your own list, compared with both lists and the other voters.
+// The tabs "Stats" (you) and "Story" of top2000.html: one voter of your own list, compared with both lists and the other voters.
 //   facts(me)  everything we know, worked out once per voter; both tabs only show it
-//   STATS      the panes of "You", from top to bottom: (facts) -> html, or "" to leave it out
+//   STATS      the panes of "Stats", from top to bottom: (facts) -> html, or "" to leave it out
 //   STORY      the cards of "Story": (facts, fresh) -> { title, value, unit, text, list, all, song } or null to leave it out
 // A new statistic = a value in facts() and one entry in either array. t2klist.js calls show() and hide().
 window.T2kYou = (() => {
@@ -84,7 +84,7 @@ window.T2kYou = (() => {
     return f;
   }
 
-  // ---------------------------------------------------------------- "You"
+  // ---------------------------------------------------------------- "Stats"
   const row = (s, right, sub = s.a) => `<li><button type="button" class="srow" data-own="${s.id}"><span><b>${esc(s.t)}</b><small>${esc(sub)}</small></span><em>${right}</em></button></li>`;
   const pane = (title, html, note = "") => `<section class="pane"><h2>${title}</h2>${note ? `<p class="why">${note}</p>` : ""}${html}</section>`;
   const songs = (title, list, right, note) => (list.length ? pane(title, `<ul class="rows">${list.slice(0, 5).map((s) => row(s, right(s))).join("")}</ul>`, note) : "");
@@ -166,8 +166,8 @@ window.T2kYou = (() => {
     const big = (t, unit) => `<h2 style="--len:${Math.max(String(t).replace(/&[^;]+;/g, "x").length, 3)}">${t}${unit ? ` <small>${unit}</small>` : ""}</h2>`;
     const cover = `<section class="leaf cover"><div><p>${who ? esc(hooks.lists().own.name) : "Story"}</p>${big(who ? esc(who.name) : "Who?")}${picker(who)}
       ${!who ? "" : on ? `<label class="switch"><span>Play the songs on Spotify</span><input type="checkbox" role="switch" id="along"${sound() ? " checked" : ""}></label>` : `<button type="button" class="do" id="joinSp">Connect Spotify</button><small class="hint">to hear your songs along the way</small>`}</div>${who ? `<i class="swipe" aria-hidden="true"></i>` : ""}</section>`;
-    const leaf = ({ title, value, unit, text, list, all, song: s }) => `<section class="leaf"><div><p class="name">${title}</p>${big(value, unit)}<p class="say">${text}</p>${list ? `<ul class="rows${all ? " all" : ""}"${all ? "" : ' tabindex="0"'}>${list.map(([x, r]) => `<li><button type="button" class="srow${x === s ? " on" : ""}" data-own="${x.id}"><span><b>${esc(x.t)}</b> <small>${esc(x.a)}</small></span><em>${r}</em></button></li>`).join("")}</ul>` : ""}${s ? `<div class="tune" data-tune="${s.id}"><button type="button" class="play" data-play aria-label="Play ${esc(s.t)} on Spotify"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10l8-5z"/></svg></button><button type="button" class="srow" data-own="${s.id}"><span><b>${esc(s.t)}</b><small>${esc(s.a)}</small></span></button></div>` : ""}</div></section>`;
-    $("#extra").innerHTML = `<div class="story" id="leaves" tabindex="0" aria-label="Story, swipe up for the next page">${cover}${list.map(leaf).join("")}</div>${list.length ? `<div class="dotsv" aria-hidden="true">${"<i></i>".repeat(list.length + 1)}</div>` : ""}`;
+    const leaf = ({ title, value, unit, text, list, all, song: s }) => `<section class="leaf"><div><p class="name">${title}</p>${big(value, unit)}<p class="say">${text}</p>${list ? `<div class="slab"><ul class="rows${all ? " all" : ""}"${all ? "" : ' tabindex="0"'}>${list.map(([x, r]) => `<li><button type="button" class="srow${x === s ? " on" : ""}" data-own="${x.id}"><span><b>${esc(x.t)}</b> <small>${esc(x.a)}</small></span><em>${r}</em></button></li>`).join("")}</ul></div>` : ""}${s ? `<div class="tune" data-tune="${s.id}"><button type="button" class="play" data-play aria-label="Play ${esc(s.t)} on Spotify"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10l8-5z"/></svg></button><button type="button" class="srow" data-own="${s.id}"><span><b>${esc(s.t)}</b><small>${esc(s.a)}</small></span></button></div>` : ""}</div></section>`;
+    $("#extra").innerHTML = `<div class="story${on ? " dressed" : ""}" id="leaves" tabindex="0" aria-label="Story, swipe up for the next page">${cover}${list.map(leaf).join("")}</div>${list.length ? `<div class="dotsv" aria-hidden="true">${"<i></i>".repeat(list.length + 1)}</div>` : ""}`;
     seen?.disconnect();
     const leaves = [...document.querySelectorAll(".leaf")], dots = [...document.querySelectorAll(".dotsv i")];
     seen = new IntersectionObserver((es) => {
@@ -177,7 +177,8 @@ window.T2kYou = (() => {
         dots[i]?.classList.toggle("on", e.isIntersecting);
         if (!e.isIntersecting) continue;
         told.at = i;
-        $(".dotsv")?.classList.toggle("ink", i % 3 === 2);        // on a white page (glass.css)
+        $(".dotsv")?.classList.toggle("ink", !on && i % 3 === 2);        // on a white page (glass.css)
+        for (const l of leaves.slice(i, i + 3)) dress(l);         // this one and the two to come
         const tune = e.target.querySelector("[data-tune]");
         if (tune && sound()) T2kLink.along(song(tune.dataset.tune), tune.querySelector(".play")); else T2kLink.along(null);
       }
@@ -191,6 +192,23 @@ window.T2kYou = (() => {
       r.addEventListener("scroll", fade, { passive: true }); fade();
       if (r.scrollHeight > r.clientHeight + 4) turnAtEnd(r);
     }
+  }
+
+  // The cover of the album behind the lower part of a card, once it has arrived.
+  async function dress(leaf) {
+    const tune = leaf.querySelector("[data-tune]");
+    if (!tune || leaf.dataset.dress) return;
+    leaf.dataset.dress = "1";
+    const url = await T2kLink.sleeve(song(tune.dataset.tune));
+    if (!url) { delete leaf.dataset.dress; return; }
+    const img = new Image();
+    img.alt = ""; img.src = url;
+    try { await img.decode(); } catch { return; }
+    if (!leaf.isConnected) return;
+    const box = document.createElement("i");
+    box.className = "sleeve";
+    box.append(img);
+    leaf.prepend(box);
   }
 
   // Turning the page. A list in a card: go on past its end (or start) and the page turns, also within the same swipe; the browser

@@ -218,15 +218,36 @@ window.T2kLink = (() => {
     if (/premium/i.test(text)) throw new Error("premium");
     throw new Error(r.status === 404 ? "closed" : r.status === 429 ? "busy" : r.status === 403 && !/restriction/i.test(text) ? "guest" : "other");
   }
-  async function look(s) {                                      // the song's Spotify address, or null
-    const k = `${plain(s.a)}|${plain(s.t)}`, all = read(FOUND) || {};
+  const songKey = (s) => `${plain(s.a)}|${plain(s.t)}`;
+  const looking = new Map(), sleeves = new Map(), covers = new Map();      // per song: the search that's running, its cover; per Spotify address: the cover
+  function look(s) {                                            // the song's Spotify address, or null
+    const k = songKey(s);
+    if (!looking.has(k)) looking.set(k, search(s, k).finally(() => looking.delete(k)));
+    return looking.get(k);
+  }
+  // The cover of the album, for Story; null when there's none to be had. Asked once per song, again if it failed; never stored.
+  function sleeve(s) {
+    const k = songKey(s);
+    if (!linked()) return Promise.resolve(null);
+    if (!sleeves.has(k)) sleeves.set(k, (async () => {
+      const uri = await look(s);
+      return uri && (covers.get(uri) || (await ask("tracks/" + uri.split(":").pop()))?.album?.images?.[0]?.url || null);
+    })().catch(() => { sleeves.delete(k); return null; }));
+    return sleeves.get(k);
+  }
+  async function search(s, k) {
+    const all = read(FOUND) || {};
     if (all[k]) return all[k];
     const a = plain(s.a), t = plain(s.t);
     for (const q of [`track:"${s.t.replace(/"/g, "")}" artist:"${s.a.replace(/"/g, "")}"`, `${s.t} ${s.a}`]) {
       const items = (await ask("search?" + new URLSearchParams({ q, type: "track", limit: "10" })))?.tracks?.items || [];
       const good = items.filter((x) => x && plain(x.name) === t && x.artists.some((y) => { const n = plain(y.name); return n && (a.includes(n) || n.includes(a)); }));
       const hit = good.find((x) => ODD.test(s.t) || !ODD.test(`${x.name} ${x.album?.name || ""}`)) || good[0];
-      if (hit) { write(FOUND, { ...all, [k]: hit.uri }); return hit.uri; }
+      if (hit) {
+        write(FOUND, { ...read(FOUND), [k]: hit.uri });
+        if (hit.album?.images?.[0]) covers.set(hit.uri, hit.album.images[0].url);
+        return hit.uri;
+      }
     }
     return null;
   }
@@ -412,5 +433,5 @@ window.T2kLink = (() => {
     await finish();
     beat();
   }
-  return { first, start, play, opened, along, linked, settings: openSettings, rematch: () => hooks && rematch(), drawn: show };
+  return { first, start, play, opened, along, sleeve, linked, settings: openSettings, rematch: () => hooks && rematch(), drawn: show };
 })();

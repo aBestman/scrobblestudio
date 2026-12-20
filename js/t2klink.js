@@ -242,6 +242,14 @@ window.T2kLink = (() => {
       play(s, b, true);
     }, 350);
   }
+  // Story (js/t2kyou.js): the song of the page you're at, if you stay there for a moment. null = whatever was coming, don't.
+  function along(s, b) {
+    const mine = ++turn;
+    if (!s || !linked()) return;
+    setTimeout(() => {
+      if (mine === turn && b.isConnected && !document.hidden && !(now.track?.playing && now.hit.own === s.id)) play(s, b, true);
+    }, 600);
+  }
   async function playOn(body) {                                 // without a body: go on with what was paused
     const go = (id) => ask("me/player/play" + (id ? `?device_id=${encodeURIComponent(id)}` : ""), { method: "PUT", ...(body && { body: JSON.stringify(body) }) });
     try { await go(); } catch (e) {
@@ -404,5 +412,5 @@ window.T2kLink = (() => {
     await finish();
     beat();
   }
-  return { first, start, play, opened, rematch: () => hooks && rematch(), drawn: show };
+  return { first, start, play, opened, along, linked, settings: openSettings, rematch: () => hooks && rematch(), drawn: show };
 })();

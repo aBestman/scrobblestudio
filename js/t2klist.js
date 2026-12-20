@@ -2,7 +2,7 @@
 // The lists and the labels come from engine-top2000.js (Engine.t2k); your scrobbles aren't needed, so it opens fast.
 // Tap a song for its chart, then its artist for all the artist's songs in that edition.
 // Two lists in the same format, each with its own edition, search and place: the Top 2000 and your own (see "two lists").
-// Address: top2000.html?list=own&year=2025&since=2020&artist=queen (since=none: no changes shown); only=queen, song=12, released=1975 or voter=Ab (initials): what you searched. Nothing = newest edition, one before it.
+// Address: top2000.html?list=own&year=2025&since=2020&artist=queen (since=none: no changes shown); only=queen, song=12, released=1975, voter=Ab (initials) or label=record: what you searched; list=you or list=story: the other tabs (js/t2kyou.js). Nothing = newest edition, one before it.
 (() => {
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -29,7 +29,7 @@
   const icon = (d) => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${d}"/></svg>`;
 
   let T = null, year = null, since = null, artist = null, filter = null;      // since: an edition before `year`, or null = no changes; artist: key or null = the whole list;
-                                                                // filter: { artist: key } or { song: id } chosen in the search box, { released: year } or { voter: name }, or null
+                                                                // filter: { artist: key } or { song: id } chosen in the search box, { released: year }, { voter: name } or { label: key }, or null
   let perArtist = null, home = null;                            // see songsOf() and leave()
   let kind = "t2k";                                             // which of the two lists; `kept` has what was on screen of the other (see "two lists")
   const kept = {};
@@ -318,6 +318,9 @@
   }
   addEventListener("popstate", (e) => {
     if (!T) return;
+    const v = asked();
+    if (v) { if (!view) keep(); return look(v); }
+    if (view) look(null);
     readAddress();
     opened = e.state?.open ?? null;
     draw();
@@ -407,6 +410,7 @@
     $("#cmp b").textContent = since ?? "Off";
     $("#cmp").disabled = yi === 0;                              // the first edition has nothing before it
     const a = artist && mine(), f = !a && filter ? found(yi) : null;
+    drawSort();
     const ids = a ? a.now : f ? f.now : [...T.byYear[yi]].filter((id) => id >= 0);
     // In groups of 50: the browser skips whole groups that are off screen (glass.css). Per row that was 4 times slower.
     let html = "";
@@ -450,6 +454,7 @@
     filter && "song" in filter ? u.searchParams.set("song", filter.song) : u.searchParams.delete("song");
     filter?.released ? u.searchParams.set("released", filter.released) : u.searchParams.delete("released");
     filter?.voter ? u.searchParams.set("voter", kept.own.T.people.find((p) => p.name === filter.voter).initials) : u.searchParams.delete("voter");   // no names in the address
+    filter?.label ? u.searchParams.set("label", filter.label) : u.searchParams.delete("label");
     history.replaceState(history.state, "", u);
     T2kLink.drawn();
   }
@@ -541,20 +546,56 @@
       const s = T.songs[filter.song], on = Boolean(s.p[yi]);
       return { name: s.t, now: on ? [s.id] : [], not: on ? [] : [s.id], head: "" };
     }
-    const all = filter.voter ? votedBy(filter.voter) : filter.released ? releasedIn(filter.released) : songsOf(filter.artist);
-    const name = filter.voter ? `${filter.voter}'s votes` : filter.released ? `Released in ${filter.released}` : Engine.t2k.artists(T).get(filter.artist).name;
+    const all = filter.voter ? votedBy(filter.voter) : filter.released ? releasedIn(filter.released) : filter.label ? labelled(yi).get(filter.label) || [] : songsOf(filter.artist);
+    const name = filter.voter ? `${filter.voter}'s votes` : filter.released ? `Released in ${filter.released}` : filter.label ? LABEL[filter.label][0] : Engine.t2k.artists(T).get(filter.artist).name;
     const now = all.filter((s) => s.p[yi]).sort((a, b) => a.p[yi] - b.p[yi]).map((s) => s.id);
     // The most recent first; songs that only come later (older editions) at the end.
     const not = all.filter((s) => !s.p[yi]).map((s) => ({ s, e: elsewhere(s, yi) }))
       .sort((a, b) => a.e.later - b.e.later || (a.e.later ? a.e.i - b.e.i : b.e.i - a.e.i) || a.e.pos - b.e.pos);
     let line = `<p><b>${now.length} ${now.length === 1 ? "song" : "songs"}</b> in ${year}</p>`;
-    if (!now.length) {
+    if (filter.label) line += `<p>${explain(filter.label)}</p>`;
+    else if (!now.length) {
       const e = not[0].e, n = all.filter((s) => s.p[e.i]).length;
       line = `<div class="note"><b>${e.later ? "Not yet" : "No longer"} in the ${year} list</b>
         <button type="button" class="go" data-edition="${e.year}">${e.later ? "First" : "Last"} in ${e.year} with ${n} ${n === 1 ? "song" : "songs"}</button></div>`;
     }
     return { name, now, not: not.map((x) => x.s.id), head: `<div><h1>${esc(name)}</h1>${line}</div>${now.length && filter.artist ? `<button type="button" class="chart" id="toChart">Chart</button>` : ""}` };
   }
+  // The badges as a filter: a row under the search box (the button next to it), with how many songs of this edition have each.
+  // Your own list: its voters first, their badges are in its rows.
+  let sorting = false, counted = null;
+  const explain = (k) => LABEL[k][1].replace("the edition before", before(year) ?? "$&").replace("the Top 2000", kind === "t2k" ? "$&" : esc(T.name)).replace("250", T.jump);
+  function labelled(yi) {                                       // label -> its songs in this edition, by position
+    if (counted?.T !== T || counted.yi !== yi) {
+      const by = new Map(Object.keys(LABEL).map((k) => [k, []]));
+      for (const id of T.byYear[yi]) if (id >= 0) for (const k of Engine.t2k.labels(T.songs[id], yi, T)) by.get(k)?.push(T.songs[id]);
+      counted = { T, yi, by };
+    }
+    return counted.by;
+  }
+  function drawSort() {
+    const box = $("#badges"), open = sorting && !artist, b = $("#sort"), yi = T.years.indexOf(year);
+    box.hidden = !open; b.hidden = Boolean(artist);
+    b.setAttribute("aria-expanded", open); b.classList.toggle("lit", Boolean(filter?.label || (kind === "own" && filter?.voter)));
+    document.body.classList.toggle("own", kind === "own");
+    if (!open) return;
+    const at = box.dataset.of === kind ? box.scrollLeft : 0;
+    const chip = (data, on, html, title) => `<button type="button" class="badge" ${data} aria-pressed="${on}" title="${esc(title)}">${html}</button>`;
+    const who = kind !== "own" ? [] : T.people.map((p) => [p, votedBy(p.name).filter((s) => s.p[yi]).length]).filter((x) => x[1]);
+    box.innerHTML = who.map(([p, n]) => chip(`data-by="${esc(p.name)}"`, filter?.voter === p.name, `${esc(p.name)} <small>${n}</small>`, `${p.name}'s votes`)).join("")
+      + [...labelled(yi)].filter(([, l]) => l.length).map(([k, l]) => chip(`data-has="${k}"`, filter?.label === k, `${NUM[k] ? `<b>${NUM[k]}</b>` : icon(LABEL[k][2])}${LABEL[k][0]} <small>${fmt(l.length)}</small>`, explain(k))).join("");
+    box.dataset.of = kind; box.scrollLeft = at;
+  }
+  $("#sort").addEventListener("click", () => { const p = place(); sorting = !sorting; drawSort(); putBack(p); });
+  $("#badges").addEventListener("click", (e) => {
+    const b = e.target.closest(".badge");
+    if (!b) return;
+    close();
+    leave();
+    filter = b.getAttribute("aria-pressed") === "true" ? null : b.dataset.has ? { label: b.dataset.has } : { voter: b.dataset.by };
+    artist = null; opened = null;
+    draw(); scrollTo(0, 0);
+  });
   function setYear(y) {
     const usual = since === before(year);
     year = y;
@@ -719,13 +760,13 @@
   $("#songs").addEventListener("click", (e) => {
     const b = e.target.closest("[data-label]");
     if (!b) return;
-    const [name, text] = LABEL[b.dataset.label], li = b.closest(".song"), top = li.getBoundingClientRect().top;
+    const [name] = LABEL[b.dataset.label], li = b.closest(".song"), top = li.getBoundingClientRect().top;
     const on = $("#songs").classList.toggle("named");
     localStorage.setItem(NAMES, on ? "1" : "0");
     scrollBy(0, li.getBoundingClientRect().top - top);          // the song you tapped stays where it is
     hold(li, top);
     $("#tip").hidden = true;
-    if (on) say(name, text.replace("the edition before", before(year)).replace("the Top 2000", kind === "t2k" ? "$&" : esc(T.name)).replace("250", T.jump));   // say which: it may not be "Change since"
+    if (on) say(name, explain(b.dataset.label));   // say which: it may not be "Change since"
   });
 
   // ---------------------------------------------------------------- the lens: light bends at the rim of the bar
@@ -759,7 +800,23 @@
   // ---------------------------------------------------------------- two lists: the Top 2000 and your own
   // Each keeps its own edition, comparison, search, artist and place. The variables at the top are
   // the list on screen; `kept` has the other one. Switching isn't a step for the back button.
-  let busy = false;
+  // Two more tabs aren't lists: "you" and "story" (js/t2kyou.js). `view` is the one on screen, or null; the list you came from
+  // waits underneath, with its place in `kept`.
+  let busy = false, view = null;
+  const ORDER = ["t2k", "own", "you", "story"], VIEWS = ["you", "story"], here = () => view || kind;
+  const lists = () => (kind === "own" ? { t2k: kept.t2k.T, own: T } : { t2k: T, own: kept.own?.T });
+  function look(v) {                                            // a tab that isn't a list on screen, or (null) back to the lists
+    if (view && !v) T2kYou.hide();
+    view = v;
+    document.body.classList.toggle("view", Boolean(v)); document.body.classList.toggle("tale", v === "story");
+    $("#extra").hidden = !v;
+    mark();
+    if (!v) return;
+    T2kYou.show(v, { lists, open: visit });
+    document.title = `${v === "you" ? "You" : "Story"} · Scrobble Studio`;
+    history.replaceState(history.state, "", `${location.pathname}?list=${v}`);
+    scrollTo(0, 0);
+  }
   const tabs = $("#tabs"), page = $("#page"), thumb = $("#thumb");
   const keep = () => { kept[kind] = { T, year, since, artist, filter, opened, perArtist, home, place: place() }; };
   const take = (k) => { kind = k; ({ T, year, since, artist, filter, opened, perArtist, home } = kept[k]); };
@@ -789,6 +846,11 @@
   }
   async function visit(k, id) {                                 // a song in one of the lists, from the Spotify pill
     if (busy) return;
+    if (view) {                                                 // a step: back leads to this tab again
+      const L = lists()[k], p = L.songs[id].p, y = (k === kind ? year : kept[k].year) ?? L.years.at(-1);
+      history.pushState({ inside: true }, "");
+      return slide(k, 0, { id, year: p[L.years.indexOf(y)] ? y : L.years[p.findLastIndex(Boolean)] });
+    }
     const li = k === kind && opened === id && $(`.song.on[data-id="${id}"]`);
     if (li) {                                                   // open already: closes again, or back to it when it's off screen
       const r = li.getBoundingClientRect();
@@ -800,13 +862,16 @@
     openSong(id);
   }
   function mark() {
-    for (const b of tabs.querySelectorAll("button")) b.setAttribute("aria-selected", b.dataset.list === kind);
-    thumb.style.translate = kind === "own" ? "100%" : "0%";
+    for (const b of tabs.querySelectorAll("button")) b.setAttribute("aria-selected", b.dataset.list === here());
+    thumb.style.translate = `${ORDER.indexOf(here()) * 100}%`;
   }
   function swap(k, to) {                                        // to: a song in the other list, or nothing = where you were
     close(); $("#tip").hidden = true;
-    keep(); take(k);
+    if (!view) keep();
     history.scrollRestoration = "manual";
+    if (VIEWS.includes(k)) { history.replaceState({}, ""); return look(k); }
+    if (view) look(null);
+    take(k);
     if (to) {
       if (to.year !== year) setYear(to.year);
       filter = null; artist = null; opened = to.id;
@@ -816,12 +881,12 @@
   }
   // The old list slides out, the new one in. `from`: how far your finger already moved it.
   async function slide(k, from = 0, to = null) {
-    if (busy || k === kind) return;
+    if (busy || k === here()) return;
     if (document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) { page.style.translate = ""; return swap(k, to); }
     busy = true;
-    const way = k === "own" ? -1 : 1, w = innerWidth;
+    const way = ORDER.indexOf(k) > ORDER.indexOf(here()) ? -1 : 1, w = innerWidth;
     thumb.style.transition = "";
-    thumb.style.translate = k === "own" ? "100%" : "0%";
+    thumb.style.translate = `${ORDER.indexOf(k) * 100}%`;
     try {
       await page.animate({ translate: [`${from}px`, `${way * w}px`] }, { duration: 150, easing: "ease-in", fill: "forwards" }).finished;
     } catch {}
@@ -845,10 +910,10 @@
     if (k) slide(k);
   });
   tabs.addEventListener("keydown", (e) => {
-    const k = { ArrowLeft: "t2k", ArrowRight: "own" }[e.key];
+    const k = { ArrowLeft: -1, ArrowRight: 1 }[e.key] && ORDER[ORDER.indexOf(here()) + { ArrowLeft: -1, ArrowRight: 1 }[e.key]];
     if (k) { tabs.querySelector(`[data-list="${k}"]`).focus(); slide(k); }
   });
-  // Swiping: the list follows your finger; past a fifth of the screen, or with a flick, it goes on to the other one.
+  // Swiping: the list follows your finger; past a fifth of the screen, or with a flick, it goes on to the next tab.
   // Up and down stays scrolling (touch-action in glass.css), and sliding over a chart still reads the chart.
   let drag = null;
   page.addEventListener("pointerdown", (e) => {
@@ -866,11 +931,12 @@
       try { page.setPointerCapture(e.pointerId); } catch {}     // the finger may just have been lifted
       thumb.style.transition = "none";
     }
-    const d = e.clientX - drag.x, can = kind === "t2k" ? d < 0 : d > 0;
+    const d = e.clientX - drag.x, can = Boolean(beside(d));
     drag.dx = can ? d : d * 0.15;                               // nothing on that side: it barely gives
     page.style.translate = `${drag.dx}px`;
-    thumb.style.translate = `${(kind === "own" ? 100 : 0) - (can ? (d / innerWidth) * 100 : 0)}%`;
+    thumb.style.translate = `${ORDER.indexOf(here()) * 100 - (can ? (d / innerWidth) * 100 : 0)}%`;
   });
+  const beside = (d) => ORDER[ORDER.indexOf(here()) - Math.sign(d)];      // the tab you're swiping to
   const release = (e) => {
     if (!drag || e.pointerId !== drag.id) return;
     const { on, dx, t } = drag;
@@ -878,8 +944,8 @@
     if (!on) return;
     addEventListener("click", stop, { capture: true, once: true });   // the end of a swipe is no tap
     setTimeout(() => removeEventListener("click", stop, { capture: true }), 50);
-    const can = kind === "t2k" ? dx < 0 : dx > 0, speed = Math.abs(dx) / Math.max(e.timeStamp - t, 1);
-    if (e.type === "pointerup" && can && (Math.abs(dx) > innerWidth / 5 || (speed > 0.4 && Math.abs(dx) > 24))) return slide(kind === "t2k" ? "own" : "t2k", dx);
+    const can = dx && beside(dx), speed = Math.abs(dx) / Math.max(e.timeStamp - t, 1);
+    if (e.type === "pointerup" && can && (Math.abs(dx) > innerWidth / 5 || (speed > 0.4 && Math.abs(dx) > 24))) return slide(can, dx);
     thumb.style.transition = "";
     page.style.translate = "";
     page.animate({ translate: [`${dx}px`, "0px"] }, { duration: 160, easing: "ease-out" });
@@ -889,6 +955,7 @@
   page.addEventListener("pointerup", release);
   page.addEventListener("pointercancel", release);
   // ---------------------------------------------------------------- start
+  const asked = () => { const k = new URLSearchParams(location.search).get("list"); return !tabs.hidden && VIEWS.includes(k) ? k : null; };
   function readAddress() {
     const q = new URLSearchParams(location.search), k = q.get("list") === "own" && !tabs.hidden ? "own" : "t2k";
     if (k !== kind) { keep(); take(k); mark(); }
@@ -898,7 +965,7 @@
     const known = (k) => (Engine.t2k.artists(T).has(k) ? k : null), only = known(q.get("only")), song = q.get("song");
     artist = known(q.get("artist"));
     const p = kept.own?.T.people.find((x) => x.initials === q.get("voter"));
-    filter = p && votedBy(p.name).length ? { voter: p.name } : releasedIn(Number(q.get("released"))).length ? { released: Number(q.get("released")) } : only ? { artist: only } : song !== null && T.songs[song] ? { song: Number(song) } : null;
+    filter = p && votedBy(p.name).length ? { voter: p.name } : releasedIn(Number(q.get("released"))).length ? { released: Number(q.get("released")) } : LABEL[q.get("label")] ? { label: q.get("label") } : only ? { artist: only } : song !== null && T.songs[song] ? { song: Number(song) } : null;
   }
   (async () => {
     await Engine.t2k.ready();
@@ -912,12 +979,14 @@
     simulate();
     year = T.years.at(-1); since = before(year);                // also when the address opens your own list
     // Your own list first, the Top 2000 shows who voted. On a slow connection it comes a moment later.
-    const own = T2kLink.first(), asked = new URLSearchParams(location.search).get("list") === "own";
-    const list = await (asked ? own : Promise.race([own, new Promise((r) => setTimeout(r, 800))]));
+    const own = T2kLink.first(), wait = /[?&]list=(own|you|story)\b/.test(location.search);
+    const list = await (wait ? own : Promise.race([own, new Promise((r) => setTimeout(r, 800))]));
     if (list) offer(list);
+    const v = asked();
     readAddress();
     draw();
-    T2kLink.start({ kind: () => kind, year: () => year, lists: () => (kind === "own" ? { t2k: kept.t2k.T, own: T } : { t2k: T, own: kept.own?.T }), replace, open: visit, say });
+    if (v) { keep(); look(v); }
+    T2kLink.start({ kind: () => kind, year: () => year, lists, replace, open: visit, say });
     if (!list) own.then((l) => l && replace(l, true));
   })();
 })();

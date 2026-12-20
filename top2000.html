@@ -28,6 +28,9 @@
     </div>
     <button type="button" class="names" id="hours" aria-pressed="false" aria-label="Show broadcast hours" title="Show broadcast hours">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM12 7v5l3.2 2"/></svg></button>
+    <button type="button" class="names" id="sort" aria-expanded="false" aria-controls="badges" aria-label="Filter on badges" title="Filter on badges">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg></button>
+    <div class="badges" id="badges" role="group" aria-label="Badges" hidden></div>
     <div class="hits" id="hits" role="listbox" aria-label="Search results" hidden></div>
   </div>
 
@@ -43,13 +46,17 @@
     <div class="songs" id="songs"></div>
     <p class="problem" id="problem" role="alert" hidden></p>
   </main>
+  <!-- The tabs You and Story (js/t2kyou.js). -->
+  <div class="extra" id="extra" hidden></div>
   </div>
 
-  <!-- Pinned at the bottom: the Top 2000 or your own list; swiping sideways does the same. Only there when there is an own list. -->
+  <!-- Pinned at the bottom: the Top 2000, your own list, your statistics and your story; swiping sideways does the same. Only there when there is an own list. -->
   <div class="tabs glass" id="tabs" role="tablist" aria-label="Lists" hidden>
     <i class="thumb" id="thumb"></i>
     <button type="button" role="tab" data-list="t2k" aria-selected="true" aria-controls="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg><span>Top 2000</span></button>
     <button type="button" role="tab" data-list="own" aria-selected="false" aria-controls="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 19.5a6.5 6.5 0 0 1 13 0M15.5 4.8a3.5 3.5 0 0 1 0 6.4M18 14a6.5 6.5 0 0 1 3.5 5.5"/></svg><span id="ownName"></span></button>
+    <button type="button" role="tab" data-list="you" aria-selected="false" aria-controls="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-10"/></svg><span>You</span></button>
+    <button type="button" role="tab" data-list="story" aria-selected="false" aria-controls="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h10v17H7zM3.5 6.5v11M20.5 6.5v11"/></svg><span>Story</span></button>
   </div>
   <div class="float">
   <!-- What you're listening to on Spotify (js/t2klink.js). The cover pauses and plays, the text leads to the song in the list. -->
@@ -110,6 +117,7 @@
   <script src="js/engine-top2000.js?v=85"></script>
   <script src="js/engine-friends.js?v=85"></script>
   <script src="js/t2klink.js?v=85"></script>
+  <script src="js/t2kyou.js?v=85"></script>
   <script src="js/t2klist.js?v=85"></script>
 </body>
 </html>

@@ -16,10 +16,8 @@
 
   <!-- Pinned: which edition, and which edition the changes are counted from. -->
   <div class="bar glass" id="bar">
-    <label class="pick"><span>Edition</span>
-      <select id="year"></select></label>
-    <label class="pick"><span><i>Change </i>since</span>
-      <select id="cmp"></select></label>
+    <button type="button" class="pick" id="year" aria-haspopup="listbox" aria-expanded="false" aria-controls="menu"><span>Edition</span> <b></b></button>
+    <button type="button" class="pick" id="cmp" aria-haspopup="listbox" aria-expanded="false" aria-controls="menu"><span><i>Change </i>since</span> <b></b></button>
     <button type="button" class="names" id="names" aria-pressed="false" aria-label="Show label names" title="Show label names">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12.2V5a1.5 1.5 0 0 1 1.5-1.5h7.2l8 8a1.8 1.8 0 0 1 0 2.5l-6.2 6.2a1.8 1.8 0 0 1-2.5 0zM8 8h.01"/></svg></button>
     <div class="search" id="search">
@@ -58,6 +56,9 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></button>
   <button type="button" class="live" id="live" title="To the hour that's on air now" hidden><i></i>Live</button>
   </div>
+  <!-- The years to choose from, for both buttons. Outside the bar: glass inside glass can't see the page. -->
+  <div class="veil" id="veil" hidden></div>
+  <div class="menu glass" id="menu" role="listbox" hidden></div>
   <div class="tip glass" id="tip" role="status" hidden></div>
 
   <!-- The bending at the edge of the bar; the picture is made to the bar's size in t2klist.js (Chrome only). -->

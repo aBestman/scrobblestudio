@@ -37,7 +37,7 @@ button, select { font: inherit; color: inherit; }
 
 /* ---- pinned bar */
 .bar { position: sticky; z-index: 5; top: calc(10px + env(safe-area-inset-top)); margin: 10px auto 0; max-width: 720px; border-radius: 30px; padding: 6px; display: flex; flex-wrap: wrap; gap: 6px; }
-.pick { position: relative; flex: 1; min-width: 0; height: 48px; border-radius: 24px; padding: 0 18px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pick { position: relative; border: 0; background: none; cursor: pointer; flex: 1; min-width: 0; height: 48px; border-radius: 24px; padding: 0 18px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .pick + .pick { flex: 1.35; }
 .pick i { font-style: normal; }
 .names { flex: none; width: 48px; height: 48px; padding: 0; border-radius: 50%; border: 1px solid var(--edge); background: rgba(255, 255, 255, .07); cursor: pointer; display: grid; place-items: center; }
@@ -46,12 +46,20 @@ button, select { font: inherit; color: inherit; }
 .names.none { opacity: .45; }
 .pick:first-child { background: var(--red); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 -1px 0 rgba(0, 0, 0, .25); }
 .pick span { font-size: 14px; white-space: nowrap; pointer-events: none; }
-.pick select { appearance: none; border: 0; background: none; outline: 0; cursor: pointer; font: 700 21px/48px var(--num); font-variant-numeric: tabular-nums;
-  position: absolute; inset: 0; width: 100%; height: 100%; padding: 0 38px 0 0; text-align: right; text-align-last: right; border-radius: inherit; }
-.pick select:disabled { opacity: .6; cursor: default; }
-.pick option { background: #1a1a1d; color: var(--white); font: 16px system-ui, sans-serif; }
+.pick b { margin-right: 24px; font: 700 21px/1 var(--num); font-variant-numeric: tabular-nums; }
+.pick:disabled { opacity: .6; cursor: default; }
 .pick::after { content: ""; position: absolute; right: 19px; top: 18px; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); pointer-events: none; }
-.pick:has(select:focus-visible) { outline: 2px solid var(--white); outline-offset: 2px; }
+.pick[aria-expanded="true"]::after { transform: translateY(4px) rotate(225deg); }
+.pick[aria-expanded="true"]:not(:first-child) { background: rgba(255, 255, 255, .14); }
+/* the years: one glass pane, all editions at a glance */
+.veil { position: fixed; z-index: 4; inset: 0; }
+.menu { position: fixed; z-index: 5; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 8px; border-radius: 28px; overflow-y: auto; overscroll-behavior: contain; background: rgba(18, 18, 21, .66); animation: menu .16s cubic-bezier(.2, .7, .3, 1); }
+.menu button { height: 46px; padding: 0; border: 1px solid transparent; border-radius: 23px; background: none; cursor: pointer; font: 600 17px/1 var(--num); font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px rgba(0, 0, 0, .7); }
+.menu button:active { background: rgba(255, 255, 255, .24); }
+.menu button[aria-selected="true"] { background: var(--white); color: var(--black); font-weight: 700; text-shadow: none; }
+.menu.red button[aria-selected="true"] { background: var(--red); color: var(--white); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 -1px 0 rgba(0, 0, 0, .25); }
+.menu [data-year="none"] { border-color: var(--edge); }
+@keyframes menu { from { opacity: 0; transform: scale(.94) translateY(-8px); } }
 
 .search { position: relative; flex: 1 1 calc(100% - 54px); max-width: calc(100% - 54px); min-width: 0; height: 48px; border-radius: 24px; border: 1px solid var(--edge); background: rgba(10, 10, 11, .55); box-shadow: inset 0 1px 3px rgba(0, 0, 0, .6); display: flex; align-items: center; }
 .search > svg { flex: none; width: 20px; height: 20px; margin-left: 15px; fill: none; stroke: var(--soft); stroke-width: 2; stroke-linecap: round; }
@@ -205,11 +213,11 @@ button, select { font: inherit; color: inherit; }
 @media (max-width: 520px) {                                  /* phones: the red year speaks for itself */
   .pick { padding: 0 16px; }
   .pick:first-child { flex: 0 0 108px; }
-  .pick:first-child span { clip-path: inset(50%); width: 1px; }
+  .pick:first-child span { position: absolute; clip-path: inset(50%); width: 1px; } .pick:first-child b { margin-left: auto; }
 }
 @media (max-width: 390px) { .pick i { display: none; } .pick span::first-letter { text-transform: uppercase; } }
-@media (prefers-reduced-motion: reduce) { .more { transition: none; } .live i { animation: none; } .thumb { transition: none; } }
-@media (hover: hover) { .hit:hover, .bubble:hover, .back:hover, .chart:hover { background: rgba(255, 255, 255, .24); } .label:hover { background: rgba(255, 255, 255, .2); } .song:hover { border-color: rgba(255, 255, 255, .28); } }
+@media (prefers-reduced-motion: reduce) { .more { transition: none; } .live i { animation: none; } .thumb { transition: none; } .menu { animation: none; } }
+@media (hover: hover) { .menu button:not([aria-selected="true"]):hover, .hit:hover, .bubble:hover, .back:hover, .chart:hover { background: rgba(255, 255, 255, .24); } .label:hover { background: rgba(255, 255, 255, .2); } .song:hover { border-color: rgba(255, 255, 255, .28); } }
 @media (min-width: 700px) {
   .song { grid-template-columns: 76px minmax(0, 1fr) auto; padding: 20px 24px 20px 14px; }
   .pos { font-size: 30px; } .what h2 { font-size: 20px; }

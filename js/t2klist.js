@@ -351,11 +351,11 @@
 
   // ---------------------------------------------------------------- the page
   const rows = () => document.querySelectorAll(".song");
-  const options = (list, on) => list.map((y) => `<option value="${y}"${y === on ? " selected" : ""}>${y}</option>`).join("");
   function draw() {
     const yi = T.years.indexOf(year), ci = since === null ? -1 : T.years.indexOf(since);
-    $("#year").innerHTML = options(T.years.slice().reverse(), year);
-    $("#cmp").innerHTML = options(T.years.slice(0, yi).reverse(), since) + `<option value="none"${since === null ? " selected" : ""}>Off</option>`;
+    shut();
+    $("#year b").textContent = year;
+    $("#cmp b").textContent = since ?? "Off";
     $("#cmp").disabled = yi === 0;                              // the first edition has nothing before it
     const a = artist && mine(), f = !a && filter ? found(yi) : null;
     const ids = a ? a.now : f ? f.now : [...T.byYear[yi]].filter((id) => id >= 0);
@@ -401,9 +401,55 @@
     filter && !filter.artist ? u.searchParams.set("song", filter.song) : u.searchParams.delete("song");
     history.replaceState(history.state, "", u);
   }
-  $("#year").addEventListener("change", (e) => {
-    // Changes stay "since the edition before", unless you chose another one that still comes earlier (or Off).
-    setYear(Number(e.target.value));
+  // The menu under the two year buttons: all editions at a glance, newest first.
+  const menu = $("#menu"), veil = $("#veil");
+  let asker = null;                                             // the button whose menu is open
+  function ask(b) {
+    if (asker === b) return shut();
+    shut();
+    asker = b;
+    const own = b.id === "year", list = own ? T.years : T.years.slice(0, T.years.indexOf(year)), on = own ? year : since ?? "none";
+    const opt = (v, text) => `<button type="button" role="option" tabindex="-1" data-year="${v}" aria-selected="${v === on}">${text}</button>`;
+    menu.innerHTML = list.slice().reverse().map((y) => opt(y, y)).join("") + (own ? "" : opt("none", "Off"));
+    menu.classList.toggle("red", own);
+    menu.setAttribute("aria-label", own ? "Edition" : "Change since");
+    b.setAttribute("aria-expanded", true);
+    menu.hidden = veil.hidden = false;
+    const r = $("#bar").getBoundingClientRect(), p = b.getBoundingClientRect(), w = Math.min(r.width, 400);
+    const left = own ? r.left : Math.max(r.left, Math.min(p.right, r.right) - w);
+    Object.assign(menu.style, { width: w + "px", left: left + "px", top: r.bottom + 8 + "px", maxHeight: innerHeight - r.bottom - 20 + "px", transformOrigin: `${p.left + p.width / 2 - left}px 0` });
+    (menu.querySelector('[aria-selected="true"]') || menu.firstChild).focus({ preventScroll: true });
+  }
+  function shut(back) {
+    if (!asker) return;
+    asker.setAttribute("aria-expanded", false);
+    if (back) asker.focus({ preventScroll: true });
+    asker = null;
+    menu.hidden = veil.hidden = true;
+  }
+  for (const b of [$("#year"), $("#cmp")]) b.addEventListener("click", () => ask(b));
+  veil.addEventListener("click", () => shut());
+  addEventListener("scroll", () => shut(), { passive: true });
+  addEventListener("resize", () => shut());
+  menu.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { e.preventDefault(); return shut(true); }
+    if (e.key === "Tab") return shut(true);
+    const all = [...menu.children], i = all.indexOf(document.activeElement);
+    const to = { ArrowLeft: i - 1, ArrowRight: i + 1, ArrowUp: i - 4, ArrowDown: Math.min(i + 4, all.length - 1), Home: 0, End: all.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    all[to]?.focus();
+  });
+  menu.addEventListener("click", (e) => {
+    const v = e.target.closest("[data-year]")?.dataset.year, b = asker;
+    if (!v) return;
+    shut(true);
+    if (b.id === "cmp") {
+      since = v === "none" ? null : Number(v);
+      return inPlace(draw);
+    }
+    if (Number(v) === year) return;
+    setYear(Number(v));                                         // changes stay "since the edition before", unless you chose another one that still comes earlier (or Off)
     opened = null;
     draw();
     scrollTo(0, 0);
@@ -429,10 +475,6 @@
     };
     settle(3);
   }
-  $("#cmp").addEventListener("change", (e) => {
-    since = e.target.value === "none" ? null : Number(e.target.value);
-    inPlace(draw);
-  });
 
   // The labels: only icons, or with their names. Remembered on this device.
   const NAMES = "t2k-label-names";

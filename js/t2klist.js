@@ -280,7 +280,7 @@
     const last = new Date(h.last + ":00:00+01:00").getTime(), clock = (t) => new Date(t).toLocaleTimeString("en-GB", { timeZone: "Europe/Amsterdam", hour: "2-digit", minute: "2-digit" });
     return h.from.map((from, i) => {
       const t = last - i * 36e5;
-      return { from, to: (h.from[i + 1] || 2001) - 1, time: `${clock(t)} – ${clock(t + 36e5)}`, now: Date.now() >= t && Date.now() < t + 36e5,
+      return { t, from, to: (h.from[i + 1] || 2001) - 1, time: `${clock(t)} – ${clock(t + 36e5)}`,
         day: new Date(t).toLocaleDateString("en-GB", { timeZone: "Europe/Amsterdam", weekday: "long", day: "numeric", month: "long" }) };
     });
   }
@@ -289,6 +289,48 @@
     timed = !timed;
     localStorage.setItem(HOURS, timed ? "1" : "0");
     inPlace(draw, timed ? 62 : 14);
+  });
+
+  // ---------------------------------------------------------------- live: the hour that's on air now
+  // On the DEV address (localhost:8766) it's always Monday 28 December 14:30 of the newest edition with hours when the
+  // page opens, unless the real Top 2000 is on; ?now=2026-12-30T08:15 is another moment, ?now=real the real time.
+  let shift = 0;
+  const clockNow = () => Date.now() + shift;
+  function simulate() {
+    if (location.hostname !== "localhost" || location.port !== "8766") return;
+    const q = new URLSearchParams(location.search).get("now");
+    if (q === "real" || (!q && airing())) return;
+    const t = new Date(`${q || `${Object.keys(T.hours).sort().at(-1)}-12-28T14:30`}:00+01:00`).getTime();
+    if (t) shift = t - Date.now();
+  }
+  function airing() {                                           // { year, t: start of the hour } or null outside the broadcast
+    const now = clockNow();
+    for (const y in T.hours) {
+      const end = new Date(T.hours[y].last + ":00:00+01:00").getTime() + 36e5, n = T.hours[y].from.length;
+      if (now < end && now >= end - n * 36e5) return { year: Number(y), t: end - Math.ceil((end - now) / 36e5) * 36e5 };
+    }
+    return null;
+  }
+  function onAir() {                                            // the button and the mark on the hour
+    const l = airing(), h = l && $(`.hour[data-t="${l.t}"] > h2`), old = $(".hour > h2.now");
+    $("#live").hidden = !l;
+    if (old === h) return;
+    if (old) { old.classList.remove("now"); old.querySelector("em").remove(); }
+    if (h) { h.classList.add("now"); h.insertAdjacentHTML("beforeend", "<em>On air</em>"); }
+  }
+  setInterval(() => { if (T) onAir(); }, 15000);
+  document.addEventListener("visibilitychange", () => { if (T && !document.hidden) onAir(); });
+  $("#live").addEventListener("click", () => {
+    const l = airing();
+    if (!l) return onAir();
+    leave();
+    if (l.year !== year) setYear(l.year);
+    filter = null; artist = null; opened = null; timed = true;
+    localStorage.setItem(HOURS, "1");
+    draw();
+    const hour = $(`.hour[data-t="${l.t}"]`), top = $("#bar").getBoundingClientRect().bottom - 4;   // its heading just under the bar
+    scrollBy(0, hour.getBoundingClientRect().top - top);
+    hold(hour, top);
   });
 
   // ---------------------------------------------------------------- back to the top
@@ -315,12 +357,13 @@
     if (blocks) {
       for (const h of blocks) {
         const inHour = ids.filter((id) => T.songs[id].p[yi] >= h.from && T.songs[id].p[yi] <= h.to);
-        if (inHour.length) html += `<section class="hour" style="--n:${inHour.length}"><h2${h.now ? ` class="now"` : ""}><span>${h.day}</span> <b>${h.time}</b>${h.now ? " <em>On air</em>" : ""}</h2><ol class="group">${inHour.map((id) => row(id, yi, ci)).join("")}</ol></section>`;
+        if (inHour.length) html += `<section class="hour" data-t="${h.t}" style="--n:${inHour.length}"><h2><span>${h.day}</span> <b>${h.time}</b></h2><ol class="group">${inHour.map((id) => row(id, yi, ci)).join("")}</ol></section>`;
       }
     } else for (let i = 0; i < ids.length; i += 50) html += `<ol class="group" start="${i + 1}">${ids.slice(i, i + 50).map((id) => row(id, yi, ci)).join("")}</ol>`;
     if (a && a.gone.length) html += `<h2 class="part">Out since ${since}</h2><ol class="group">${a.gone.map((id) => row(id, yi, ci)).join("")}</ol>`;
     if (f && f.not.length) html += `${filter.artist ? `<h2 class="part">Not in the ${year} list <span>${f.not.length}</span></h2>` : ""}<ol class="group">${f.not.map((id) => absent(id, yi)).join("")}</ol>`;
     $("#songs").innerHTML = html;
+    onAir();
     $("#found").hidden = !f;
     $("#found").innerHTML = f ? f.head : "";
     document.body.classList.toggle("filtered", Boolean(f));
@@ -573,6 +616,7 @@
       return;
     }
     history.scrollRestoration = "auto";
+    simulate();
     readAddress();
     draw();
   })();

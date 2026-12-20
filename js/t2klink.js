@@ -1,0 +1,298 @@
+// The settings of top2000.html: your own lists (the encrypted ones of share/) and Spotify (what you're listening to now).
+// Same storage as the share page (share/share.js), in the same format: a list remembered or Spotify linked there is
+// there here too, and the other way round. KEEP IN STEP: the keys below, shareKey(), open() and the Spotify functions.
+// t2klist.js loads after this and calls T2kLink.first(), start(), rematch() and drawn().
+window.T2kLink = (() => {
+  const STORE = "friends2000-share";                            // { cur, lists: [{ id, key, title }] }: derived keys, never passwords
+  const SP_STORE = "friends2000-spotify", SP_VERIFIER = "friends2000-sp-verifier", SP_SCOPE = "user-read-currently-playing";
+  const DEV = location.hostname === "localhost" && location.port === "8766";      // only there: the test list (see DEVELOPING.md)
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+  const write = (k, v) => { try { v ? localStorage.setItem(k, JSON.stringify(v)) : localStorage.removeItem(k); } catch {} };
+  let hooks = null;                                             // what t2klist.js lets us do, see start()
+
+  // ---------------------------------------------------------------- your own lists
+  const store = {
+    all() {
+      const v = read(STORE);
+      if (v?.id && v?.key) return { cur: v.id, lists: [{ id: v.id, key: v.key, title: "" }] };   // older format: one list
+      return v && Array.isArray(v.lists) ? v : { cur: null, lists: [] };
+    },
+    save(v) { write(STORE, v.lists.length ? v : null); },
+    add(x) { const v = this.all(); v.lists = [...v.lists.filter((o) => o.id !== x.id), x]; v.cur = x.id; this.save(v); },
+    setCur(id) { const v = this.all(); v.cur = id; this.save(v); },
+    drop(id) { const v = this.all(); v.lists = v.lists.filter((x) => x.id !== id); if (v.cur === id) v.cur = null; this.save(v); },
+  };
+  let cur = null;                                               // the open one: { id, key, title }, or { test: true }
+  const b64 = (u8) => btoa(String.fromCharCode(...u8)), bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  async function shareKey(password) {
+    const enc = new TextEncoder();
+    const base = await crypto.subtle.importKey("raw", enc.encode(password.trim()), "PBKDF2", false, ["deriveBits"]);
+    const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", salt: enc.encode("scrobblestudio-share-v1"), iterations: 600000, hash: "SHA-256" }, base, 512));
+    const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bits.slice(0, 32)));
+    return { id: [...hash.slice(0, 16)].map((b) => b.toString(16).padStart(2, "0")).join(""), key: b64(bits.slice(32)) };
+  }
+  class Nope extends Error {}                                   // there is no such list (anymore)
+  async function open(id, key) {
+    if (!/^[0-9a-f]{32}$/.test(id)) throw new Nope("No list for this password.");
+    let r;
+    try { r = await fetch(`share/${id}.json`, { cache: "no-cache" }); } catch { throw new Error("Can't reach the website. Are you online?"); }
+    if (r.status === 404) throw new Nope("No list for this password. Check it (capitals count) or ask who sent it.");
+    if (!r.ok) throw new Error(`The website answered ${r.status}. Try again later.`);
+    const f = await r.json();
+    if (f.v !== 1 || f.cipher !== "AES-256-GCM") throw new Error("This list was made with a newer version. Reload the page.");
+    let plain;
+    try { plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes(f.iv) }, await crypto.subtle.importKey("raw", bytes(key), { name: "AES-GCM" }, false, ["decrypt"]), bytes(f.data)); }
+    catch { throw new Nope("This list can't be opened with this password."); }
+    const snap = JSON.parse(new TextDecoder().decode(plain));
+    if (snap.v !== 1 || !Array.isArray(snap.songs)) throw new Error("This list looks damaged.");
+    return snap;
+  }
+  function toOwn(snap, title) {                                 // a shared list -> the shape of the Top 2000
+    const by = new Map();
+    for (const s of snap.songs) for (const [who, years] of s.v) for (const year of years) {
+      const k = who + "|" + year;
+      if (!by.has(k)) by.set(k, { who, year, tracks: [] });
+      by.get(k).tracks.push([s.a, s.t]);
+    }
+    return Engine.t2k.own({ name: title || snap.title || "My list", people: snap.people.map(({ name, initials, color }) => ({ name, initials, color })), lists: [...by.values()] });
+  }
+  async function testList() {
+    if (!DEV) return null;
+    const r = await fetch("data/own-test.json");
+    if (!r.ok) return null;
+    const f = await r.json();
+    return Engine.t2k.own({ ...f, people: Engine.people(f.people) });
+  }
+  // The list to start with: the one that was open last, if it's remembered.
+  async function first() {
+    const v = store.all(), x = v.lists.find((o) => o.id === v.cur);
+    try {
+      if (!x) { const t = await testList(); if (t) cur = { test: true }; return t; }
+      const list = toOwn(await open(x.id, x.key), x.title);
+      cur = x;
+      return list;
+    } catch (e) {
+      if (e instanceof Nope && x) store.drop(x.id);
+      console.warn("No own list: " + e.message);
+      return null;
+    }
+  }
+  async function switchTo(id) {
+    const x = store.all().lists.find((o) => o.id === id), msg = $("#listMsg");
+    msg.textContent = "Opening…";
+    try {
+      const list = id === "test" ? await testList() : toOwn(await open(x.id, x.key), x.title);
+      if (!list) throw new Error("The test list isn't there.");
+      store.setCur(id === "test" ? null : id);
+      cur = id === "test" ? { test: true } : x;
+      msg.textContent = "";
+      $("#settings").close();
+      hooks.replace(list);
+    } catch (e) {
+      if (e instanceof Nope) { store.drop(id); drawLists(); }
+      msg.textContent = e instanceof Nope ? "That list is gone, or got a new password. It's forgotten here." : e.message;
+    }
+  }
+  function drawLists() {
+    const all = store.all().lists, known = all.some((x) => x.id === cur?.id), name = (x) => esc(x.title || "List");
+    const li = (id, title, on, tail) => `<li${on ? ' class="on"' : ""}><button type="button" class="pickl" data-open="${esc(id)}"${on ? " disabled" : ""}><span>${title}</span>${on ? "<small>Open now</small>" : ""}</button>${tail}</li>`;
+    $("#lists").innerHTML = (all.map((x) => li(x.id, name(x), x.id === cur?.id, `<button type="button" class="x" data-drop="${esc(x.id)}" aria-label="Forget ${name(x)} on this device" title="Forget on this device"></button>`)).join("")
+      + (cur?.id && !known ? li(cur.id, name(cur), true, `<button type="button" class="small" data-keep>Remember</button>`) : "")
+      + (DEV ? li("test", "Test list", Boolean(cur?.test), "") : "")) || `<li class="none">No lists yet. Open one with its password.</li>`;
+  }
+
+  // ---------------------------------------------------------------- Spotify
+  // Linked with the Client ID of your own Spotify app (PKCE, no secret), or an access token that lasts an hour. Asks
+  // every 10 seconds what's playing, only while the page is visible.
+  const sp = { get: () => read(SP_STORE) || {}, set: (v) => write(SP_STORE, v) };
+  const linked = () => Boolean(sp.get().access);
+  const now = { track: null, hit: {}, err: "", timer: 0, wait: 0, asking: false };
+  // The app's own address, which is registered already. The app (js/engine.js) sees state=t2k and sends you on to this
+  // page. Spotify doesn't accept "localhost", so DEV goes by 127.0.0.1 and comes back. KEEP IN STEP with engine.js.
+  const redirect = () => (location.origin + location.pathname.replace(/[^/]*$/, "")).replace("//localhost", "//127.0.0.1");
+  const url64 = (buf) => b64(new Uint8Array(buf)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  async function login(clientId) {
+    const verifier = url64(crypto.getRandomValues(new Uint8Array(48)));
+    const challenge = url64(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+    write(SP_VERIFIER, { verifier, clientId, view: location.search });
+    location.href = "https://accounts.spotify.com/authorize?" + new URLSearchParams({
+      client_id: clientId, response_type: "code", redirect_uri: redirect(), state: location.hostname === "localhost" ? "t2k-localhost" : "t2k",
+      code_challenge_method: "S256", code_challenge: challenge, scope: SP_SCOPE,
+    });
+  }
+  async function token(params, clientId) {
+    const r = await fetch("https://accounts.spotify.com/api/token", { method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: clientId, ...params }) });
+    const t = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(t.error_description || t.error || `Spotify ${r.status}`);
+    sp.set({ clientId, access: t.access_token, refresh: t.refresh_token || sp.get().refresh || null, until: Date.now() + ((t.expires_in || 3600) - 60) * 1000 });
+  }
+  // Back from Spotify's login. The address is put right at once, before t2klist.js reads it.
+  const back = (() => {
+    const q = new URLSearchParams(location.search);
+    if (!/^t2k(-localhost)?$/.test(q.get("state") || "")) return null;
+    const saved = read(SP_VERIFIER) || {};
+    write(SP_VERIFIER, null);
+    history.replaceState(null, "", location.pathname + (saved.view || ""));
+    return { code: q.get("code"), err: q.get("error"), saved };
+  })();
+  async function finish() {
+    if (!back) return;
+    try {
+      if (back.err || !back.code) throw new Error(back.err === "access_denied" ? "you said no on Spotify" : back.err || "no code came back");
+      await token({ grant_type: "authorization_code", code: back.code, redirect_uri: redirect(), code_verifier: back.saved.verifier || "" }, back.saved.clientId || "");
+      hooks.say("Spotify is linked", "The song you're listening to shows up at the bottom.");
+    } catch (e) { now.err = `Linking Spotify failed: ${e.message}`; openSettings(); }
+  }
+  async function access() {
+    const c = sp.get();
+    if (!c.access || !c.until || Date.now() <= c.until) return c.access || null;
+    if (!c.refresh) { now.err = "The pasted token has expired. Link again."; sp.set({ clientId: c.clientId }); return null; }
+    try { await token({ grant_type: "refresh_token", refresh_token: c.refresh }, c.clientId); return sp.get().access; }
+    catch (e) {
+      if (e instanceof TypeError) return null;                  // offline for a moment: still linked
+      now.err = "Spotify logged you out. Link again."; sp.set({ clientId: c.clientId }); return null;
+    }
+  }
+  const plain = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+[-–]\s+.*$/, "").replace(/[([].*?[)\]]/g, " ").replace(/\b(feat|ft|featuring)\b.*$/, "")
+    .replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
+  function rematch() {                                          // the song that's playing, in both lists: { t2k: id, own: id }
+    now.hit = {};
+    const tr = now.track, t = plain(tr?.t), as = (tr?.as || []).map(plain).filter(Boolean);
+    if (t) {
+      const { t2k, own } = hooks.lists(), okay = (a) => { const x = plain(a); return x && as.some((y) => x === y || x.includes(y) || y.includes(x)); };
+      const best = (T) => T.songs.filter((s) => s && plain(s.t) === t && okay(s.a)).sort((a, b) => (a.p.at(-1) || 1e5) - (b.p.at(-1) || 1e5))[0];   // twice in the list: the one that's in it now
+      const a = best(t2k), b = own && (best(own) || (a && own.songs.find((s) => s.real?.id === a.id)));
+      if (a || b?.real) now.hit.t2k = (a || b.real).id;
+      if (b) now.hit.own = b.id;
+    }
+    show();
+  }
+  async function poll() {
+    if (!hooks || document.hidden || !linked() || now.asking || Date.now() < now.wait) return;
+    now.asking = true;
+    try {
+      const key = await access();
+      if (!key) return show();
+      let r;
+      try { r = await fetch("https://api.spotify.com/v1/me/player/currently-playing?additional_types=track", { headers: { Authorization: "Bearer " + key } }); }
+      catch { return; }                                         // offline for a moment: next time
+      if (r.status === 401) { const c = sp.get(); sp.set({ ...c, until: 1 }); return; }      // next time: a new token, or "expired"
+      if (r.status === 403) { now.err = "Spotify refused. Is your account added to the Spotify app (Dashboard → User Management)?"; return show(); }
+      if (r.status === 429) { now.wait = Date.now() + 1000 * (parseInt(r.headers.get("Retry-After") || "30", 10) || 30); return; }
+      if (!r.ok || !linked()) return;                           // (unlinked while we were asking)
+      now.err = "";
+      const d = r.status === 204 ? null : await r.json().catch(() => null), it = d?.currently_playing_type === "track" ? d.item : null;
+      const old = now.track?.id;
+      now.track = it ? { id: it.id || it.uri, t: it.name, as: (it.artists || []).map((a) => a.name), img: it.album?.images?.at(-1)?.url || "", playing: Boolean(d.is_playing) } : null;
+      now.track?.id === old ? show() : rematch();
+    } finally { now.asking = false; }
+  }
+  // The pill at the bottom: what's playing and where it stands, first in the list you're looking at.
+  let go = null;                                                // where a tap leads: [list, song]
+  function show() {
+    if (!hooks) return;
+    const tr = now.track, b = $("#np");
+    $("#gear").classList.toggle("warn", Boolean(now.err));
+    if ($("#settings").open) drawSpotify();
+    b.hidden = !tr || !linked();
+    if (b.hidden) return;
+    const lists = hooks.lists(), here = hooks.kind(), year = hooks.year();
+    const spots = [here, here === "own" ? "t2k" : "own"].filter((k) => now.hit[k] != null && lists[k]).map((k) => {
+      const T = lists[k], y = T.years.includes(year) ? year : T.years.at(-1), p = T.songs[now.hit[k]].p[T.years.indexOf(y)], name = k === "t2k" ? "Top 2000" : T.name;
+      return { k, p, text: p ? `#${p.toLocaleString("en-GB")} in ${name}` : `${name}, not in ${y}` };
+    });
+    const at = spots.find((s) => s.p) || spots[0];
+    go = at ? [at.k, now.hit[at.k]] : null;
+    const html = `${/^https:\/\//.test(tr.img) ? `<img src="${esc(tr.img)}" alt="" width="40" height="40">` : ""}<span><b>${esc(tr.t)}</b><small>${at ? esc(at.text) : "Not in your lists"}</small></span>`;
+    if (b.dataset.html !== html) { b.innerHTML = html; b.dataset.html = html; }
+    b.classList.toggle("paused", !tr.playing);
+    b.setAttribute("aria-label", `${tr.playing ? "Playing now" : "Paused"} on Spotify: ${tr.t} by ${tr.as.join(", ")}. ${at ? at.text + ": go there" : "Not in your lists"}`);
+    b.title = `${tr.t} · ${tr.as.join(", ")}`;
+  }
+  function beat() { clearInterval(now.timer); now.timer = linked() ? setInterval(poll, 10000) : 0; poll(); }
+  function drawSpotify() {
+    const on = linked(), tr = now.track, key = $("#spKey");
+    const html = on
+      ? `<p><b>Linked.</b> ${tr ? `${tr.playing ? "Playing now" : "Paused"}: ${esc(tr.t)} · ${esc(tr.as.join(", "))}` : "Nothing is playing now."}</p>`
+      : `<p>See where the song you're listening to stands.</p>
+        <ol><li>Make an app on <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com</a> (Web API).</li>
+        <li>Add this to its Redirect URIs: <code>${esc(redirect())}</code></li><li>Paste its Client ID here.</li></ol>`;
+    if ($("#spText").dataset.html !== html) { $("#spText").innerHTML = html; $("#spText").dataset.html = html; }
+    $("#spForm").hidden = on; $("#spOff").hidden = !on;
+    if (now.err || on) $("#spMsg").textContent = now.err;
+  }
+
+  // ---------------------------------------------------------------- the settings
+  function openSettings() {
+    $("#spMsg").textContent = "";
+    drawLists(); drawSpotify();
+    if (!linked()) $("#spKey").value = sp.get().clientId || read("ss-settings")?.spotify_client_id || "";
+    $("#listMsg").textContent = ""; $("#addForm").hidden = true; $("#addBtn").hidden = false;
+    if (!$("#settings").open) $("#settings").showModal();
+  }
+  function wire() {
+    const dlg = $("#settings");
+    $("#gear").addEventListener("click", openSettings);
+    dlg.addEventListener("click", (e) => {
+      if (e.target === dlg || e.target.closest("#closeSet")) return dlg.close();        // beside it, or the cross
+      const t = e.target.closest("[data-open],[data-drop],[data-keep]");
+      if (!t) return;
+      if (t.dataset.open) return switchTo(t.dataset.open);
+      if ("keep" in t.dataset) { store.add(cur); return drawLists(); }
+      const x = store.all().lists.find((o) => o.id === t.dataset.drop);
+      if (x && confirm(`Forget “${x.title || "this list"}” on this device? You'll need its password again.`)) { store.drop(x.id); drawLists(); }
+    });
+    dlg.addEventListener("close", () => { $("#pw").value = ""; });
+    $("#addBtn").addEventListener("click", () => { $("#addBtn").hidden = true; $("#addForm").hidden = false; $("#pw").focus(); });
+    $("#addForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const b = $("#addForm button"), msg = $("#listMsg");
+      if (!$("#pw").value.trim()) return;
+      b.disabled = true; msg.textContent = "Opening…";
+      try {
+        const { id, key } = await shareKey($("#pw").value), snap = await open(id, key);
+        const title = store.all().lists.find((x) => x.id === id)?.title || snap.title || "", list = toOwn(snap, title);
+        cur = { id, key, title };
+        $("#remember").checked ? store.add(cur) : store.setCur(null);
+        msg.textContent = "";
+        dlg.close();
+        hooks.replace(list);
+      } catch (err) { msg.textContent = err.message; }
+      b.disabled = false;
+    });
+    $("#spForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const v = $("#spKey").value.trim(), msg = $("#spMsg");
+      msg.textContent = ""; now.err = "";
+      if (/^[0-9a-f]{32}$/i.test(v)) { try { await login(v); } catch (err) { msg.textContent = err.message; } return; }
+      if (v.length <= 60 || /\s/.test(v)) return (msg.textContent = "Paste a Client ID (32 letters and digits).");
+      const r = await fetch("https://api.spotify.com/v1/me/player/currently-playing", { headers: { Authorization: "Bearer " + v } }).catch(() => null);   // an access token: check it first
+      if (!r) return (msg.textContent = "Can't reach Spotify. Are you online?");
+      if (!r.ok) return (msg.textContent = r.status === 403 ? `This token may not read what's playing (it needs ${SP_SCOPE}).` : "Spotify doesn't accept this token.");
+      sp.set({ access: v, refresh: null, until: Date.now() + 55 * 60 * 1000 });
+      $("#spKey").value = "";
+      drawSpotify(); beat();
+    });
+    $("#spOff").addEventListener("click", () => {
+      write(SP_STORE, null); write(SP_VERIFIER, null);
+      now.track = null; now.hit = {}; now.err = "";
+      clearInterval(now.timer);
+      $("#spMsg").textContent = "";
+      show(); drawSpotify();
+    });
+    $("#np").addEventListener("click", () => (go ? hooks.open(...go) : hooks.say(esc(now.track.t), `${esc(now.track.as.join(", "))}. Not in your lists.`)));
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
+  }
+  // h: { kind(), year(), lists() -> { t2k, own }, replace(list), open(kind, song), say(name, text) }
+  async function start(h) {
+    hooks = h;
+    wire();
+    await finish();
+    beat();
+  }
+  return { first, start, rematch: () => hooks && rematch(), drawn: show };
+})();

@@ -1016,6 +1016,13 @@
     // A login started on the Friends2000 share page (it uses this page's Redirect URI, which is already registered
     // in the Spotify app): hand it over to share/, which finishes it.
     if (u.searchParams.get("state") === "f2k") { location.replace("share/" + u.search); return; }
+    // The same for top2000.html (js/t2klink.js); DEV on localhost comes back by way of 127.0.0.1.
+    if (/^t2k(-localhost)?$/.test(u.searchParams.get("state") || "")) {
+      const to = new URL("top2000.html" + u.search, u);
+      if (u.searchParams.get("state") === "t2k-localhost" && to.hostname === "127.0.0.1") to.hostname = "localhost";
+      location.replace(to);
+      return;
+    }
     history.replaceState(null, "", u.pathname);
     if (err) fail(`Spotify login was cancelled (${err}).`);
     await tokenRequest({

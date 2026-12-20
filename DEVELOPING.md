@@ -118,9 +118,13 @@ The redesign and its fixes are built next to the live app, not in it:
 - **Live button** (top2000.html) only shows during the broadcast. On localhost:8766 it's pretended to be 28 Dec 14:30;
   `?now=2026-12-30T08:15` = another moment, `?now=real` = the real time. Anywhere else it's always the real time.
 - **Two lists** (top2000.html): tabs at the bottom or swiping; `?list=own` is your own list, made by `Engine.t2k.own()` in
-  the same shape as the Top 2000 (most votes first; the edition of a year counts all votes up to that year). For now it
-  reads `data/own-test.json`, only on localhost:8766: `{ name, people: [names], lists: [{ who, year, tracks: [[artist, title], ...] }] }`, with the
+  the same shape as the Top 2000 (most votes first; the edition of a year counts all votes up to that year). It
+  opens the encrypted lists of share/ (js/t2klink.js, same localStorage as the share page, so switching there = switching here).
+  With none remembered it reads `data/own-test.json`, only on localhost:8766: `{ name, people: [names], lists: [{ who, year, tracks: [[artist, title], ...] }] }`, with the
   names of voters in it. **Never commit that file** (the repo is public; it's in .git/info/exclude). Without it there are no tabs.
+- **Spotify on top2000.html** (js/t2klink.js): the share page's link and storage, login with `state=t2k` through the app's
+  address (js/engine.js hands it over). On DEV the Redirect URI is `http://127.0.0.1:8766/`: Spotify refuses "localhost".
+  The song that's playing is a pill at the bottom with its position; tap = go there. Test only with a mocked fetch.
 - **Release**: merge `dev` into `main`, run the smoke test, then step 4 above.
 
 ### Conventions on the pages

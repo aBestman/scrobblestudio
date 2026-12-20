@@ -18,8 +18,8 @@
   <div class="bar glass" id="bar">
     <button type="button" class="pick" id="year" aria-haspopup="listbox" aria-expanded="false" aria-controls="menu"><span>Edition</span> <b></b></button>
     <button type="button" class="pick" id="cmp" aria-haspopup="listbox" aria-expanded="false" aria-controls="menu"><span><i>Change </i>since</span> <b></b></button>
-    <button type="button" class="names" id="names" aria-pressed="false" aria-label="Show label names" title="Show label names">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12.2V5a1.5 1.5 0 0 1 1.5-1.5h7.2l8 8a1.8 1.8 0 0 1 0 2.5l-6.2 6.2a1.8 1.8 0 0 1-2.5 0zM8 8h.01"/></svg></button>
+    <button type="button" class="names" id="gear" aria-haspopup="dialog" aria-label="Settings" title="Settings: lists and Spotify">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
     <div class="search" id="search">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5 20 20"/></svg>
       <input type="search" id="q" placeholder="Search all editions" aria-label="Search artists and songs in all editions" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"
@@ -52,6 +52,8 @@
     <button type="button" role="tab" data-list="own" aria-selected="false" aria-controls="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 19.5a6.5 6.5 0 0 1 13 0M15.5 4.8a3.5 3.5 0 0 1 0 6.4M18 14a6.5 6.5 0 0 1 3.5 5.5"/></svg><span id="ownName"></span></button>
   </div>
   <div class="float">
+  <!-- What you're listening to on Spotify (js/t2klink.js); tap: the song in the list. -->
+  <button type="button" class="np glass" id="np" hidden></button>
   <button type="button" class="top glass" id="top" aria-label="Back to the top" title="Back to the top" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></button>
   <button type="button" class="live" id="live" title="To the hour that's on air now" hidden><i></i>Live</button>
@@ -60,6 +62,30 @@
   <div class="veil" id="veil" hidden></div>
   <div class="menu glass" id="menu" role="listbox" hidden></div>
   <div class="tip glass" id="tip" role="status" hidden></div>
+
+  <!-- Settings (js/t2klink.js): your own lists and Spotify. -->
+  <dialog class="settings" id="settings" aria-labelledby="setTitle">
+    <div class="sheet">
+      <header><h2 id="setTitle">Settings</h2><button type="button" class="x" id="closeSet" aria-label="Close"></button></header>
+      <h3>Lists</h3>
+      <ul id="lists"></ul>
+      <button type="button" class="small" id="addBtn">Open another list</button>
+      <form id="addForm" hidden>
+        <input type="password" id="pw" placeholder="Password of the list" aria-label="Password of the list" autocomplete="current-password" autocapitalize="off" spellcheck="false">
+        <button type="submit" class="do">Open</button>
+        <label><input type="checkbox" id="remember" checked> Remember on this device</label>
+      </form>
+      <p class="msg" id="listMsg" role="status"></p>
+      <h3>Spotify</h3>
+      <div id="spText"></div>
+      <form id="spForm">
+        <input type="text" id="spKey" placeholder="Client ID" aria-label="Client ID" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button type="submit" class="do">Link</button>
+      </form>
+      <button type="button" class="small" id="spOff" hidden>Unlink</button>
+      <p class="msg" id="spMsg" role="status"></p>
+    </div>
+  </dialog>
 
   <!-- The bending at the edge of the bar; the picture is made to the bar's size in t2klist.js (Chrome only). -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -74,6 +100,7 @@
   <script src="js/engine.js?v=85"></script>
   <script src="js/engine-top2000.js?v=85"></script>
   <script src="js/engine-friends.js?v=85"></script>
+  <script src="js/t2klink.js?v=85"></script>
   <script src="js/t2klist.js?v=85"></script>
 </body>
 </html>

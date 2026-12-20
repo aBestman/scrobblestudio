@@ -367,9 +367,12 @@
       return list.map((s) => s.id);
     });
     const size = Math.max(...byYear.map((l) => l.length));
-    // voters: Top 2000 song id -> [{ name, initials, color, years }], over all lists; most votes first.
-    const voters = new Map(songs.filter((s) => s.real).map((s) => [s.real.id, people.filter((p) => s.by.has(p.name))
-      .map((p) => ({ ...p, years: s.by.get(p.name).sort((a, b) => a - b) })).sort((a, b) => b.years.length - a.years.length)]));
+    // Per song who voted: [{ name, initials, color, years }], over all lists; most votes first. voters: the same by Top 2000 song id.
+    for (const s of songs) {
+      s.by = people.filter((p) => s.by.has(p.name)).map((p) => ({ ...p, years: s.by.get(p.name).sort((a, b) => a - b) }))
+        .sort((a, b) => b.years.length - a.years.length);
+    }
+    const voters = new Map(songs.filter((s) => s.real).map((s) => [s.real.id, s.by]));
     return { name, size, jump: Math.round(size / 8), years, songs, byYear, voters, hours: {} };
   }
 

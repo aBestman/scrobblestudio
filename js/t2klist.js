@@ -56,8 +56,8 @@
     if (later) for (i = yi + 1; !s.p[i]; ) i++;
     return { i, later, year: T.years[i], pos: s.p[i] };
   }
-  // Top 2000: who of your own list voted for this song, as circles with the number of votes each gave it. Shown with the chart; the colour of the row says there are any.
-  const votersOf = (id) => (kind === "t2k" && kept.own?.T.voters.get(id)) || null;
+  // Who of your own list voted for this song, as circles with the number of votes each gave it. Shown with the chart; in the Top 2000 the colour of the row says there are any.
+  const votersOf = (id) => (kind === "own" ? T.songs[id].by : kept.own?.T.voters.get(id)) || null;
   const circles = (id) => {
     const v = votersOf(id);
     return v ? `<button type="button" class="dots" data-voters aria-label="${esc("Votes from " + names(v))}">${v.map((p) => `<span class="dot" style="--c:${p.color}">${esc(p.initials)}<sup>${p.years.length}</sup></span>`).join("")}</button>` : "";
@@ -77,7 +77,7 @@
   };
   function absent(id, yi) {
     const s = T.songs[id], e = elsewhere(s, yi);
-    return `<li class="song absent${votersOf(id) ? " voted" : ""}" data-id="${id}"><span class="pos">–</span>
+    return `<li class="song absent${kind === "t2k" && votersOf(id) ? " voted" : ""}" data-id="${id}"><span class="pos">–</span>
       <div class="what"><h2><button type="button" class="open" aria-expanded="false">${esc(s.t)}</button></h2><p><span class="who">${esc(s.a)}</span>${s.y ? ` <span class="rel">${s.y}</span>` : ""}</p>
       <div class="note"><b>${e.later ? `Not yet in the ${T.years[yi]} list` : `No longer in the ${T.years[yi]} list`}</b>
         <button type="button" class="go" data-go="${e.year}">${e.later ? "First" : "Last"} in ${e.year} at #${fmt(e.pos)}</button></div></div></li>`;
@@ -88,7 +88,7 @@
     const said = ci === yi - 1 ? [c.type] : [];
     const nl = there(s, yi), m = moved(s, yi, ci);
     const labels = Engine.t2k.labels(s, yi, T).filter((k) => LABEL[k] && !said.includes(k));
-    return `<li class="song${s.p[yi] ? "" : " out"}${votersOf(id) ? " voted" : ""}" data-id="${id}"><span class="pos">${s.p[yi] || s.p[ci]}${nl ? `<button type="button" class="nl" data-top="${nl.id}" tabindex="-1" title="#${fmt(nl.pos)} in the Top 2000 of ${nl.year}" aria-label="Number ${nl.pos} in the Top 2000 of ${nl.year}: go there">${fmt(nl.pos)}</button>` : ""}</span>
+    return `<li class="song${s.p[yi] ? "" : " out"}${kind === "t2k" && votersOf(id) ? " voted" : ""}" data-id="${id}"><span class="pos">${s.p[yi] || s.p[ci]}${nl ? `<button type="button" class="nl" data-top="${nl.id}" tabindex="-1" title="#${fmt(nl.pos)} in the Top 2000 of ${nl.year}" aria-label="Number ${nl.pos} in the Top 2000 of ${nl.year}: go there">${fmt(nl.pos)}</button>` : ""}</span>
       <div class="what"><h2><button type="button" class="open" aria-expanded="false">${esc(s.t)}</button></h2><p><span class="who">${esc(s.a)}</span>${s.y ? ` <span class="rel">${s.y}</span>` : ""}</p>${labels.length
         ? `<div class="labels">${labels.map((k) => `<button type="button" class="label" data-label="${k}" title="${LABEL[k][0]}">${NUM[k] ? `<span class="num" aria-hidden="true">${NUM[k]}</span>` : ""}${icon(LABEL[k][2])}<span class="name">${LABEL[k][0]}</span></button>`).join("")}</div>` : ""}</div>
       ${m ? `<span class="chgs">${c.html}${m}</span>` : c.html}</li>`;

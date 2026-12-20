@@ -126,7 +126,9 @@ The redesign and its fixes are built next to the live app, not in it:
   secret). Spotify allows the app's owner (needs Premium) + 5 people, added in the Dashboard under User Management; others can log
   in but get a 403, and the page tells them. Or with their own Client ID. The share page's storage, login with `state=t2k` through the app's
   address (js/engine.js hands it over). On DEV the Redirect URI is `http://127.0.0.1:8766/`: Spotify refuses "localhost".
-  The song that's playing is a pill at the bottom with its position; tap = go there. Test only with a mocked fetch.
+  The play button in an opened song looks the song
+  up (remembered in `t2k-spotify-tracks`) and plays it on the open Spotify app: needs Premium and two more scopes, which logins of before don't have
+  ("Connect again"). The song that's playing is a pill at the bottom with its position; tap = go there. Test only with a mocked fetch.
 - **Release**: merge `dev` into `main`, run the smoke test, then step 4 above.
 
 ### Conventions on the pages

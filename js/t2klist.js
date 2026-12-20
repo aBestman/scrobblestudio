@@ -159,6 +159,7 @@
     const keys = Engine.t2k.who(s.a), names = Engine.t2k.artists(T);
     if (keys.some((k) => k !== artist)) li.querySelector(".who").innerHTML = keys.map((k) => (k === artist ? `<span>${esc(names.get(k).name)}</span>`
       : `<button type="button" class="bubble" data-artist="${esc(k)}">${esc(keys.length > 1 ? names.get(k).name : s.a)}</button>`)).join(" ");
+    li.querySelector(".who").insertAdjacentHTML("afterbegin", `<button type="button" class="play" data-play aria-label="Play ${esc(s.t)} on Spotify" title="Play on Spotify"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10l8-5z"/></svg></button>`);
     more.offsetHeight;                                          // so that it unfolds instead of popping open
     li.classList.add("on");
     li.querySelector(".nl")?.removeAttribute("tabindex");
@@ -180,6 +181,8 @@
     if (nl) return jump(Number(nl.dataset.top), nl.closest(".song"));
     const v = e.target.closest("[data-voter]");
     if (v) return showVoter(v.dataset.voter, v.closest(".song"));
+    const play = e.target.closest("[data-play]");
+    if (play) return T2kLink.play(T.songs[play.closest(".song").dataset.id], play);
     const who = e.target.closest("[data-artist]");
     if (who) return openArtist(who.dataset.artist, who.closest(".song"));
     const b = e.target.closest(".open");
@@ -279,9 +282,18 @@
     });
   }
   // A step you can go back from. The way back leads to the same place in the list, with the same song open.
+  // The first row that fits, block by block: measuring all 2,000 rows makes the browser lay out everything it skipped.
+  function firstRow(fits) {
+    for (const block of $("#songs").children) {
+      if (!fits(block.getBoundingClientRect())) continue;
+      const li = [...block.querySelectorAll(".song")].find((x) => fits(x.getBoundingClientRect()));
+      if (li) return li;
+    }
+    return null;
+  }
   function place(li) {                                          // where you are: the first song in view, and the one that's open
     const line = $("#bar").getBoundingClientRect().bottom;
-    li = li || (scrollY > 0 ? [...rows()].find((r) => r.getBoundingClientRect().bottom > line) : null);
+    li = li || (scrollY > 0 ? firstRow((r) => r.bottom > line) : null);
     return { open: opened, id: li ? Number(li.dataset.id) : null, top: li ? li.getBoundingClientRect().top : 0 };
   }
   function putBack(p) {
@@ -548,14 +560,43 @@
     if (usual || (since !== null && since >= y)) since = before(y);
   }
   function goTo(id, y = year) {                                 // a song in the whole list of an edition, opened
+    const from = filter || artist ? null : place();
     leave();
     if (y !== year) setYear(y);
     filter = null; artist = null; opened = id;
     draw();
-    reach(id);
+    glide(id, from);
   }
+  // The way to a song: a quick scroll through the list. Far away: only the first and the last few screens of it, with a cut
+  // at full speed, so it never takes longer and never draws all 2,000 rows. `from`: the place you were at, or null when
+  // you come from another view (then only the arrival). Touching, scrolling or typing stops it.
+  let gliding = 0;
+  const calm = () => document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  for (const t of ["pointerdown", "wheel", "keydown"]) addEventListener(t, () => gliding++, { passive: true, capture: true });
+  function glide(id, from) {
+    if (calm()) return reach(id);
+    const li = $(`.song[data-id="${id}"]`), was = from?.id != null && $(`.song[data-id="${from.id}"]`), run = ++gliding;
+    was ? scrollBy(0, was.getBoundingClientRect().top - from.top) : scrollTo(0, 0);
+    const top = under(), gap = () => li.getBoundingClientRect().top - top, far = innerHeight * 6;
+    const d = gap(), way = Math.sign(d), cut = from && Math.abs(d) > 2 * far, span = Math.min(Math.abs(d), from ? 2 * far : far);
+    if (span < 2) return reach(id);
+    if (!from) scrollBy(0, d - way * span);
+    const ms = from ? 320 + 430 * (span / (2 * far)) : 450;
+    const ease = from ? (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2) : (t) => 1 - (1 - t) ** 3;
+    let begin = null, done = 0;
+    const step = (now) => {
+      if (run !== gliding || !li.isConnected) return;
+      const t = Math.min(1, (now - (begin ??= now)) / ms), e = ease(t);
+      if (t === 1) return reach(id);
+      if (cut && e < 0.5) { scrollBy(0, way * span * e - done); done = way * span * e; }
+      else scrollBy(0, gap() - way * span * (1 - e));
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  const under = () => $("#bar").getBoundingClientRect().bottom + (document.body.classList.contains("timed") ? 62 : 14);
   function reach(id) {                                          // scroll to a song, just under the bar
-    const li = $(`.song[data-id="${id}"]`), top = $("#bar").getBoundingClientRect().bottom + (document.body.classList.contains("timed") ? 62 : 14);
+    const li = $(`.song[data-id="${id}"]`), top = under();
     scrollBy(0, li.getBoundingClientRect().top - top);
     hold(li, li.getBoundingClientRect().top > top + 2 ? li.getBoundingClientRect().top : top);
   }
@@ -672,7 +713,7 @@
     $("#tip").innerHTML = `<b>${name}</b> ${text}`;
     $("#tip").hidden = false;
     clearTimeout(tipTimer);
-    tipTimer = setTimeout(() => ($("#tip").hidden = true), 3500);
+    tipTimer = setTimeout(() => ($("#tip").hidden = true), /<a /.test(text) ? 8000 : 3500);
   }
   $("#songs").addEventListener("click", (e) => {
     const b = e.target.closest("[data-label]");
@@ -750,7 +791,7 @@
     const li = k === kind && opened === id && $(`.song.on[data-id="${id}"]`);
     if (li) {                                                   // open already: closes again, or back to it when it's off screen
       const r = li.getBoundingClientRect();
-      if (r.bottom < $("#bar").getBoundingClientRect().bottom || r.top > innerHeight - 80) return reach(id);
+      if (r.bottom < $("#bar").getBoundingClientRect().bottom || r.top > innerHeight - 80) return glide(id, place());
       opened = null;
       return fold(li);
     }
@@ -770,7 +811,7 @@
       filter = null; artist = null; opened = to.id;
     } else history.replaceState({}, "");
     draw(); mark();
-    to ? reach(to.id) : putBack(kept[k].place);
+    to && calm() ? reach(to.id) : putBack(kept[k].place);      // to a song: slide() scrolls there
   }
   // The old list slides out, the new one in. `from`: how far your finger already moved it.
   async function slide(k, from = 0, to = null) {
@@ -790,6 +831,7 @@
     page.style.translate = "";
     try { await last.finished; } catch {}
     busy = false;
+    if (to) glide(to.id, place());
   }
   function jump(id, li) {                                       // from your own list to the same song in the Top 2000; back leads back here
     if (busy) return;

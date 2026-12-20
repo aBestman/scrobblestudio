@@ -5,6 +5,7 @@
 window.T2kLink = (() => {
   const STORE = "friends2000-share";                            // { cur, lists: [{ id, key, title }] }: derived keys, never passwords
   const SP_STORE = "friends2000-spotify", SP_VERIFIER = "friends2000-sp-verifier", SP_SCOPE = "user-read-currently-playing";
+  const SP_PLAY = "user-read-playback-state user-modify-playback-state";        // only asked for here: the share page never plays
   const DEV = location.hostname === "localhost" && location.port === "8766";      // only there: the test list (see DEVELOPING.md)
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -112,7 +113,7 @@ window.T2kLink = (() => {
   const sp = { get: () => read(SP_STORE) || {}, set: (v) => write(SP_STORE, v) };
   const linked = () => Boolean(sp.get().access);
   const shared = () => sp.get().clientId === CLIENT;
-  const now = { track: null, hit: {}, err: "", timer: 0, wait: 0, asking: false, guest: null };      // guest: on the list? null = not known yet
+  const now = { track: null, hit: {}, err: "", timer: 0, wait: 0, asking: false, guest: null, again: false };      // guest: on the list? null = not known yet
   // The app's own address, which is registered already. The app (js/engine.js) sees state=t2k and sends you on to this
   // page. Spotify doesn't accept "localhost", so DEV goes by 127.0.0.1 and comes back. KEEP IN STEP with engine.js.
   const redirect = () => (location.origin + location.pathname.replace(/[^/]*$/, "")).replace("//localhost", "//127.0.0.1");
@@ -123,7 +124,7 @@ window.T2kLink = (() => {
     write(SP_VERIFIER, { verifier, clientId, view: location.search });
     location.href = "https://accounts.spotify.com/authorize?" + new URLSearchParams({
       client_id: clientId, response_type: "code", redirect_uri: redirect(), state: location.hostname === "localhost" ? "t2k-localhost" : "t2k",
-      code_challenge_method: "S256", code_challenge: challenge, scope: SP_SCOPE,
+      code_challenge_method: "S256", code_challenge: challenge, scope: `${SP_SCOPE} ${SP_PLAY}`,
     });
   }
   async function token(params, clientId) {
@@ -147,7 +148,7 @@ window.T2kLink = (() => {
     try {
       if (back.err || !back.code) throw new Error(back.err === "access_denied" ? "you said no on Spotify" : back.err || "no code came back");
       await token({ grant_type: "authorization_code", code: back.code, redirect_uri: redirect(), code_verifier: back.saved.verifier || "" }, back.saved.clientId || "");
-      now.guest = null;
+      now.guest = null; now.again = false;
       await poll();
       if (now.guest === false) return openSettings();           // it says why
       hooks.say("Spotify is connected", `${now.guest && shared() ? "You're on the list. " : ""}The song you're listening to shows up at the bottom.`);
@@ -203,6 +204,58 @@ window.T2kLink = (() => {
       now.track?.id === old ? show() : rematch();
     } finally { now.asking = false; }
   }
+  // Playing a song: on the Spotify app that's active, or else one that's open on this kind of device. Nothing open: a link.
+  // The lists have no Spotify links, so it's looked up the first time (remembered on this device).
+  const FOUND = "t2k-spotify-tracks", ODD = /\b(live|karaoke|remix|tribute|acoustic|instrumental|demo|cover|sped up|slowed)\b/i;
+  async function ask(path, opts = {}, retry = true) {
+    const key = await access();
+    if (!key) throw new Error("off");
+    const r = await fetch("https://api.spotify.com/v1/" + path, { ...opts, headers: { Authorization: "Bearer " + key } });
+    if (r.ok) return r.status === 204 ? null : r.json().catch(() => null);
+    const e = (await r.json().catch(() => ({}))).error || {}, text = `${e.reason || ""} ${e.message || ""}`;
+    if (/scope|permissions missing/i.test(text)) throw new Error("again");
+    if (r.status === 401 && retry) { sp.set({ ...sp.get(), until: 1 }); return ask(path, opts, false); }
+    if (/premium/i.test(text)) throw new Error("premium");
+    throw new Error(r.status === 404 ? "closed" : r.status === 429 ? "busy" : r.status === 403 && !/restriction/i.test(text) ? "guest" : "other");
+  }
+  async function look(s) {                                      // the song's Spotify address, or null
+    const k = `${plain(s.a)}|${plain(s.t)}`, all = read(FOUND) || {};
+    if (all[k]) return all[k];
+    const a = plain(s.a), t = plain(s.t);
+    for (const q of [`track:"${s.t.replace(/"/g, "")}" artist:"${s.a.replace(/"/g, "")}"`, `${s.t} ${s.a}`]) {
+      const items = (await ask("search?" + new URLSearchParams({ q, type: "track", limit: "10" })))?.tracks?.items || [];
+      const good = items.filter((x) => x && plain(x.name) === t && x.artists.some((y) => { const n = plain(y.name); return n && (a.includes(n) || n.includes(a)); }));
+      const hit = good.find((x) => ODD.test(s.t) || !ODD.test(`${x.name} ${x.album?.name || ""}`)) || good[0];
+      if (hit) { write(FOUND, { ...all, [k]: hit.uri }); return hit.uri; }
+    }
+    return null;
+  }
+  async function play(s, b) {
+    const page = (uri) => (uri ? `https://open.spotify.com/track/${uri.split(":").pop()}` : `https://open.spotify.com/search/${encodeURIComponent(`${s.t} ${s.a}`)}`);
+    const link = (uri) => `<a href="${esc(page(uri))}" target="_blank" rel="noopener">Open it in Spotify</a>`;
+    if (!linked()) return void window.open(page(), "_blank", "noopener");
+    if (b.disabled) return;
+    b.disabled = true;
+    let uri = null;
+    const name = esc(s.t);
+    try {
+      uri = await look(s);
+      if (!uri) return hooks.say(name, `Not found on Spotify. ${link()}`);
+      const go = (id) => ask("me/player/play" + (id ? `?device_id=${encodeURIComponent(id)}` : ""), { method: "PUT", body: JSON.stringify({ uris: [uri] }) });
+      try { await go(); } catch (e) {
+        if (e.message !== "closed") throw e;
+        const kind = matchMedia("(pointer: coarse)").matches ? "Smartphone" : "Computer";      // never a speaker you didn't choose
+        const d = ((await ask("me/player/devices"))?.devices || []).find((x) => x.type === kind && x.id && !x.is_restricted);
+        if (!d) throw e;
+        await go(d.id);
+      }
+      hooks.say(name, "Playing on Spotify.");
+      setTimeout(() => { now.wait = 0; poll(); }, 900);          // the pill, without waiting for the next round
+    } catch (e) {
+      if (e.message === "again") { now.again = true; return openSettings(); }
+      hooks.say(name, `${{ closed: "Spotify isn't open anywhere.", premium: "Playing from here needs Spotify Premium.", busy: "Spotify is busy, try again in a moment.", guest: "You're not on the Spotify list of this page." }[e.message] || "Spotify couldn't play it."} ${link(uri)}`);
+    } finally { b.disabled = false; }
+  }
   // The pill at the bottom: what's playing and its place in the list you're looking at, "#12". Not in that one: "– | #34 in the other".
   let go = null;                                                // where a tap leads: [list, song]
   function show() {
@@ -237,8 +290,9 @@ window.T2kLink = (() => {
         <li>Add this to its Redirect URIs: <code>${esc(redirect())}</code></li><li>Paste its Client ID here.</li></ol>`;
     if ($("#spText").dataset.html !== html) { $("#spText").innerHTML = html; $("#spText").dataset.html = html; }
     if (!$("#spSteps").innerHTML) $("#spSteps").innerHTML = own;
-    $("#spOn").hidden = $("#spOwn").hidden = on; $("#spOff").hidden = !on;
-    if (now.err || on) $("#spMsg").textContent = now.err;
+    $("#spOwn").hidden = on; $("#spOff").hidden = !on; $("#spOn").hidden = on && !now.again;
+    $("#spOn").textContent = on ? "Connect again" : "Connect Spotify";
+    if (now.err || on) $("#spMsg").textContent = now.err || (now.again ? "Playing songs needs one more permission from Spotify. Connect again to allow it." : "");
   }
 
   // ---------------------------------------------------------------- the settings
@@ -281,7 +335,7 @@ window.T2kLink = (() => {
       } catch (err) { msg.textContent = err.message; }
       b.disabled = false;
     });
-    $("#spOn").addEventListener("click", async () => { now.err = ""; try { await login(CLIENT); } catch (err) { $("#spMsg").textContent = err.message; } });
+    $("#spOn").addEventListener("click", async () => { now.err = ""; try { await login((linked() && sp.get().clientId) || CLIENT); } catch (err) { $("#spMsg").textContent = err.message; } });
     $("#spForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const v = $("#spKey").value.trim(), msg = $("#spMsg");
@@ -297,7 +351,7 @@ window.T2kLink = (() => {
     });
     $("#spOff").addEventListener("click", () => {
       write(SP_STORE, null); write(SP_VERIFIER, null);
-      now.track = null; now.hit = {}; now.err = ""; now.guest = null; now.wait = 0;
+      now.track = null; now.hit = {}; now.err = ""; now.guest = null; now.again = false; now.wait = 0;
       clearInterval(now.timer);
       $("#spMsg").textContent = "";
       show(); drawSpotify();
@@ -312,5 +366,5 @@ window.T2kLink = (() => {
     await finish();
     beat();
   }
-  return { first, start, rematch: () => hooks && rematch(), drawn: show };
+  return { first, start, play, rematch: () => hooks && rematch(), drawn: show };
 })();

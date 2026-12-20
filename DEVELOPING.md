@@ -95,6 +95,23 @@ Bigger features can live in their own engine file, loaded after `engine.js`. It 
    everywhere. (`-Check` only checks.) Then commit and push; GitHub Pages is live after about a minute.
    On the phone: **Full reload**.
 
+### The DEV version (branch `dev`, from 2026-12-20)
+The redesign and its fixes are built next to the live app, not in it:
+- **Live** = branch `main`, the `web` folder. Keep it on `main`: publish-shares.ps1 and publish-votes.ps1 commit and
+  push whatever branch is checked out there. GitHub Pages builds from `main`. The tag `live-v85` is the way back.
+- **DEV** = branch `dev`, its own folder outside OneDrive (a git worktree). Run it on its own port, from any folder:
+  ```powershell
+  py -m http.server 8766 --bind 127.0.0.1 --directory C:\Users\adria\ScrobbleStudio-dev
+  ```
+  Open http://localhost:8766/ (share page: /share/?demo). Another port = its own browser storage, apart from live's.
+- Never put DEV under abestman.github.io (subfolder or second repo): that's the same origin as the live app, so it
+  would share its IndexedDB, localStorage and offline caches.
+- **Phone first**: design at 412 × 915, then widen. On the phone itself: USB debugging on, then on the PC
+  chrome://inspect/#devices → Port forwarding → 8766 → localhost:8766, and open http://localhost:8766 on the phone.
+- Urgent fixes go to `main` and are released there; then merge `main` into `dev`. No version bumps on `dev`.
+- Data on the device must stay readable for v85, or going back isn't possible.
+- **Release**: merge `dev` into `main`, run the smoke test, then step 4 above.
+
 ### Conventions on the pages
 - Top 2000 in text; the small **T2K chip** (`t2kChip(facts)` in app.js) on songs: "T2K #12" (in the latest edition),
   grey "T2K" (only in earlier ones). Tapping it opens the song on the Top 2000 page, everywhere.

@@ -2,7 +2,7 @@
 // The lists and the labels come from engine-top2000.js (Engine.t2k); your scrobbles aren't needed, so it opens fast.
 // Tap a song for its chart, then its artist for all the artist's songs in that edition.
 // Two lists in the same format, each with its own edition, search and place: the Top 2000 and your own (see "two lists").
-// Address: top2000.html?list=own&year=2025&since=2020&artist=queen (since=none: no changes shown); only=queen, song=12, released=1975, voter=Ab (initials) or label=record: what you searched; list=you or list=story: the other tabs (js/t2kyou.js). Nothing = newest edition, one before it.
+// Address: top2000.html?list=own&year=2025&since=2020&artist=queen (since=none: no changes shown); only=queen, song=12, released=1975, voter=Ab (initials) or label=record: what you searched; list=you or list=story: the other tabs (js/t2kyou.js). Nothing = Story if you have an own list.
 (() => {
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -446,7 +446,7 @@
     if (open) expand(open);
     document.title = `${a || f ? `${(f || { name }).name} in ${kind === "t2k" ? "the " : ""}${T.name}` : T.name} of ${year} · Scrobble Studio`;
     const u = new URL(location.href);
-    kind === "t2k" ? u.searchParams.delete("list") : u.searchParams.set("list", kind);
+    u.searchParams.set("list", kind);
     year === T.years.at(-1) ? u.searchParams.delete("year") : u.searchParams.set("year", year);
     since === before(year) ? u.searchParams.delete("since") : u.searchParams.set("since", since ?? "none");
     a ? u.searchParams.set("artist", artist) : u.searchParams.delete("artist");
@@ -803,7 +803,7 @@
   // Two more tabs aren't lists: "you" and "story" (js/t2kyou.js). `view` is the one on screen, or null; the list you came from
   // waits underneath, with its place in `kept`.
   let busy = false, view = null;
-  const ORDER = ["t2k", "own", "you", "story"], VIEWS = ["you", "story"], here = () => view || kind;
+  const ORDER = ["story", "t2k", "own", "you"], VIEWS = ["you", "story"], here = () => view || kind;
   const lists = () => (kind === "own" ? { t2k: kept.t2k.T, own: T } : { t2k: T, own: kept.own?.T });
   function look(v) {                                            // a tab that isn't a list on screen, or (null) back to the lists
     if (view && !v) T2kYou.hide();
@@ -955,7 +955,9 @@
   page.addEventListener("pointerup", release);
   page.addEventListener("pointercancel", release);
   // ---------------------------------------------------------------- start
-  const asked = () => { const k = new URLSearchParams(location.search).get("list"); return !tabs.hidden && VIEWS.includes(k) ? k : null; };
+  // The tab in the address. Without anything in it (you just opened the page) that's Story; the lists always say list=t2k or own.
+  const wanted = () => { const q = new URLSearchParams(location.search); q.delete("now"); return q.size ? q.get("list") : "story"; };
+  const asked = () => (!tabs.hidden && VIEWS.includes(wanted()) ? wanted() : null);
   function readAddress() {
     const q = new URLSearchParams(location.search), k = q.get("list") === "own" && !tabs.hidden ? "own" : "t2k";
     if (k !== kind) { keep(); take(k); mark(); }
@@ -968,24 +970,27 @@
     filter = p && votedBy(p.name).length ? { voter: p.name } : releasedIn(Number(q.get("released"))).length ? { released: Number(q.get("released")) } : LABEL[q.get("label")] ? { label: q.get("label") } : only ? { artist: only } : song !== null && T.songs[song] ? { song: Number(song) } : null;
   }
   (async () => {
+    const wait = ["own", ...VIEWS].includes(wanted());
+    if (VIEWS.includes(wanted())) document.body.classList.add("view");      // no list on screen while it loads
     await Engine.t2k.ready();
     T = Engine.t2k.data();
     if (!T) {
       $("#problem").textContent = "The Top 2000 lists didn't load. Check your connection and reload the page.";
       $("#problem").hidden = false; bar.hidden = true;
+      document.body.classList.remove("view");
       return;
     }
     history.scrollRestoration = "auto";
     simulate();
     year = T.years.at(-1); since = before(year);                // also when the address opens your own list
     // Your own list first, the Top 2000 shows who voted. On a slow connection it comes a moment later.
-    const own = T2kLink.first(), wait = /[?&]list=(own|you|story)\b/.test(location.search);
-    const list = await (wait ? own : Promise.race([own, new Promise((r) => setTimeout(r, 800))]));
+    const own = T2kLink.first();
+    const list = await Promise.race([own, new Promise((r) => setTimeout(r, wait ? 6000 : 800))]);
     if (list) offer(list);
     const v = asked();
     readAddress();
     draw();
-    if (v) { keep(); look(v); }
+    if (v) { keep(); look(v); } else document.body.classList.remove("view");
     T2kLink.start({ kind: () => kind, year: () => year, lists, replace, open: visit, say });
     if (!list) own.then((l) => l && replace(l, true));
   })();

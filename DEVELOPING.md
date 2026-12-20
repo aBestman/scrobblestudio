@@ -123,7 +123,7 @@ The redesign and its fixes are built next to the live app, not in it:
   With none remembered it reads `data/own-test.json`, only on localhost:8766: `{ name, people: [names], lists: [{ who, year, tracks: [[artist, title], ...] }] }`, with the
   names of voters in it. **Never commit that file** (the repo is public; it's in .git/info/exclude). Without it there are no tabs.
 - **You and Story** (js/t2kyou.js): two tabs about one voter of the own list. `facts()` works everything out once; `STATS` (panes) and `STORY`
-  (pages) only show it, so something new is one entry there. Who you are is kept on the device (`t2k-me`). Story plays its songs when Spotify
+  (pages) only show it, so something new is one entry there. The page opens on Story when nothing is in the address; the lists say `list=t2k` or `list=own`. Who you are is kept on the device (`t2k-me`). Story plays its songs when Spotify
   is linked (`t2k-story-sound` = "0": not). Tabs in general: `ORDER`, `slide()` and `look()` in js/t2klist.js.
 - **Badges as a filter**: the button next to the search box (`drawSort()`), `{ label }` or `{ voter }` in `filter`, `?label=record` in the address.
 - **Spotify on top2000.html** (js/t2klink.js): one tap with the Client ID in that file (public by design, no

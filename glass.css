@@ -266,6 +266,8 @@ button, select { font: inherit; color: inherit; }
 .small:active, .pickl:active, .x:active { background: rgba(255, 255, 255, .24); } .pickl:disabled:active { background: var(--white); }
 .sheet form { display: flex; flex-wrap: wrap; gap: 8px; } .sheet form > input { flex: 1; min-width: 0; height: 44px; padding: 0 16px; border: 1px solid rgba(255, 255, 255, .3); border-radius: 22px; background: #0c0c0e; color: var(--white); font: inherit; }
 .sheet label { flex: 0 0 100%; display: flex; align-items: center; gap: 9px; min-height: 36px; font-size: 15px; } .sheet label input { width: 19px; height: 19px; accent-color: var(--red); }
+#spText { margin-bottom: 12px; } .sheet details { margin-top: 10px; } .sheet summary { display: flex; align-items: center; min-height: 44px; color: var(--soft); font-size: 15px; cursor: pointer; list-style: none; } .sheet summary::-webkit-details-marker { display: none; }
+.sheet summary::after { content: ""; flex: none; width: 7px; height: 7px; margin: -4px 4px 0 10px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); } details[open] summary::after { margin-top: 4px; transform: rotate(225deg); }
 .msg { min-height: 1.4em; margin-top: 8px; font-size: 15px; color: var(--down); }
 
 .tip { position: fixed; z-index: 6; left: 50%; bottom: calc(86px + var(--foot, 0px) + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: min(420px, calc(100vw - 32px)); padding: 13px 20px; border-radius: 24px; font-size: 15px; }

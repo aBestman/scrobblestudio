@@ -104,11 +104,15 @@ window.T2kLink = (() => {
   }
 
   // ---------------------------------------------------------------- Spotify
-  // Linked with the Client ID of your own Spotify app (PKCE, no secret), or an access token that lasts an hour. Asks
-  // every 10 seconds what's playing, only while the page is visible.
+  // One tap: the login goes by this app's Client ID (PKCE: no secret, the ID is public by design). Spotify lets in its owner
+  // and five others, added by hand in the Dashboard (User Management). Anybody can log in; who isn't on that list gets a
+  // 403 on the first question, so then we say so. Or: the Client ID of your own Spotify app, or an access token (an hour).
+  // Asks every 10 seconds what's playing, only while the page is visible.
+  const CLIENT = "07e2c9f3e57e426a84dbd0da672e5a34";
   const sp = { get: () => read(SP_STORE) || {}, set: (v) => write(SP_STORE, v) };
   const linked = () => Boolean(sp.get().access);
-  const now = { track: null, hit: {}, err: "", timer: 0, wait: 0, asking: false };
+  const shared = () => sp.get().clientId === CLIENT;
+  const now = { track: null, hit: {}, err: "", timer: 0, wait: 0, asking: false, guest: null };      // guest: on the list? null = not known yet
   // The app's own address, which is registered already. The app (js/engine.js) sees state=t2k and sends you on to this
   // page. Spotify doesn't accept "localhost", so DEV goes by 127.0.0.1 and comes back. KEEP IN STEP with engine.js.
   const redirect = () => (location.origin + location.pathname.replace(/[^/]*$/, "")).replace("//localhost", "//127.0.0.1");
@@ -143,8 +147,11 @@ window.T2kLink = (() => {
     try {
       if (back.err || !back.code) throw new Error(back.err === "access_denied" ? "you said no on Spotify" : back.err || "no code came back");
       await token({ grant_type: "authorization_code", code: back.code, redirect_uri: redirect(), code_verifier: back.saved.verifier || "" }, back.saved.clientId || "");
-      hooks.say("Spotify is linked", "The song you're listening to shows up at the bottom.");
-    } catch (e) { now.err = `Linking Spotify failed: ${e.message}`; openSettings(); }
+      now.guest = null;
+      await poll();
+      if (now.guest === false) return openSettings();           // it says why
+      hooks.say("Spotify is connected", `${now.guest && shared() ? "You're on the list. " : ""}The song you're listening to shows up at the bottom.`);
+    } catch (e) { now.err = `Connecting Spotify failed: ${e.message}`; openSettings(); }
   }
   async function access() {
     const c = sp.get();
@@ -181,10 +188,15 @@ window.T2kLink = (() => {
       try { r = await fetch("https://api.spotify.com/v1/me/player/currently-playing?additional_types=track", { headers: { Authorization: "Bearer " + key } }); }
       catch { return; }                                         // offline for a moment: next time
       if (r.status === 401) { const c = sp.get(); sp.set({ ...c, until: 1 }); return; }      // next time: a new token, or "expired"
-      if (r.status === 403) { now.err = "Spotify refused. Is your account added to the Spotify app (Dashboard → User Management)?"; return show(); }
+      if (r.status === 403) {
+        now.guest = false; now.track = null; now.hit = {}; now.wait = Date.now() + 60000;
+        now.err = shared() ? "You're logged in, but not on the list yet. Ask the person who runs this page to add the name and email address of your Spotify account. It then works by itself, you don't have to connect again."
+          : "Spotify refused. Is your account added to the Spotify app (Dashboard → User Management)?";
+        return show();
+      }
       if (r.status === 429) { now.wait = Date.now() + 1000 * (parseInt(r.headers.get("Retry-After") || "30", 10) || 30); return; }
       if (!r.ok || !linked()) return;                           // (unlinked while we were asking)
-      now.err = "";
+      now.err = ""; now.guest = true;
       const d = r.status === 204 ? null : await r.json().catch(() => null), it = d?.currently_playing_type === "track" ? d.item : null;
       const old = now.track?.id;
       now.track = it ? { id: it.id || it.uri, t: it.name, as: (it.artists || []).map((a) => a.name), img: it.album?.images?.at(-1)?.url || "", playing: Boolean(d.is_playing) } : null;
@@ -219,12 +231,13 @@ window.T2kLink = (() => {
   function drawSpotify() {
     const on = linked(), tr = now.track, key = $("#spKey");
     const html = on
-      ? `<p><b>Linked.</b> ${tr ? `${tr.playing ? "Playing now" : "Paused"}: ${esc(tr.t)} · ${esc(tr.as.join(", "))}` : "Nothing is playing now."}</p>`
-      : `<p>See where the song you're listening to stands.</p>
-        <ol><li>Make an app on <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com</a> (Web API).</li>
+      ? now.guest === false ? `<p><b>Not on the list.</b></p>` : `<p><b>Connected.</b> ${now.guest && shared() ? "You're on the list. " : ""}${tr ? `${tr.playing ? "Playing now" : "Paused"}: ${esc(tr.t)} · ${esc(tr.as.join(", "))}` : "Nothing is playing now."}</p>`
+      : `<p>See where the song you're listening to stands. Spotify only lets in people who are on the list of this page. You'll see right away if you are.</p>`;
+    const own = `<ol><li>Make an app on <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com</a> (Web API).</li>
         <li>Add this to its Redirect URIs: <code>${esc(redirect())}</code></li><li>Paste its Client ID here.</li></ol>`;
     if ($("#spText").dataset.html !== html) { $("#spText").innerHTML = html; $("#spText").dataset.html = html; }
-    $("#spForm").hidden = on; $("#spOff").hidden = !on;
+    if (!$("#spSteps").innerHTML) $("#spSteps").innerHTML = own;
+    $("#spOn").hidden = $("#spOwn").hidden = on; $("#spOff").hidden = !on;
     if (now.err || on) $("#spMsg").textContent = now.err;
   }
 
@@ -232,7 +245,9 @@ window.T2kLink = (() => {
   function openSettings() {
     $("#spMsg").textContent = "";
     drawLists(); drawSpotify();
-    if (!linked()) $("#spKey").value = sp.get().clientId || read("ss-settings")?.spotify_client_id || "";
+    const mine = [sp.get().clientId, read("ss-settings")?.spotify_client_id].find((x) => x && x !== CLIENT);
+    if (!linked()) $("#spKey").value = mine || "";
+    if (now.guest === false) { now.wait = 0; poll(); }          // added in the meantime?
     $("#listMsg").textContent = ""; $("#addForm").hidden = true; $("#addBtn").hidden = false;
     if (!$("#settings").open) $("#settings").showModal();
   }
@@ -266,6 +281,7 @@ window.T2kLink = (() => {
       } catch (err) { msg.textContent = err.message; }
       b.disabled = false;
     });
+    $("#spOn").addEventListener("click", async () => { now.err = ""; try { await login(CLIENT); } catch (err) { $("#spMsg").textContent = err.message; } });
     $("#spForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const v = $("#spKey").value.trim(), msg = $("#spMsg");
@@ -281,7 +297,7 @@ window.T2kLink = (() => {
     });
     $("#spOff").addEventListener("click", () => {
       write(SP_STORE, null); write(SP_VERIFIER, null);
-      now.track = null; now.hit = {}; now.err = "";
+      now.track = null; now.hit = {}; now.err = ""; now.guest = null; now.wait = 0;
       clearInterval(now.timer);
       $("#spMsg").textContent = "";
       show(); drawSpotify();

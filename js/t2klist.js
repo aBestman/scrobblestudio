@@ -747,6 +747,13 @@
   }
   async function visit(k, id) {                                 // a song in one of the lists, from the Spotify pill
     if (busy) return;
+    const li = k === kind && opened === id && $(`.song.on[data-id="${id}"]`);
+    if (li) {                                                   // open already: closes again, or back to it when it's off screen
+      const r = li.getBoundingClientRect();
+      if (r.bottom < $("#bar").getBoundingClientRect().bottom || r.top > innerHeight - 80) return reach(id);
+      opened = null;
+      return fold(li);
+    }
     if (k !== kind) await slide(k);
     openSong(id);
   }

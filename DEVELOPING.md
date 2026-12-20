@@ -122,7 +122,9 @@ The redesign and its fixes are built next to the live app, not in it:
   opens the encrypted lists of share/ (js/t2klink.js, same localStorage as the share page, so switching there = switching here).
   With none remembered it reads `data/own-test.json`, only on localhost:8766: `{ name, people: [names], lists: [{ who, year, tracks: [[artist, title], ...] }] }`, with the
   names of voters in it. **Never commit that file** (the repo is public; it's in .git/info/exclude). Without it there are no tabs.
-- **Spotify on top2000.html** (js/t2klink.js): the share page's link and storage, login with `state=t2k` through the app's
+- **Spotify on top2000.html** (js/t2klink.js): one tap with the Client ID in that file (public by design, no
+  secret). Spotify allows the app's owner (needs Premium) + 5 people, added in the Dashboard under User Management; others can log
+  in but get a 403, and the page tells them. Or with their own Client ID. The share page's storage, login with `state=t2k` through the app's
   address (js/engine.js hands it over). On DEV the Redirect URI is `http://127.0.0.1:8766/`: Spotify refuses "localhost".
   The song that's playing is a pill at the bottom with its position; tap = go there. Test only with a mocked fetch.
 - **Release**: merge `dev` into `main`, run the smoke test, then step 4 above.
@@ -177,6 +179,7 @@ and the file names give nothing away. `shareKey()` in engine-friends.js and shar
   `tools/release.ps1` checks both.
 - Save files as UTF-8 **without** byte-order mark (PowerShell's `Set-Content` adds one; use the editor).
 - No secrets in the code: Last.fm key, Spotify client id and tokens are entered per person in Settings.
+  The one exception is the Spotify Client ID in js/t2klink.js: public by design. Never a Client Secret.
 - Commits: author `aBestman <aBestman@users.noreply.github.com>`.
 
 ### Yearly: new Top 2000 edition

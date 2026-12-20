@@ -78,11 +78,15 @@
       <p class="msg" id="listMsg" role="status"></p>
       <h3>Spotify</h3>
       <div id="spText"></div>
+      <button type="button" class="do" id="spOn">Connect Spotify</button>
+      <details id="spOwn"><summary>Not on the list? Use your own Client ID</summary>
+      <div id="spSteps"></div>
       <form id="spForm">
         <input type="text" id="spKey" placeholder="Client ID" aria-label="Client ID" autocomplete="off" autocapitalize="off" spellcheck="false">
-        <button type="submit" class="do">Link</button>
+        <button type="submit" class="small">Link</button>
       </form>
-      <button type="button" class="small" id="spOff" hidden>Unlink</button>
+      </details>
+      <button type="button" class="small" id="spOff" hidden>Disconnect</button>
       <p class="msg" id="spMsg" role="status"></p>
     </div>
   </dialog>

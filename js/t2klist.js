@@ -23,6 +23,7 @@
     evergreen: ["Evergreen", "In every edition so far", "M8 1.5 4.5 6h2L3 11h10L9.5 6h2zM8 11v3.5"],
     fresh: ["Fresh release", "Released that year or the year before", "M6 12.5V3l7-1.5V11M6 12.5a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM13 11a2 2 0 1 1-4 0 2 2 0 0 1 4 0z"],
   };
+  const NUM = { top10: "10", top100: "100" };                   // icon only: the number says it better than a star
   const icon = (d) => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${d}"/></svg>`;
 
   let T = null, year = null, since = null;                     // since: an edition before `year`, or null = no changes
@@ -47,7 +48,7 @@
     const labels = Engine.t2k.labels(s, yi).filter((k) => LABEL[k] && !said.includes(k));
     return `<li class="song"><span class="pos">${s.p[yi]}</span>
       <div class="what"><h2>${esc(s.t)}</h2><p>${esc(s.a)}${s.y ? ` <span class="rel">${s.y}</span>` : ""}</p>${labels.length
-        ? `<div class="labels">${labels.map((k) => `<button type="button" class="label" data-label="${k}">${icon(LABEL[k][2])}${LABEL[k][0]}</button>`).join("")}</div>` : ""}</div>
+        ? `<div class="labels">${labels.map((k) => `<button type="button" class="label" data-label="${k}" title="${LABEL[k][0]}">${NUM[k] ? `<span class="num" aria-hidden="true">${NUM[k]}</span>` : ""}${icon(LABEL[k][2])}<span class="name">${LABEL[k][0]}</span></button>`).join("")}</div>` : ""}</div>
       ${c.html}</li>`;
   }
 
@@ -79,12 +80,12 @@
     draw();
     scrollTo(0, 0);
   });
-  $("#cmp").addEventListener("change", (e) => {                 // stay at the same song
-    since = e.target.value === "none" ? null : Number(e.target.value);
+  // Change the list but stay at the same song.
+  function inPlace(change) {
     const line = $("#bar").getBoundingClientRect().bottom;
     const i = scrollY > 0 ? [...rows()].findIndex((li) => li.getBoundingClientRect().bottom > line) : -1;
     const top = i >= 0 ? rows()[i].getBoundingClientRect().top : 0;
-    draw();
+    change();
     if (i < 0) return;
     // Groups off screen have a guessed height until they're shown, so put the song back until it stays there.
     let at = scrollY;
@@ -96,6 +97,23 @@
       if (left) requestAnimationFrame(() => settle(left - 1));
     };
     settle(3);
+  }
+  $("#cmp").addEventListener("change", (e) => {
+    since = e.target.value === "none" ? null : Number(e.target.value);
+    inPlace(draw);
+  });
+
+  // The labels: only icons, or with their names. Remembered on this device.
+  const NAMES = "t2k-label-names";
+  function named(on) {
+    $("#songs").classList.toggle("named", on);
+    $("#names").setAttribute("aria-pressed", on);
+  }
+  named(localStorage.getItem(NAMES) === "1");
+  $("#names").addEventListener("click", () => {
+    const on = !$("#songs").classList.contains("named");
+    localStorage.setItem(NAMES, on ? "1" : "0");
+    inPlace(() => named(on));
   });
 
   // Tap a label: what it means.

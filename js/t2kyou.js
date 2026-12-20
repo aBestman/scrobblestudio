@@ -187,6 +187,7 @@ window.T2kYou = (() => {
       ${!who ? "" : on ? `<label class="switch"><span>Autoplay Spotify</span><input type="checkbox" role="switch" id="along"${sound() ? " checked" : ""}></label>` : `<button type="button" class="do" id="joinSp">Connect Spotify</button><small class="hint">to hear your songs along the way</small>`}</div>${who ? `<i class="swipe" aria-hidden="true"></i>` : ""}</section>`;
     const leaf = ({ title, value, unit, text, list, all, sum, art, song: s }) => `<section class="leaf"${s || art ? ` data-cover="${(s || art).id}"` : ""}><div><p class="name"><span>${title}</span>${sum ? "" : `<button type="button" class="share" data-share aria-label="Share this page as an image" title="Share as an image">${SHARE}</button>`}</p>${big(value, unit)}${text ? `<p class="say">${text}</p>` : ""}${sum ? `<div class="slab"><ul class="rows sum" tabindex="0">${sum.map(([k, v]) => `<li><span>${k}</span><em>${v}</em></li>`).join("")}</ul></div><div class="end"><button type="button" class="do" data-share>${SHARE}Share</button><button type="button" class="small" data-again>Start again</button></div>` : ""}${list ? `<div class="slab"><ul class="rows${all ? " all" : ""}"${all ? "" : ' tabindex="0"'}>${list.map(([x, r]) => `<li><button type="button" class="srow${x === s ? " on" : ""}" data-own="${x.id}"><span><b>${esc(x.t)}</b> <small>${esc(x.a)}</small></span><em>${r}</em></button></li>`).join("")}</ul></div>` : ""}${s ? `<div class="tune" data-tune="${s.id}"><button type="button" class="play" data-play aria-label="Play ${esc(s.t)} on Spotify"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10l8-5z"/></svg></button><button type="button" class="srow" data-own="${s.id}"><span><b>${esc(s.t)}</b><small>${esc(s.a)}</small></span></button></div>` : ""}</div></section>`;
     $("#extra").innerHTML = `<div class="story${on ? " dressed" : ""}" id="leaves" tabindex="0" aria-label="Story, swipe up for the next page">${cover}${list.map(leaf).join("")}</div>${list.length ? `<div class="dotsv" aria-hidden="true">${"<i></i>".repeat(list.length + 1)}</div>` : ""}`;
+    halt();
     seen?.disconnect();
     const leaves = [...document.querySelectorAll(".leaf")], dots = [...document.querySelectorAll(".dotsv i")];
     seen = new IntersectionObserver((es) => {
@@ -240,7 +241,7 @@ window.T2kYou = (() => {
 
   // ---------------------------------------------------------------- a card as an image (1080 × 1920), for WhatsApp
   // Drawn from what's on the card, without the buttons. A list: its first five. KEEP IN STEP with .sleeve in glass.css.
-  const VEIL = [[0, 0], [.14, .1], [.32, .38], [.52, .76], [.72, 1]], DARK = [[0, .3], [.35, .4], [.55, .6], [.74, .84], [.88, .96], [1, 1]];
+  const VEIL = [[.16, 0], [.27, .1], [.42, .38], [.6, .76], [.78, 1]], DARK = [[0, .3], [.35, .4], [.55, .6], [.74, .84], [.88, .96], [1, 1]];
   function picture(leaf) {
     const W = 412, H = 732.44, L = 26, R = W - L, c = document.createElement("canvas"), g = c.getContext("2d");
     c.width = 1080; c.height = 1920; g.scale(1080 / W, 1080 / W);
@@ -251,7 +252,7 @@ window.T2kYou = (() => {
     if (img) {
       const o = document.createElement("canvas"), h = H * .84, side = Math.max(W, h), x = o.getContext("2d");
       o.width = W * 3; o.height = h * 3; x.scale(3, 3);
-      x.drawImage(img, (W - side) / 2, (h - side) / 2, side, side);
+      x.drawImage(img, (W - side) / 2, (h - side) / 2 + h * .16, side, side);
       x.fillStyle = tones(x.createLinearGradient(0, 0, 0, h), DARK, "6, 6, 7"); x.fillRect(0, 0, W, h);
       x.globalCompositeOperation = "destination-in";
       x.fillStyle = tones(x.createLinearGradient(0, 0, 0, h), VEIL, "0, 0, 0"); x.fillRect(0, 0, W, h);
@@ -332,33 +333,52 @@ window.T2kYou = (() => {
   }
 
   // Turning the page. A list in a card keeps you there: a swipe that scrolls it never turns the page. At its end (or start) a new
-  // swipe first pulls the pane along, and only past PULL it turns; let go earlier and it springs back. The browser itself
-  // stays out of it (.long). The wheel of a mouse turns a page per notch (by itself it would move a little and snap back), at the
-  // end of a list only after a short rest and a few notches.
-  const PULL = 110;
+  // swipe slides the page along slowly, so the next one shows up; past PULL it goes on, let go earlier and it bounces back. The
+  // browser itself stays out of it (.long). The wheel of a mouse turns a page per notch (by itself it would move a little and snap
+  // back); at the end of a list it takes a short rest and a few notches, sliding along in the same way.
+  const PULL = 130, SLIDE = 80;                                 // how far your finger goes, and the page with it
   const ended = (r, way) => (way > 0 ? r.scrollTop + r.clientHeight >= r.scrollHeight - 2 : r.scrollTop <= 1);
-  function turn(way) {
-    const l = document.querySelectorAll(".leaf")[told.at + way];
-    if (l) $("#leaves").scrollTo({ top: l.offsetTop, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+  const leafAt = (i) => document.querySelectorAll(".leaf")[i];
+  let sliding = 0;                                              // the animation that's running
+  function halt() { cancelAnimationFrame(sliding); sliding = 0; }
+  function lean(way, k) {                                       // the page you're at, partly on its way to the next one
+    const box = $("#leaves");
+    if (!leafAt(told.at + way)) k *= .35;                       // nothing there: it barely gives
+    halt(); box.style.scrollSnapType = "none";
+    box.scrollTop = leafAt(told.at).offsetTop + way * SLIDE * Math.min(1, k);
   }
+  function settle(i, ms) {                                      // on to a page, or back to it; then the browser's own snapping again
+    const box = $("#leaves"), from = box.scrollTop, to = leafAt(i).offsetTop;
+    let begin = null;
+    halt(); box.style.scrollSnapType = "none";
+    const step = (now) => {
+      if (!box.isConnected) return;
+      const t = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : Math.min(1, (now - (begin ??= now)) / ms);
+      box.scrollTop = from + (to - from) * (1 - (1 - t) ** 3);
+      if (t < 1) return void (sliding = requestAnimationFrame(step));
+      sliding = 0; box.style.scrollSnapType = "";
+    };
+    sliding = requestAnimationFrame(step);
+  }
+  const turn = (way) => { if (leafAt(told.at + way)) settle(told.at + way, 420); };
   function turnAtEnd(r) {
     r.classList.add("long");
-    const pane = r.closest(".slab") || r;
-    let x = 0, y = 0, from = 0, done = true;
-    const free = () => { pane.style.transition = pane.style.translate = ""; };
-    r.addEventListener("touchstart", (e) => { ({ clientX: x, clientY: y } = e.touches[0]); from = r.scrollTop; done = e.touches.length > 1; if (done) free(); }, { passive: true });
+    let x = 0, y = 0, from = 0, done = true, leaning = false;
+    const back = () => { if (leaning) { leaning = false; settle(told.at, 320); } };
+    r.addEventListener("touchstart", (e) => { if (e.touches.length > 1) { done = true; return back(); } ({ clientX: x, clientY: y } = e.touches[0]); from = r.scrollTop; done = Boolean(sliding); }, { passive: true });
     r.addEventListener("touchmove", (e) => {
       if (done) return;
-      const t = e.changedTouches[0], d = y - t.clientY, way = Math.sign(d);
-      if (Math.abs(r.scrollTop - from) > 2) { done = true; return free(); }       // this swipe scrolls the list
-      if (!way || Math.abs(t.clientX - x) > Math.abs(d) || !ended(r, way)) return free();
-      if (Math.abs(d) > PULL) { done = true; free(); return turn(way); }
-      pane.style.transition = "none"; pane.style.translate = `0 ${-d * 0.25}px`;
+      const t = e.changedTouches[0], d = y - t.clientY, way = Math.sign(d), k = Math.abs(d) / PULL;
+      if (Math.abs(r.scrollTop - from) > 2) { done = true; return back(); }       // this swipe scrolls the list
+      if (!way || (!leaning && Math.abs(t.clientX - x) > Math.abs(d)) || !ended(r, way)) return back();
+      leaning = true;
+      if (k >= 1 && leafAt(told.at + way)) { done = true; leaning = false; return turn(way); }
+      lean(way, k);
     }, { passive: true });
-    for (const t of ["touchend", "touchcancel"]) r.addEventListener(t, () => { done = true; free(); }, { passive: true });
+    for (const t of ["touchend", "touchcancel"]) r.addEventListener(t, () => { done = true; back(); }, { passive: true });
   }
   function turnByWheel(box) {
-    let sum = 0, at = -1e4, scrolled = -1e4, last = -1e4;        // when: the page turned, a list scrolled, the wheel moved
+    let rest = 0, sum = 0, at = -1e4, scrolled = -1e4, last = -1e4;        // when: the page turned, a list scrolled, the wheel moved
     box.addEventListener("wheel", (e) => {
       const way = Math.sign(e.deltaY), r = e.target.closest(".rows.long");
       if (!way || e.ctrlKey) return;
@@ -370,7 +390,10 @@ window.T2kYou = (() => {
       if (e.timeStamp - at < 700) return;                       // the rest of the same turn of the wheel
       const n = e.deltaY * (e.deltaMode ? 40 : 1);              // some browsers count in lines
       sum = Math.sign(sum) === way ? sum + n : n;
-      if (Math.abs(sum) >= (r ? 250 : 40)) { sum = 0; at = e.timeStamp; turn(way); }
+      const k = Math.abs(sum) / (r ? 250 : 40);
+      clearTimeout(rest);
+      if (k >= 1 && leafAt(told.at + way)) { sum = 0; at = e.timeStamp; return turn(way); }
+      if (r) { lean(way, k); rest = setTimeout(() => { sum = 0; if (box.isConnected) settle(told.at, 320); }, 500); }
     }, { passive: false });
   }
 

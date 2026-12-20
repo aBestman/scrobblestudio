@@ -132,7 +132,7 @@ window.T2kYou = (() => {
   const at = (f) => (s) => [s, f.nl(s) ? `#${fmt(f.nl(s))}` : "–"];
   const ranked = (f, list) => [...list].sort((a, b) => f.rank(a) - f.rank(b));          // by place in the Top 2000, the others last
   const STORY = [
-    (f, fresh) => ({ title: "Votes", value: fmt(f.votes), unit: `in ${many(f.years.length, "year")}`, text: `For ${many(f.mine.length, "song")}. ${f.first.length === 1 ? "Your number one:" : `${f.first.length} of them share your first place:`}`,
+    (f, fresh) => ({ title: "Votes", value: fmt(f.votes), unit: `in ${many(f.years.length, "year")}`, text: `For ${many(f.mine.length, "song")}. ${f.first.length === 1 ? "Your number one:" : `${f.first.length} of them have equal votes:`}`,
       list: f.first.map(at(f)), song: fresh(f.first) }),
     (f, fresh) => {
       if (!f.fresh.length) return null;
@@ -206,10 +206,17 @@ window.T2kYou = (() => {
     if (told.at) $("#leaves").scrollTop = told.at * $("#leaves").clientHeight;      // back from a song: the card you were at
     leaves.forEach((l) => seen.observe(l));
     turnByWheel($("#leaves"));
-    // A list that goes on fades out at the bottom, until you're at its end.
+    // A list that goes on fades out at the bottom, until you're at its end; the bar beside it says where you are.
     for (const r of document.querySelectorAll(".leaf .rows")) {
-      const fade = () => r.classList.toggle("fades", r.scrollTop + r.clientHeight < r.scrollHeight - 4);
-      r.addEventListener("scroll", fade, { passive: true }); fade();
+      const bar = document.createElement("i");
+      bar.className = "slider"; r.after(bar);
+      const fade = () => {
+        const all = r.scrollHeight, seen = r.clientHeight, long = all > seen + 4, h = Math.max(24, (seen * seen) / all);
+        r.classList.toggle("fades", long && r.scrollTop + seen < all - 4);
+        bar.hidden = !long;
+        if (long) { bar.style.height = h + "px"; bar.style.top = r.offsetTop + "px"; bar.style.translate = `0 ${Math.max(0, Math.min(1, r.scrollTop / (all - seen))) * (seen - h)}px`; }
+      };
+      r.addEventListener("scroll", fade, { passive: true }); new ResizeObserver(fade).observe(r);
       if (r.scrollHeight > r.clientHeight + 4) turnAtEnd(r);
     }
   }
@@ -324,9 +331,11 @@ window.T2kYou = (() => {
     finally { b.disabled = false; }
   }
 
-  // Turning the page. A list in a card: go on past its end (or start) and the page turns, also within the same swipe; the browser
-  // only does that for a new swipe, so it's done here for all of them (.long keeps the browser out of it). The wheel of a mouse
-  // turns a page per notch: by itself it would move a little and snap back.
+  // Turning the page. A list in a card keeps you there: a swipe that scrolls it never turns the page. At its end (or start) a new
+  // swipe first pulls the pane along, and only past PULL it turns; let go earlier and it springs back. The browser itself
+  // stays out of it (.long). The wheel of a mouse turns a page per notch (by itself it would move a little and snap back), at the
+  // end of a list only after a short rest and a few notches.
+  const PULL = 110;
   const ended = (r, way) => (way > 0 ? r.scrollTop + r.clientHeight >= r.scrollHeight - 2 : r.scrollTop <= 1);
   function turn(way) {
     const l = document.querySelectorAll(".leaf")[told.at + way];
@@ -334,28 +343,34 @@ window.T2kYou = (() => {
   }
   function turnAtEnd(r) {
     r.classList.add("long");
-    let x = 0, y = 0, prev = 0, past = 0, done = true;          // past: how far the finger went on while the list was at its end
-    r.addEventListener("touchstart", (e) => { ({ clientX: x, clientY: y } = e.touches[0]); prev = y; past = 0; done = e.touches.length > 1; }, { passive: true });
-    const move = (e) => {
-      const t = e.changedTouches[0], d = prev - t.clientY, way = Math.sign(d);
-      prev = t.clientY;
-      if (done || !way || Math.abs(t.clientX - x) > Math.abs(t.clientY - y)) return;
-      past = !ended(r, way) ? 0 : Math.sign(past) === -way ? d : past + d;
-      if (Math.abs(past) > 40) { done = true; turn(way); }
-    };
-    r.addEventListener("touchmove", move, { passive: true });
-    r.addEventListener("touchend", move, { passive: true });
+    const pane = r.closest(".slab") || r;
+    let x = 0, y = 0, from = 0, done = true;
+    const free = () => { pane.style.transition = pane.style.translate = ""; };
+    r.addEventListener("touchstart", (e) => { ({ clientX: x, clientY: y } = e.touches[0]); from = r.scrollTop; done = e.touches.length > 1; if (done) free(); }, { passive: true });
+    r.addEventListener("touchmove", (e) => {
+      if (done) return;
+      const t = e.changedTouches[0], d = y - t.clientY, way = Math.sign(d);
+      if (Math.abs(r.scrollTop - from) > 2) { done = true; return free(); }       // this swipe scrolls the list
+      if (!way || Math.abs(t.clientX - x) > Math.abs(d) || !ended(r, way)) return free();
+      if (Math.abs(d) > PULL) { done = true; free(); return turn(way); }
+      pane.style.transition = "none"; pane.style.translate = `0 ${-d * 0.25}px`;
+    }, { passive: true });
+    for (const t of ["touchend", "touchcancel"]) r.addEventListener(t, () => { done = true; free(); }, { passive: true });
   }
   function turnByWheel(box) {
-    let sum = 0, at = -1e4;
+    let sum = 0, at = -1e4, scrolled = -1e4, last = -1e4;        // when: the page turned, a list scrolled, the wheel moved
     box.addEventListener("wheel", (e) => {
       const way = Math.sign(e.deltaY), r = e.target.closest(".rows.long");
-      if (!way || e.ctrlKey || (r && !ended(r, way))) return void (sum = 0);
+      if (!way || e.ctrlKey) return;
+      if (r && !ended(r, way)) { sum = 0; scrolled = e.timeStamp; return; }
       e.preventDefault();
+      if (r && e.timeStamp - scrolled < 400) return void (scrolled = e.timeStamp);      // still the same scroll
+      if (e.timeStamp - last > 800) sum = 0;
+      last = e.timeStamp;
       if (e.timeStamp - at < 700) return;                       // the rest of the same turn of the wheel
       const n = e.deltaY * (e.deltaMode ? 40 : 1);              // some browsers count in lines
       sum = Math.sign(sum) === way ? sum + n : n;
-      if (Math.abs(sum) >= 40) { sum = 0; at = e.timeStamp; turn(way); }
+      if (Math.abs(sum) >= (r ? 250 : 40)) { sum = 0; at = e.timeStamp; turn(way); }
     }, { passive: false });
   }
 

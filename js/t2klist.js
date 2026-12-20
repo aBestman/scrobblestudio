@@ -215,17 +215,25 @@
     const sw = (c) => `<i class="${c}"></i>`, st = (c) => `<svg viewBox="-8 -8 16 16"><path class="star ${c}" d="${STAR}"/></svg>`;
     box.querySelector(".key").innerHTML = [now.length && [sw("bar-now"), `Position in ${year}`], seen.has("won") && [sw("won"), `Won since ${since}`], seen.has("lost") && [sw("lost"), `Lost since ${since}`], seen.has("was") && [sw("was"), `Out since ${since}`],
       seen.has("new") && [st("new"), "New"], seen.has("back") && [st("back"), "Back"]].filter(Boolean).map(([i, t]) => `<li>${i}${t}</li>`).join("");
-    // Slide or tap: which song is this?
+    // Slide: which song is this? Click or tap: to that song in the list.
     const svg = box.querySelector(".plot svg"), gs = [...svg.querySelectorAll("g")], read = box.querySelector(".read");
+    const spot = (e) => ((e.clientX - svg.getBoundingClientRect().left) * w) / svg.clientWidth;
+    const nearest = (at) => gs.reduce((a, b) => (Math.abs(b.dataset.x - at) < Math.abs(a.dataset.x - at) ? b : a));
+    let down = 0;
     const point = (e) => {
-      const at = ((e.clientX - svg.getBoundingClientRect().left) * w) / svg.clientWidth;
-      const g = gs.reduce((a, b) => (Math.abs(b.dataset.x - at) < Math.abs(a.dataset.x - at) ? b : a)), s = T.songs[g.dataset.id];
+      if (e.type === "pointerdown") down = e.clientX;
+      const g = nearest(spot(e)), s = T.songs[g.dataset.id];
       gs.forEach((o) => o.classList.toggle("lit", o === g));
       svg.classList.add("pick1");
       read.innerHTML = `<b>${s.p[yi] ? `#${fmt(s.p[yi])}` : `#${fmt(s.p[ci])} in ${since}`}</b><span class="name">${esc(s.t)}</span>${change(s, yi, ci).html}`;
     };
     svg.addEventListener("pointerdown", point);
     svg.addEventListener("pointermove", point);
+    svg.addEventListener("click", (e) => {
+      const at = spot(e), g = nearest(at);
+      if (Math.abs(e.clientX - down) > 8 || Math.abs(g.dataset.x - at) > Math.max(step, 16)) return;   // you were sliding, or beside the bars
+      openSong(Number(g.dataset.id));
+    });
     svg.addEventListener("pointerleave", (e) => {
       if (e.pointerType !== "mouse") return;
       svg.classList.remove("pick1"); gs.forEach((o) => o.classList.remove("lit")); read.innerHTML = summary;
@@ -380,14 +388,19 @@
     scrollBy(0, li.getBoundingClientRect().top - top);
     hold(li, li.getBoundingClientRect().top > top + 2 ? li.getBoundingClientRect().top : top);
   }
+  function openSong(id) {                                       // in the list, or on its own when it isn't in this edition
+    if (T.songs[id].p[T.years.indexOf(year)]) return goTo(id);
+    leave();
+    filter = { song: id }; artist = null; opened = id;
+    draw();
+    scrollTo(0, 0);
+  }
   function choose(el) {
     close();
     q.blur();                                                   // puts the keyboard away
-    const id = Number(el.dataset.song);
-    if (el.dataset.song && T.songs[id].p[T.years.indexOf(year)]) return goTo(id);
+    if (el.dataset.song) return openSong(Number(el.dataset.song));
     leave();
-    filter = el.dataset.song ? { song: id } : { artist: el.dataset.key };
-    opened = filter.artist ? null : id;
+    filter = { artist: el.dataset.key }; opened = null;
     draw();
     scrollTo(0, 0);
   }

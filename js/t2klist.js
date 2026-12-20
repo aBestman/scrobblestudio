@@ -562,8 +562,8 @@
     }
     return { name, now, not: not.map((x) => x.s.id), head: `<div><h1>${esc(name)}</h1>${line}</div>${now.length && filter.artist ? `<button type="button" class="chart" id="toChart">Chart</button>` : ""}` };
   }
-  // The badges as a filter: a row under the search box (the button next to it), with how many songs of this edition have each.
-  // Your own list: its voters first, their badges are in its rows.
+  // The badges as a filter: two rows under the search box (the button next to it), with how many songs of this edition have each.
+  // Your own list: its voters in the first row (their badges are in the list), the badges in the second.
   let sorting = false, counted = null;
   const explain = (k) => LABEL[k][1].replace("the edition before", before(year) ?? "$&").replace("the Top 2000", kind === "t2k" ? "$&" : esc(T.name)).replace("250", T.jump);
   function labelled(yi) {                                       // label -> its songs in this edition, by position
@@ -583,8 +583,9 @@
     const at = box.dataset.of === kind ? box.scrollLeft : 0;
     const chip = (data, on, html, title) => `<button type="button" class="badge" ${data} aria-pressed="${on}" title="${esc(title)}">${html}</button>`;
     const who = kind !== "own" ? [] : T.people.map((p) => [p, votedBy(p.name).filter((s) => s.p[yi]).length]).filter((x) => x[1]);
-    box.innerHTML = who.map(([p, n]) => chip(`data-by="${esc(p.name)}"`, filter?.voter === p.name, `${esc(p.name)} <small>${n}</small>`, `${p.name}'s votes`)).join("")
-      + [...labelled(yi)].filter(([, l]) => l.length).map(([k, l]) => chip(`data-has="${k}"`, filter?.label === k, `${NUM[k] ? `<b>${NUM[k]}</b>` : icon(LABEL[k][2])}${LABEL[k][0]} <small>${fmt(l.length)}</small>`, explain(k))).join("");
+    const names = who.map(([p, n]) => chip(`data-by="${esc(p.name)}"`, filter?.voter === p.name, `${esc(p.name)} <small>${n}</small>`, `${p.name}'s votes`)),
+      has = [...labelled(yi)].filter(([, l]) => l.length).map(([k, l]) => chip(`data-has="${k}"`, filter?.label === k, `${NUM[k] ? `<b>${NUM[k]}</b>` : icon(LABEL[k][2])}${LABEL[k][0]} <small>${fmt(l.length)}</small>`, explain(k))), half = Math.ceil(has.length / 2);
+    box.innerHTML = (names.length ? [names, has] : [has.slice(0, half), has.slice(half)]).map((r) => (r.length ? `<div>${r.join("")}</div>` : "")).join("");
     box.dataset.of = kind; box.scrollLeft = at;
   }
   $("#sort").addEventListener("click", () => { const p = place(); sorting = !sorting; drawSort(); putBack(p); });

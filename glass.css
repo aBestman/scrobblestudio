@@ -125,7 +125,7 @@ button, select { font: inherit; color: inherit; }
 
 /* a song somebody of your own list voted for: the only rows with a colour, and who they are (tap: names and years) */
 .song.voted { border-color: rgba(255, 70, 76, .75); background: rgba(92, 16, 20, .62); }
-.dots { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 9px 8px; margin: 13px -56px 0 -1px; padding: 0; border: 0; background: none; cursor: pointer; }
+.dots { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 10px 10px; margin: 22px 8px 0 3px; padding: 0; border: 0; background: none; cursor: pointer; }
 .dots::after { content: ""; position: absolute; inset: -8px; }
 .dot { position: relative; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .38); background: var(--c); background: oklch(from var(--c) .48 calc(c * .62) h); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4); font-size: 13px; font-weight: 700; }
 .dot sup { position: absolute; right: -7px; top: -7px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--white); color: var(--black); font: 800 11.5px/18px var(--num); text-align: center; }

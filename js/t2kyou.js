@@ -124,6 +124,7 @@ window.T2kYou = (() => {
   // fresh(list): the first song of it that no earlier card plays (or just the first); fresh(list, true): any of those, by chance.
   const diff = (a, b) => `${Math.abs(a - b)}% ${a > b ? "higher" : "lower"} than`;
   const at = (f) => (s) => [s, f.nl(s) ? `#${fmt(f.nl(s))}` : "–"];
+  const ranked = (f, list) => [...list].sort((a, b) => f.rank(a) - f.rank(b));          // by place in the Top 2000, the others last
   const STORY = [
     (f, fresh) => ({ title: "Votes", value: fmt(f.votes), unit: `in ${many(f.years.length, "year")}`, text: `For ${many(f.mine.length, "song")}. ${f.first.length === 1 ? "Your number one:" : `${f.first.length} of them share your first place:`}`,
       list: f.first.map(at(f)), song: fresh(f.first) }),
@@ -131,9 +132,9 @@ window.T2kYou = (() => {
       const a = Math.round(f.share.you * 100), b = Math.round(f.share.all * 100);
       return { title: "Trendy", value: `${a}%`, text: `of your songs made it to the list. This is ${a === b ? "exactly" : diff(a, b)} the group's ${b}%.`, song: fresh(f.listed) };
     },
-    (f) => f.up.length > 0 && { title: "Rise and Shine", value: fmt(f.won), text: `places gained by ${many(f.up.length, "song")}, by your contribution. Look at you setting the trend. The average for the group was ${fmt(Math.round(f.meanWon))}.`,
+    (f) => f.up.length > 0 && { title: "Rise and Shine", value: fmt(f.won), text: `places gained by ${many(f.up.length, "song")}, by your contribution. The group average is ${fmt(Math.round(f.meanWon))}.`,
       list: f.up.map((s) => [s, signed(f.step(s))]), song: f.up[0] },
-    (f) => f.down.length > 0 && { title: "Down we go", value: fmt(f.lost), text: `places lost by ${many(f.down.length, "song")}, despite your contribution. So much for setting the trend. The average for the group was ${fmt(Math.round(f.meanLost))}.`,
+    (f) => f.down.length > 0 && { title: "Down we go", value: fmt(f.lost), text: `places lost by ${many(f.down.length, "song")}, despite your contribution. The group average is ${fmt(Math.round(f.meanLost))}.`,
       list: f.down.map((s) => [s, signed(f.step(s))]), song: f.down[0] },
     (f) => f.gone.length > 0 && { title: "In the end...", value: fmt(f.gone.length), text: "Your vote didn't even matter. These just lost out.",
       list: f.gone.map((s) => [s, `#${fmt(f.high(s).pos)} <small>in ${f.high(s).year}</small>`]), song: f.gone[0] },
@@ -142,14 +143,14 @@ window.T2kYou = (() => {
     (f) => {
       if (!f.age) return null;
       const d = f.fav[0], far = (s) => Math.abs(s.y - f.age);
-      return { title: "Musical Age", value: String(f.age), text: `Average vote age. The ${String(d).slice(2)}'s are your favorite with ${many(f.fav[1], "vote")}.`,
+      return { title: "Musical Age", value: String(new Date().getFullYear() - f.age), text: `Average vote age. The ${String(d).slice(2)}'s are your favorite with ${many(f.fav[1], "vote")}.`,
         list: f.dated.filter((s) => Math.floor(s.y / 10) * 10 === d).sort((a, b) => a.y - b.y || f.rank(a) - f.rank(b)).map((s) => [s, s.y]), song: [...f.dated].sort((a, b) => far(a) - far(b) || f.rank(a) - f.rank(b))[0] };
     },
-    (f, fresh) => f.loyal.length > 0 && { title: "Loyalty", value: fmt(f.loyal.length), text: `${f.loyal.length === 1 ? "Song" : "Songs"} you never skip voting for!`, list: f.loyal.map(at(f)), song: fresh(f.loyal, true) },
-    (f) => { const s = f.shared[0]; return s.by.length > 1 && { title: esc(s.t), value: `${s.by.length}/${f.group}`, text: "of you voted for this song at some point, a universal classic!",
+    (f, fresh) => f.loyal.length > 0 && { title: "Loyalty", value: fmt(f.loyal.length), text: `${f.loyal.length === 1 ? "Song" : "Songs"} you never skip voting for!`, list: ranked(f, f.loyal).map(at(f)), song: fresh(f.loyal, true) },
+    (f) => { const s = f.shared[0]; return s.by.length > 1 && { title: esc(s.t), value: `${s.by.length}/${f.group}`, text: "of you voted for this song at some point, a classic!",
       list: f.shared.slice(0, 5).map((x) => [x, `${x.by.length}/${f.group}`]), all: true, song: s }; },
-    (f, fresh) => { const o = f.others[0]; return o?.shared.length > 0 && { title: "Musical Match", value: esc(o.name), text: `${many(o.shared.length, "song")} in common, the closest match.`, list: o.shared.map(at(f)), song: fresh(o.shared, true) }; },
-    (f) => { const o = f.others.at(-1); return f.others.length > 1 && { title: "A matter of taste", value: esc(o.name), text: o.shared.length ? `Only ${many(o.shared.length, "song")} in common. You guys have almost nothing in common!` : "You guys have nothing in common!", song: f.best(o.name) }; },
+    (f, fresh) => { const o = f.others[0]; return o?.shared.length > 0 && { title: "Musical Match", value: esc(o.name), text: `${many(o.shared.length, "song")} in common, the closest match.`, list: ranked(f, o.shared).map(at(f)), song: fresh(o.shared, true) }; },
+    (f) => { const o = f.others.at(-1); return f.others.length > 1 && { title: "A matter of taste", value: esc(o.name), text: `You guys have ${o.shared.length ? "almost " : ""}nothing in common! But I'm sure you know this favorite of theirs!`, song: f.best(o.name) }; },
   ];
   function pages(f) {
     const played = new Set();
@@ -164,7 +165,7 @@ window.T2kYou = (() => {
     const list = told.cards;
     const big = (t, unit) => `<h2 style="--len:${Math.max(String(t).replace(/&[^;]+;/g, "x").length, 3)}">${t}${unit ? ` <small>${unit}</small>` : ""}</h2>`;
     const cover = `<section class="leaf cover"><div><p>${who ? esc(hooks.lists().own.name) : "Story"}</p>${big(who ? esc(who.name) : "Who?")}${picker(who)}
-      ${!who ? "" : on ? `<label class="switch"><span>Play the songs on Spotify</span><input type="checkbox" role="switch" id="along"${sound() ? " checked" : ""}></label>` : `<button type="button" class="do" id="joinSp">Connect Spotify</button><small class="hint">to hear your songs along the way</small>`}</div>${who ? `<i class="down" aria-hidden="true"></i>` : ""}</section>`;
+      ${!who ? "" : on ? `<label class="switch"><span>Play the songs on Spotify</span><input type="checkbox" role="switch" id="along"${sound() ? " checked" : ""}></label>` : `<button type="button" class="do" id="joinSp">Connect Spotify</button><small class="hint">to hear your songs along the way</small>`}</div>${who ? `<i class="swipe" aria-hidden="true"></i>` : ""}</section>`;
     const leaf = ({ title, value, unit, text, list, all, song: s }) => `<section class="leaf"><div><p class="name">${title}</p>${big(value, unit)}<p class="say">${text}</p>${list ? `<ul class="rows${all ? " all" : ""}"${all ? "" : ' tabindex="0"'}>${list.map(([x, r]) => `<li><button type="button" class="srow${x === s ? " on" : ""}" data-own="${x.id}"><span><b>${esc(x.t)}</b> <small>${esc(x.a)}</small></span><em>${r}</em></button></li>`).join("")}</ul>` : ""}${s ? `<div class="tune" data-tune="${s.id}"><button type="button" class="play" data-play aria-label="Play ${esc(s.t)} on Spotify"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10l8-5z"/></svg></button><button type="button" class="srow" data-own="${s.id}"><span><b>${esc(s.t)}</b><small>${esc(s.a)}</small></span></button></div>` : ""}</div></section>`;
     $("#extra").innerHTML = `<div class="story" id="leaves" tabindex="0" aria-label="Story, swipe up for the next page">${cover}${list.map(leaf).join("")}</div>${list.length ? `<div class="dotsv" aria-hidden="true">${"<i></i>".repeat(list.length + 1)}</div>` : ""}`;
     seen?.disconnect();
@@ -183,11 +184,48 @@ window.T2kYou = (() => {
     }, { root: $("#leaves"), threshold: 0.6 });
     if (told.at) $("#leaves").scrollTop = told.at * $("#leaves").clientHeight;      // back from a song: the card you were at
     leaves.forEach((l) => seen.observe(l));
+    turnByWheel($("#leaves"));
     // A list that goes on fades out at the bottom, until you're at its end.
     for (const r of document.querySelectorAll(".leaf .rows")) {
       const fade = () => r.classList.toggle("fades", r.scrollTop + r.clientHeight < r.scrollHeight - 4);
       r.addEventListener("scroll", fade, { passive: true }); fade();
+      if (r.scrollHeight > r.clientHeight + 4) turnAtEnd(r);
     }
+  }
+
+  // Turning the page. A list in a card: go on past its end (or start) and the page turns, also within the same swipe; the browser
+  // only does that for a new swipe, so it's done here for all of them (.long keeps the browser out of it). The wheel of a mouse
+  // turns a page per notch: by itself it would move a little and snap back.
+  const ended = (r, way) => (way > 0 ? r.scrollTop + r.clientHeight >= r.scrollHeight - 2 : r.scrollTop <= 1);
+  function turn(way) {
+    const l = document.querySelectorAll(".leaf")[told.at + way];
+    if (l) $("#leaves").scrollTo({ top: l.offsetTop, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+  }
+  function turnAtEnd(r) {
+    r.classList.add("long");
+    let x = 0, y = 0, prev = 0, past = 0, done = true;          // past: how far the finger went on while the list was at its end
+    r.addEventListener("touchstart", (e) => { ({ clientX: x, clientY: y } = e.touches[0]); prev = y; past = 0; done = e.touches.length > 1; }, { passive: true });
+    const move = (e) => {
+      const t = e.changedTouches[0], d = prev - t.clientY, way = Math.sign(d);
+      prev = t.clientY;
+      if (done || !way || Math.abs(t.clientX - x) > Math.abs(t.clientY - y)) return;
+      past = !ended(r, way) ? 0 : Math.sign(past) === -way ? d : past + d;
+      if (Math.abs(past) > 40) { done = true; turn(way); }
+    };
+    r.addEventListener("touchmove", move, { passive: true });
+    r.addEventListener("touchend", move, { passive: true });
+  }
+  function turnByWheel(box) {
+    let sum = 0, at = -1e4;
+    box.addEventListener("wheel", (e) => {
+      const way = Math.sign(e.deltaY), r = e.target.closest(".rows.long");
+      if (!way || e.ctrlKey || (r && !ended(r, way))) return void (sum = 0);
+      e.preventDefault();
+      if (e.timeStamp - at < 700) return;                       // the rest of the same turn of the wheel
+      const n = e.deltaY * (e.deltaMode ? 40 : 1);              // some browsers count in lines
+      sum = Math.sign(sum) === way ? sum + n : n;
+      if (Math.abs(sum) >= 40) { sum = 0; at = e.timeStamp; turn(way); }
+    }, { passive: false });
   }
 
   // ---------------------------------------------------------------- both

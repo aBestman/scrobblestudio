@@ -293,13 +293,14 @@ button, select { font: inherit; color: inherit; }
 /* the songs of a card: five rows, then it scrolls */
 .leaf .rows { --row: 44px; margin-top: 16px; } .leaf .rows:not(.all) { flex: 0 1 auto; min-height: calc(2 * var(--row)); max-height: calc(5 * var(--row)); overflow-y: auto; scrollbar-width: none; touch-action: pan-y; } .leaf .rows::-webkit-scrollbar { display: none; }
 .leaf .rows:not(.all):not(:has(li:nth-child(2))) { min-height: var(--row); }
+.leaf .rows.long { overscroll-behavior: contain; }      /* js/t2kyou.js turns the page at its end */
 .leaf .rows.fades { -webkit-mask: linear-gradient(#000 calc(100% - 22px), rgba(0, 0, 0, .25)); mask: linear-gradient(#000 calc(100% - 22px), rgba(0, 0, 0, .25)); }
 .leaf .rows li { height: var(--row); } .leaf .rows li + li { border-color: color-mix(in srgb, currentColor 24%, transparent); } .leaf .rows .srow { min-height: 0; height: 100%; padding: 0; color: inherit; font-size: 16px; }
 .leaf .rows span:not(.chg, .sr) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .leaf .rows b, .leaf .rows small { display: inline; color: inherit; } .leaf .rows em small { font-size: 13px; font-weight: 400; } .leaf .rows .chg { min-width: 0; padding: 0; color: inherit; }
 .leaf:nth-child(3n + 2) .chg::before { background: var(--white); } .leaf:nth-child(3n) .chg.up::before { background: #12874a; } .leaf:nth-child(3n) .chg.down::before { background: var(--red); }
 .tune { display: flex; align-items: center; gap: 14px; margin-top: 18px; padding-right: 18px; } .tune .play { flex: none; width: 50px; height: 50px; margin: 0; } .tune .play svg { width: 24px; height: 24px; } .tune .srow { min-height: 50px; } .tune .srow b { font-size: 17px; line-height: 1.25; } .tune small { color: inherit; } .leaf:nth-child(3n) .play { background: var(--black); color: var(--white); }
 .leaf > div > * { opacity: 0; translate: 0 26px; } .leaf.in > div > * { opacity: 1; translate: 0; transition: opacity .45s, translate .55s cubic-bezier(.2, .7, .2, 1); } .leaf.in > div > :nth-child(2) { transition-delay: .08s; } .leaf.in > div > :nth-child(3) { transition-delay: .2s; } .leaf.in > div > :nth-child(4) { transition-delay: .32s; } .leaf.in > div > :nth-child(5) { transition-delay: .42s; }
-.down { position: absolute; left: 50%; bottom: calc(100px + env(safe-area-inset-bottom)); width: 16px; height: 16px; border: solid currentColor; border-width: 0 3px 3px 0; transform: translateX(-50%) rotate(45deg); }
+.swipe { position: absolute; left: 50%; bottom: calc(100px + env(safe-area-inset-bottom)); width: 16px; height: 16px; border: solid currentColor; border-width: 0 3px 3px 0; transform: translateX(-50%) rotate(45deg); }
 .dotsv { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); display: grid; gap: 7px; color: var(--white); pointer-events: none; } .dotsv.ink { color: var(--black); } .dotsv i { width: 6px; height: 6px; border-radius: 3px; background: currentColor; opacity: .45; transition: height .2s; } .dotsv i.on { height: 20px; opacity: 1; }
 .tale .tabs, .tale .np { background: rgba(18, 18, 20, .88); }
 

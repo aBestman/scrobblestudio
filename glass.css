@@ -370,7 +370,7 @@ button, select { font: inherit; color: inherit; }
   .pick:first-child { flex: 0 0 108px; }
   .pick:first-child span { position: absolute; clip-path: inset(50%); width: 1px; } .pick:first-child b { margin-left: auto; }
 }
-@media (max-width: 390px) { .tiles span { font-size: 13px; } .pick i { display: none; } .pick span::first-letter { text-transform: uppercase; } }
+@media (max-width: 390px) { .tiles .pane { padding-inline: 12px; } .tiles span { font-size: 13px; } .pick i { display: none; } .pick span::first-letter { text-transform: uppercase; } }
 @media (prefers-reduced-motion: reduce) { .record, .sleeve { animation: none; } .more { transition: none; } .live i { animation: none; } .thumb { transition: none; } .menu, .settings[open] { animation: none; } :is(.sheet, .leaf) .switch input, :is(.sheet, .leaf) .switch input::before, .dotsv i { transition: none; } .leaf > div > *, .leaf.in > div > * { opacity: 1; translate: 0; transition: none; } }
 @media (hover: hover) { .menu button:not([aria-selected="true"]):hover, .hit:hover, .bubble:hover, .back:hover, .chart:hover { background: rgba(255, 255, 255, .24); } .label:hover { background: rgba(255, 255, 255, .2); } .song:hover { border-color: rgba(255, 255, 255, .28); } }
 @media (min-width: 700px) {

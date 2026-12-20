@@ -1,7 +1,7 @@
 // The Top 2000 list in the new look (top2000.html): one edition, all 2000 songs, with the change since another edition.
 // The lists and the labels come from engine-top2000.js (Engine.t2k); your scrobbles aren't needed, so it opens fast.
 // Tap a song for its chart, then its artist for all the artist's songs in that edition.
-// Address: top2000.html?year=2025&since=2020&artist=queen (since=none: no changes shown). Nothing = newest edition, one before it.
+// Address: top2000.html?year=2025&since=2020&artist=queen (since=none: no changes shown); only=queen or song=12: what you searched. Nothing = newest edition, one before it.
 (() => {
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -27,7 +27,8 @@
   const NUM = { top10: "10", top100: "100" };                   // icon only: the number says it better than a star
   const icon = (d) => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${d}"/></svg>`;
 
-  let T = null, year = null, since = null, artist = null;      // since: an edition before `year`, or null = no changes; artist: key or null = the whole list
+  let T = null, year = null, since = null, artist = null, filter = null;      // since: an edition before `year`, or null = no changes; artist: key or null = the whole list;
+                                                                // filter: { artist: key } or { song: id } chosen in the search box, or null
   const before = (y) => T.years[T.years.indexOf(y) - 1] ?? null;
 
   // ---------------------------------------------------------------- one song
@@ -42,6 +43,21 @@
     const n = was - now;
     if (!n) return { html: `<span class="chg same" title="Same place as in ${from}"><span class="sr">same place</span></span>` };
     return { html: `<span class="chg ${n > 0 ? "up" : "down"}" title="#${was} in ${from}"><span class="sr">${n > 0 ? "up" : "down"}</span>${fmt(Math.abs(n))}</span>` };
+  }
+  // A song that isn't in this edition: the last edition it was in, or (for an older edition) the first one later on.
+  function elsewhere(s, yi) {
+    let i = yi - 1;
+    while (i >= 0 && !s.p[i]) i--;
+    const later = i < 0;
+    if (later) for (i = yi + 1; !s.p[i]; ) i++;
+    return { i, later, year: T.years[i], pos: s.p[i] };
+  }
+  function absent(id, yi) {
+    const s = T.songs[id], e = elsewhere(s, yi);
+    return `<li class="song absent" data-id="${id}"><span class="pos">–</span>
+      <div class="what"><h2><button type="button" class="open" aria-expanded="false">${esc(s.t)}</button></h2><p><span class="who">${esc(s.a)}</span>${s.y ? ` <span class="rel">${s.y}</span>` : ""}</p>
+      <div class="note"><b>${e.later ? `Not yet in the ${T.years[yi]} list` : `No longer in the ${T.years[yi]} list`}</b>
+        <button type="button" class="go" data-go="${e.year}">${e.later ? "First" : "Last"} in ${e.year} at #${fmt(e.pos)}</button></div></div></li>`;
   }
   function row(id, yi, ci) {
     const s = T.songs[id], c = change(s, yi, ci);
@@ -124,6 +140,8 @@
     else setTimeout(() => { if (!li.classList.contains("on")) more.remove(); }, 250);
   }
   $("#songs").addEventListener("click", (e) => {
+    const go = e.target.closest("[data-go]");
+    if (go) return goTo(Number(go.closest(".song").dataset.id), Number(go.dataset.go));
     const who = e.target.closest("[data-artist]");
     if (who) return openArtist(who.dataset.artist, who.closest(".song"));
     const b = e.target.closest(".open");
@@ -151,9 +169,17 @@
   // ---------------------------------------------------------------- one artist: all songs in this edition as bars
   // Highest position first, higher bar = higher position. Red = this edition; green = won since the other
   // edition, light red = lost (the colours of the arrows); grey = out of the list: those come last. A star = new, an open star = back.
+  let perArtist = null;                                         // artist key -> songs (made once; the search asks often)
+  function songsOf(key) {
+    if (!perArtist) {
+      perArtist = new Map();
+      for (const s of T.songs) for (const k of Engine.t2k.who(s.a)) perArtist.has(k) ? perArtist.get(k).push(s) : perArtist.set(k, [s]);
+    }
+    return perArtist.get(key) || [];
+  }
   const mine = () => {                                          // { now: ids in this edition, gone: ids that were in the other one }
     const yi = T.years.indexOf(year), ci = since === null ? -1 : T.years.indexOf(since);
-    const all = T.songs.filter((s) => Engine.t2k.who(s.a).includes(artist));
+    const all = songsOf(artist);
     return { yi, ci, now: all.filter((s) => s.p[yi]).sort((a, b) => a.p[yi] - b.p[yi]).map((s) => s.id),
       gone: ci < 0 ? [] : all.filter((s) => !s.p[yi] && s.p[ci]).sort((a, b) => a.p[ci] - b.p[ci]).map((s) => s.id) };
   };
@@ -205,12 +231,16 @@
       svg.classList.remove("pick1"); gs.forEach((o) => o.classList.remove("lit")); read.innerHTML = summary;
     });
   }
-  // The way back leads to the same song in the list, still open.
-  function openArtist(key, li) {
+  // A step you can go back from. The way back leads to the same place in the list, with the same song open.
+  function leave(li) {
+    const line = $("#bar").getBoundingClientRect().bottom;
+    li = li || (scrollY > 0 ? [...rows()].find((r) => r.getBoundingClientRect().bottom > line) : null);
     history.scrollRestoration = "manual";
-    history.replaceState({ ...history.state, id: Number(li.dataset.id), top: li.getBoundingClientRect().top }, "");
-    const u = new URL(location.href); u.searchParams.set("artist", key);
-    history.pushState({ inside: true }, "", u);
+    history.replaceState({ ...history.state, open: opened, id: li ? Number(li.dataset.id) : null, top: li ? li.getBoundingClientRect().top : 0 }, "");
+    history.pushState({ inside: true }, "");                    // draw() writes the address
+  }
+  function openArtist(key, li) {
+    leave(li);
     artist = key; opened = null;
     draw();
     scrollTo(0, 0);
@@ -218,9 +248,9 @@
   addEventListener("popstate", (e) => {
     if (!T) return;
     readAddress();
-    opened = e.state?.id ?? null;
+    opened = e.state?.open ?? null;
     draw();
-    const li = opened !== null && $(`.song[data-id="${opened}"]`);
+    const li = e.state?.id != null && $(`.song[data-id="${e.state.id}"]`);
     if (!li) return scrollTo(0, 0);
     scrollBy(0, li.getBoundingClientRect().top - e.state.top);
     hold(li, e.state.top);
@@ -239,12 +269,20 @@
     $("#year").innerHTML = options(T.years.slice().reverse(), year);
     $("#cmp").innerHTML = options(T.years.slice(0, yi).reverse(), since) + `<option value="none"${since === null ? " selected" : ""}>Off</option>`;
     $("#cmp").disabled = yi === 0;                              // the first edition has nothing before it
-    const a = artist && mine(), ids = a ? a.now : [...T.byYear[yi]].filter((id) => id >= 0);
+    const a = artist && mine(), f = !a && filter ? found(yi) : null;
+    const ids = a ? a.now : f ? f.now : [...T.byYear[yi]].filter((id) => id >= 0);
     // In groups of 50: the browser skips whole groups that are off screen (glass.css). Per row that was 4 times slower.
     let html = "";
     for (let i = 0; i < ids.length; i += 50) html += `<ol class="group" start="${i + 1}">${ids.slice(i, i + 50).map((id) => row(id, yi, ci)).join("")}</ol>`;
     if (a && a.gone.length) html += `<h2 class="part">Out since ${since}</h2><ol class="group">${a.gone.map((id) => row(id, yi, ci)).join("")}</ol>`;
+    if (f && f.not.length) html += `${filter.artist ? `<h2 class="part">Not in the ${year} list <span>${f.not.length}</span></h2>` : ""}<ol class="group">${f.not.map((id) => absent(id, yi)).join("")}</ol>`;
     $("#songs").innerHTML = html;
+    $("#found").hidden = !f;
+    $("#found").innerHTML = f ? f.head : "";
+    document.body.classList.toggle("filtered", Boolean(f));
+    $("#search").hidden = Boolean(a);
+    $("#q").value = f ? f.name : "";
+    $("#clear").hidden = !f;
     const name = a ? Engine.t2k.artists().get(artist).name : "Top 2000";
     $("#title").textContent = name;
     document.body.classList.toggle("one", Boolean(a));
@@ -252,18 +290,18 @@
     if (a) drawArtist();
     const open = opened !== null && $(`.song[data-id="${opened}"]`);
     if (open) expand(open);
-    document.title = `${a ? `${name} in the Top 2000` : "Top 2000"} of ${year} · Scrobble Studio`;
+    document.title = `${a || f ? `${(f || { name }).name} in the Top 2000` : "Top 2000"} of ${year} · Scrobble Studio`;
     const u = new URL(location.href);
     year === T.years.at(-1) ? u.searchParams.delete("year") : u.searchParams.set("year", year);
     since === before(year) ? u.searchParams.delete("since") : u.searchParams.set("since", since ?? "none");
     a ? u.searchParams.set("artist", artist) : u.searchParams.delete("artist");
+    filter?.artist ? u.searchParams.set("only", filter.artist) : u.searchParams.delete("only");
+    filter && !filter.artist ? u.searchParams.set("song", filter.song) : u.searchParams.delete("song");
     history.replaceState(history.state, "", u);
   }
   $("#year").addEventListener("change", (e) => {
-    const usual = since === before(year);
-    year = Number(e.target.value);
     // Changes stay "since the edition before", unless you chose another one that still comes earlier (or Off).
-    if (usual || (since !== null && since >= year)) since = before(year);
+    setYear(Number(e.target.value));
     opened = null;
     draw();
     scrollTo(0, 0);
@@ -306,6 +344,123 @@
     inPlace(() => named(on));
   });
 
+  // ---------------------------------------------------------------- search: artists and songs from every edition
+  // An artist filters the list to their songs; a song in this edition is opened in the list; a song that isn't
+  // in it is shown on its own, with the edition it was last in.
+  const hits = $("#hits"), q = $("#q");
+  function found(yi) {
+    if (!filter.artist) {
+      const s = T.songs[filter.song], on = Boolean(s.p[yi]);
+      return { name: s.t, now: on ? [s.id] : [], not: on ? [] : [s.id], head: "" };
+    }
+    const all = songsOf(filter.artist), name = Engine.t2k.artists().get(filter.artist).name;
+    const now = all.filter((s) => s.p[yi]).sort((a, b) => a.p[yi] - b.p[yi]).map((s) => s.id);
+    // The most recent first; songs that only come later (older editions) at the end.
+    const not = all.filter((s) => !s.p[yi]).map((s) => ({ s, e: elsewhere(s, yi) }))
+      .sort((a, b) => a.e.later - b.e.later || (a.e.later ? a.e.i - b.e.i : b.e.i - a.e.i) || a.e.pos - b.e.pos);
+    let line = `<p><b>${now.length} ${now.length === 1 ? "song" : "songs"}</b> in ${year}</p>`;
+    if (!now.length) {
+      const e = not[0].e, n = all.filter((s) => s.p[e.i]).length;
+      line = `<div class="note"><b>${e.later ? "Not yet" : "No longer"} in the ${year} list</b>
+        <button type="button" class="go" data-edition="${e.year}">${e.later ? "First" : "Last"} in ${e.year} with ${n} ${n === 1 ? "song" : "songs"}</button></div>`;
+    }
+    return { name, now, not: not.map((x) => x.s.id), head: `<div><h1>${esc(name)}</h1>${line}</div>${now.length ? `<button type="button" class="chart" id="toChart">Chart</button>` : ""}` };
+  }
+  function setYear(y) {
+    const usual = since === before(year);
+    year = y;
+    if (usual || (since !== null && since >= y)) since = before(y);
+  }
+  function goTo(id, y = year) {                                 // a song in the whole list of an edition, opened
+    leave();
+    if (y !== year) setYear(y);
+    filter = null; artist = null; opened = id;
+    draw();
+    const li = $(`.song[data-id="${id}"]`), top = $("#bar").getBoundingClientRect().bottom + 14;
+    scrollBy(0, li.getBoundingClientRect().top - top);
+    hold(li, li.getBoundingClientRect().top > top + 2 ? li.getBoundingClientRect().top : top);
+  }
+  function choose(el) {
+    close();
+    q.blur();                                                   // puts the keyboard away
+    const id = Number(el.dataset.song);
+    if (el.dataset.song && T.songs[id].p[T.years.indexOf(year)]) return goTo(id);
+    leave();
+    filter = el.dataset.song ? { song: id } : { artist: el.dataset.key };
+    opened = filter.artist ? null : id;
+    draw();
+    scrollTo(0, 0);
+  }
+  $("#found").addEventListener("click", (e) => {
+    if (e.target.closest("#toChart")) return openArtist(filter.artist);
+    const b = e.target.closest("[data-edition]");
+    if (!b) return;
+    leave();
+    setYear(Number(b.dataset.edition));
+    draw(); scrollTo(0, 0);
+  });
+
+  const PERSON = "M8 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.5 14a5.5 5.5 0 0 1 11 0";
+  let at = -1;                                                  // the result chosen with the arrow keys
+  async function suggest() {
+    const text = q.value.trim();
+    $("#clear").hidden = !q.value;
+    if (!text) return close();
+    const r = await api("/api/t2k/suggest?q=" + encodeURIComponent(text));
+    if (q.value.trim() !== text || document.activeElement !== q) return;   // you typed on, or left
+    const yi = T.years.indexOf(year);
+    const away = (e) => `<span class="away">${e.later ? "First" : "Last"} in ${e.year}</span>`;
+    const artists = r.artists.slice(0, 4).map((a) => {
+      const all = songsOf(a.key), n = all.filter((s) => s.p[yi]).length;
+      const last = n ? null : all.map((s) => elsewhere(s, yi)).sort((x, y) => x.later - y.later || (x.later ? x.i - y.i : y.i - x.i))[0];
+      return `<div role="option" class="hit person${n ? "" : " no"}" data-key="${esc(a.key)}"><span class="ic">${icon(PERSON)}</span><span class="tx"><b>${esc(a.name)}</b><small>${n ? `${n} ${n === 1 ? "song" : "songs"} in ${year}` : `Not in the ${year} list`}</small></span>${last ? away(last) : ""}</div>`;
+    });
+    const songs = r.songs.map(({ id }) => {
+      const s = T.songs[id], p = s.p[yi];
+      return `<div role="option" class="hit${p ? "" : " no"}" data-song="${id}"><span class="ic">${p || "–"}</span><span class="tx"><b>${esc(s.t)}</b><small>${esc(s.a)}</small></span>${p ? "" : away(elsewhere(s, yi))}</div>`;
+    });
+    hits.innerHTML = (artists.length ? `<div role="group" aria-label="Artists"><h3>Artists</h3>${artists.join("")}</div>` : "") + (songs.length ? `<div role="group" aria-label="Songs"><h3>Songs</h3>${songs.join("")}</div>` : "")
+      || `<p>Nothing found for “${esc(text)}” in any edition.</p>`;
+    hits.querySelectorAll(".hit").forEach((h, i) => (h.id = "hit" + i));
+    at = -1; q.removeAttribute("aria-activedescendant");
+    hits.hidden = false; hits.scrollTop = 0;
+    q.setAttribute("aria-expanded", true);
+    fit();
+  }
+  function close() {
+    hits.hidden = true; at = -1;
+    q.setAttribute("aria-expanded", false); q.removeAttribute("aria-activedescendant");
+  }
+  // The results end above the phone's keyboard.
+  function fit() {
+    const v = window.visualViewport;
+    hits.style.maxHeight = Math.max(160, (v ? v.offsetTop + v.height : innerHeight) - $("#bar").getBoundingClientRect().bottom - 18) + "px";
+  }
+  window.visualViewport?.addEventListener("resize", () => { if (!hits.hidden) fit(); });
+  q.addEventListener("input", suggest);
+  q.addEventListener("focus", () => { q.select(); if (q.value && !filter) suggest(); });
+  q.addEventListener("keydown", (e) => {
+    const all = [...hits.querySelectorAll(".hit")];
+    if (e.key === "Escape") { if (!hits.hidden) { e.preventDefault(); close(); } return; }
+    if (hits.hidden || !all.length) return;
+    if (e.key === "Enter") { e.preventDefault(); return choose(all[Math.max(at, 0)]); }
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    at = (at + (e.key === "ArrowDown" ? 1 : at < 0 ? 0 : -1) + all.length) % all.length;
+    all.forEach((h, i) => { h.classList.toggle("at", i === at); h.setAttribute("aria-selected", i === at); });
+    all[at].scrollIntoView({ block: "nearest" });
+    q.setAttribute("aria-activedescendant", all[at].id);
+  });
+  hits.addEventListener("click", (e) => { const h = e.target.closest(".hit"); if (h) choose(h); });
+  document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#hits, #search")) close(); });
+  $("#clear").addEventListener("click", () => {
+    close();
+    q.value = ""; $("#clear").hidden = true;
+    if (!filter) return q.focus();
+    filter = null; opened = null;
+    draw(); scrollTo(0, 0);
+  });
+
   // Tap a label: what it means.
   let tipTimer;
   $("#songs").addEventListener("click", (e) => {
@@ -343,6 +498,7 @@
     $("#lensMap").setAttribute("href", c.toDataURL());
     bar.classList.add("lens");
   }
+  new ResizeObserver(() => document.documentElement.style.setProperty("--bar", bar.offsetHeight + "px")).observe(bar);   // songs scroll to just under it
   if (navigator.userAgentData?.brands.some((b) => b.brand === "Chromium")) new ResizeObserver(lens).observe(bar);
 
   // ---------------------------------------------------------------- start
@@ -350,7 +506,9 @@
     const q = new URLSearchParams(location.search), y = Number(q.get("year")), c = Number(q.get("since"));
     year = T.years.includes(y) ? y : T.years.at(-1);
     since = q.get("since") === "none" ? null : T.years.includes(c) && c < year ? c : before(year);
-    artist = Engine.t2k.artists().has(q.get("artist")) ? q.get("artist") : null;
+    const known = (k) => (Engine.t2k.artists().has(k) ? k : null), only = known(q.get("only")), song = q.get("song");
+    artist = known(q.get("artist"));
+    filter = only ? { artist: only } : song !== null && T.songs[song] ? { song: Number(song) } : null;
   }
   (async () => {
     await Engine.t2k.ready();

@@ -332,7 +332,7 @@
     const qs = words.join(" ");
     const artists = [...T.artists.values()].filter((e) => words.every((w) => e.key.includes(w)))
       .sort((a, b) => (b.key.startsWith(qs) - a.key.startsWith(qs)) || b.songs - a.songs).slice(0, 6)
-      .map((e) => ({ name: e.name, songs: e.songs }));
+      .map((e) => ({ key: e.key, name: e.name, songs: e.songs }));
     const best = (s) => Math.min(...s.p.filter(Boolean));
     const songs = T.songs.filter((s) => words.every((w) => s.find.includes(w)))
       .sort((a, b) => (fold(b.t).startsWith(qs) - fold(a.t).startsWith(qs)) || best(a) - best(b)).slice(0, 8)

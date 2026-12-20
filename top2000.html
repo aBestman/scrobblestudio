@@ -22,6 +22,13 @@
       <select id="cmp"></select></label>
     <button type="button" class="names" id="names" aria-pressed="false" aria-label="Show label names" title="Show label names">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12.2V5a1.5 1.5 0 0 1 1.5-1.5h7.2l8 8a1.8 1.8 0 0 1 0 2.5l-6.2 6.2a1.8 1.8 0 0 1-2.5 0zM8 8h.01"/></svg></button>
+    <div class="search" id="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5 20 20"/></svg>
+      <input type="search" id="q" placeholder="Search all editions" aria-label="Search artists and songs in all editions" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"
+        role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list">
+      <button type="button" class="clear" id="clear" aria-label="Clear search" hidden></button>
+    </div>
+    <div class="hits" id="hits" role="listbox" aria-label="Search results" hidden></div>
   </div>
 
   <header class="mast">
@@ -31,6 +38,7 @@
 
   <main>
     <section class="artist" id="artist" hidden></section>
+    <section class="found" id="found" hidden></section>
     <div class="songs" id="songs"></div>
     <p class="problem" id="problem" role="alert" hidden></p>
   </main>

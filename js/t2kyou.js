@@ -13,7 +13,8 @@ window.T2kYou = (() => {
   let cache = null;                                             // { own, me, f }
 
   // Which buttons share a line: as few lines as possible, then evenly filled, then as close to their own order as possible.
-  function pack(wide, room, gap) {                              // widths -> lines of indexes; tries every combination (12 buttons: some 4000)
+  function pack(wide, room, gap) {                              // widths -> lines of indexes; tries every combination, so many buttons go in pieces
+    if (wide.length > 13) return [...pack(wide.slice(0, 12), room, gap), ...pack(wide.slice(12), room, gap).map((l) => l.map((i) => i + 12))];
     const all = (1 << wide.length) - 1, best = [[0, 0, 0]];     // set of buttons -> [lines, cost, the line with its first button]
     for (let set = 1; set <= all; set++) {
       const first = set & -set, rest = set ^ first;
@@ -117,7 +118,6 @@ window.T2kYou = (() => {
       solo: mine.filter((s) => s.by.length === 1),
       ...more(),
     };
-    f.era = [...f.decades.you].sort((a, b) => b[1] - a[1])[0] || null;                          // [decade, share]
     cache = { own: O, me: who.name, f };
     return f;
   }
@@ -144,9 +144,9 @@ window.T2kYou = (() => {
   // A year: the votes of that year, next to the Top 2000 of that year. All years: every vote, next to the latest Top 2000.
   const FATES = [["up", "Rising", "#2fa866"], ["new", "New in list", "#3f8ae0"], ["back", "Back in list", "#c98a12"], ["same", "Unchanged", "#fff"],
     ["down", "Dropping", "#e0343a"], ["out", "Out of list", "#9a63d8"], ["wild", "Wildcard", "#7c7c85"]];
-  let cut = {};                                                 // { me, year (null: all), fate (null: all), song (the open one) }
+  let cut = {};                                                 // { f, year (null: all), fate (null: all), song (the open one), at (where you were, when you leave for a song) }
   function votes(f) {
-    if (cut.me !== f.who.name) cut = { me: f.who.name, year: null, fate: null, song: null };
+    if (cut.f !== f) cut = { f, year: null, fate: null, song: null };      // someone else, or new lists
     const y = cut.year, n = (s) => (y ? 1 : f.count(s)), mine = y ? f.mine.filter((s) => f.in(s, y)) : f.mine;
     const parts = FATES.map(([key, name, color]) => ({ key, name, color, n: mine.filter((s) => f.fate(s, y) === key).reduce((t, s) => t + n(s), 0) })).filter((p) => p.n);
     if (!parts.some((p) => p.key === cut.fate)) cut.fate = null;
@@ -160,7 +160,7 @@ window.T2kYou = (() => {
     const place = (s) => f.place(s, y) || 1e5, list = mine.filter((s) => !on || f.fate(s, y) === on.key).sort((a, b) => place(a) - place(b));
     return `<section class="pane votes"><div class="head"><h2>Your votes</h2><div class="years" role="group" aria-label="Year">${[null, ...f.years].map((x) =>
       `<button type="button" data-year="${x || ""}" aria-pressed="${x === y}">${x || "All"}</button>`).join("")}</div></div>
-      <div class="split"><svg class="ring" viewBox="0 0 160 160" aria-hidden="true">${ring}<text x="80" y="${88}">${fmt(shown)}</text><text class="of" x="80" y="106">${shown === 1 ? "vote" : "votes"}</text></svg>
+      <div class="split"><svg class="ring" viewBox="0 0 160 160" aria-hidden="true">${ring}<text x="80" y="88">${fmt(shown)}</text><text class="of" x="80" y="106">${shown === 1 ? "vote" : "votes"}</text></svg>
       <ul class="fates">${parts.map((p) => `<li><button type="button" data-fate="${p.key}" aria-pressed="${p === on}"${on && on !== p ? ` class="dim"` : ""}><i style="--c:${p.color}"></i><span>${p.name}</span><b>${fmt(p.n)}</b></button></li>`).join("")}</ul></div>
       <ul class="rows ten">${list.map((s) => `<li${s.id === cut.song ? ` class="open"` : ""}><button type="button" class="srow" data-song="${s.id}" aria-expanded="${s.id === cut.song}"><span><b>${esc(s.t)}</b><small>${esc(s.a)}</small></span><em>${f.place(s, y) ? `#${fmt(f.place(s, y))}` : "–"}</em></button>${s.id === cut.song ? about(f, s) : ""}</li>`).join("")}</ul></section>`;
   }
@@ -172,15 +172,18 @@ window.T2kYou = (() => {
       ${s.real ? `<button type="button" class="small" data-top="${s.real.id}">Show in Top 2000</button>` : ""}</div>`;
   }
   function unfold(b) {                                          // a song of the list opens, the one that was open closes
-    const list = b.closest(".ten"), li = b.parentNode, id = Number(b.dataset.song), old = list.querySelector("li.open");
-    if (old) { old.classList.remove("open"); old.querySelector(".about").remove(); old.firstElementChild.setAttribute("aria-expanded", false); }
+    const list = b.closest(".ten"), li = b.parentNode, id = Number(b.dataset.song), old = list.querySelector("li.open"), top = b.getBoundingClientRect().top;
+    if (old) {
+      old.classList.remove("open"); old.querySelector(".about").remove(); old.firstElementChild.setAttribute("aria-expanded", false);
+      list.scrollTop += b.getBoundingClientRect().top - top;    // one above it closed: what you tapped stays under your finger
+    }
     cut.song = old === li ? null : id;
     if (cut.song !== null) {
       li.classList.add("open"); li.insertAdjacentHTML("beforeend", about(facts(me()), song(id))); b.setAttribute("aria-expanded", true);
       const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", box = list.getBoundingClientRect(), r = li.getBoundingClientRect();
       const inside = Math.max(0, Math.min(r.bottom - box.bottom, r.top - box.top));      // all of it in the list, and then above the tabs
       if (r.top < box.top) list.scrollBy({ top: r.top - box.top, behavior }); else if (inside) list.scrollBy({ top: inside, behavior });
-      const below = r.bottom - inside - (innerHeight - 150);
+      const below = Math.min(r.bottom - inside - (innerHeight - 150), r.top - inside - 12);
       if (below > 0) scrollBy({ top: below, behavior });
     }
     list.dispatchEvent(new Event("scroll"));                    // the bar beside it
@@ -517,14 +520,14 @@ window.T2kYou = (() => {
       if (part) return filterVotes(part);
       const one = e.target.closest(".votes [data-song]"), top = e.target.closest(".votes [data-top]");
       if (one) return unfold(one);
-      if (top) return hooks.open("t2k", Number(top.dataset.top));
+      if (top) return leave("t2k", top.dataset.top);
       const pick = e.target.closest("[data-me]"), play = e.target.closest("[data-play]"), s = e.target.closest("[data-own]");
       if (pick) { localStorage.setItem(ME, pick.dataset.me); return draw(); }
       if (play) {
         const bar = play.closest("[data-tune]");
         return bar.classList.contains("playing") ? T2kLink.hold() : T2kLink.play(song(bar.dataset.tune), play);
       }
-      if (s) return hooks.open("own", Number(s.dataset.own));
+      if (s) return leave("own", s.dataset.own);
       const out = e.target.closest("[data-share]");
       if (out) return share(out.closest(".leaf"), out);
       if (e.target.closest("[data-again]")) { told = {}; return draw(); }      // from the top, with other songs where chance picks them
@@ -532,12 +535,20 @@ window.T2kYou = (() => {
     });
     $("#extra").addEventListener("change", (e) => { if (e.target.id === "along") { localStorage.setItem(SOUND, e.target.checked ? "1" : "0"); playsAlong(); } });
   }
-  // h: { lists() -> { t2k, own }, open(kind, song), say(name, text) }
+  function leave(list, id) {                                    // to a song in one of the lists; back leads to where you were on Stats
+    if (view === "you") cut.at = { page: scrollY, list: $(".votes .ten").scrollTop };
+    hooks.open(list, Number(id));
+  }
+  // h: { lists() -> { t2k, own }, open(kind, song), say(name, text) }. Gives how far down the page starts.
   function show(v, h) {
     if (!hooks) { hooks = h; wire(); }
     seen?.disconnect();
     view = v;
     draw();
+    const at = v === "you" && $(".votes") && cut.at;
+    if (!at) return 0;
+    cut.at = null; $(".votes .ten").scrollTop = at.list;
+    return at.page;
   }
   function hide() { if (T2kEmbed.on) T2kEmbed.stop(); seen?.disconnect(); seen = null; view = null; $("#extra").innerHTML = ""; }
   return { show, hide, playing, lines, redraw: () => view && draw() };

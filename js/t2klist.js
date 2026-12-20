@@ -138,6 +138,7 @@
       more = li.querySelector(".more");
     }
     const plot = more.querySelector(".plot"), w = Math.round(plot.clientWidth);
+    if (!w) return;                                             // behind another tab: drawn again when the list is back
     plot.innerHTML = chart(s, w);
     const svg = plot.firstChild, text = more.querySelector("p");
     const point = (e) => {                                      // slide over the chart to read each edition
@@ -813,10 +814,10 @@
     $("#extra").hidden = !v;
     mark();
     if (!v) return;
-    T2kYou.show(v, { lists, open: visit, say });
+    const from = T2kYou.show(v, { lists, open: visit, say });
     document.title = `${v === "you" ? "Stats" : "Story"} · Scrobble Studio`;
     history.replaceState(history.state, "", `${location.pathname}?list=${v}`);
-    scrollTo(0, 0);
+    scrollTo(0, from);
   }
   const tabs = $("#tabs"), page = $("#page"), thumb = $("#thumb");
   const keep = () => { kept[kind] = { T, year, since, artist, filter, opened, perArtist, home, place: place() }; };

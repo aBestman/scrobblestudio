@@ -265,8 +265,8 @@ button, select { font: inherit; color: inherit; }
 .chg.gone { background: #55555c; color: var(--white); }
 
 /* ---- the tabs You and Story (js/t2kyou.js): the list, the bar and what belongs to them step aside */
-.view .bar, .view .mast, .view main, .view .live, .view .top { display: none; }
-.you { max-width: 720px; margin: 0 auto; padding-top: calc(34px + env(safe-area-inset-top)); } .you h1 { padding: 0 6px 16px; font: 800 min(15vw, 72px)/1 var(--num); letter-spacing: -.012em; overflow-wrap: anywhere; }
+.view .bar, .view .mast, .view main, .view .live, .view .top { display: none; } body:has(.dressed) .record { visibility: hidden; }   /* covers instead of the record */
+.you { max-width: 720px; margin: 0 auto; padding-top: calc(34px + env(safe-area-inset-top)); } .you h1 { padding: 0 6px 16px; font: 800 calc(min(15vw, 72px) * var(--fit, 1))/1 var(--num); letter-spacing: -.012em; } .fit { display: inline-block; white-space: nowrap; }
 .pickme { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; } .pickme .chip { color: inherit; cursor: pointer; }
 .pane { margin-bottom: 8px; padding: 18px 16px; border: 1px solid var(--edge); border-radius: 22px; background: var(--pane); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 -1px 0 rgba(255, 255, 255, .06), inset 0 0 16px rgba(255, 255, 255, .045); }
 .pane h2 { font-size: 18px; line-height: 1.25; } .why { margin-top: 3px; font-size: 14px; color: var(--soft); } .pane h2 + :not(.why), .why + * { margin-top: 14px; }
@@ -287,7 +287,7 @@ button, select { font: inherit; color: inherit; }
 .leaf > div { position: relative; display: flex; flex-direction: column; max-height: 100%; min-height: 0; } .leaf > div > * { flex: none; }
 .leaf:nth-child(3n + 2) { background: var(--red); } .story:not(.dressed) .leaf:nth-child(3n) { background: #f4f4f2; color: var(--black); }
 .leaf p { font-size: 19px; font-weight: 600; } .leaf .name { font-size: 24px; line-height: 1.2; font-weight: 700; overflow-wrap: anywhere; }
-.leaf h2 { margin: 0 0 4px; font: 800 min(30vw, calc(150vw / var(--len)), calc(1000px / var(--len)), 17vh, 180px)/1.12 var(--num); letter-spacing: -.02em; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; } .leaf h2 small { margin-left: -.5em; font-size: 24px; font-weight: 700; letter-spacing: 0; white-space: nowrap; }
+.leaf h2 { margin: 0 0 4px; font: 800 calc(min(30vw, 150vw / var(--len), 1000px / var(--len), 17vh, 180px) * var(--fit, 1))/1.12 var(--num); letter-spacing: -.02em; font-variant-numeric: tabular-nums; } .leaf h2 small { margin-left: -.5em; font-size: 24px; font-weight: 700; letter-spacing: 0; white-space: nowrap; }
 .leaf .say { max-width: 26em; line-height: 1.32; text-wrap: pretty; }
 .leaf .pickme { margin: 20px 0; } .leaf .switch { display: flex; align-items: center; gap: 14px; min-height: 48px; max-width: 420px; } .leaf .do { align-self: flex-start; } .leaf .hint { margin-top: 8px; font-size: 15px; }
 /* the songs of a card: five rows, then it scrolls */

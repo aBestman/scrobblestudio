@@ -116,7 +116,7 @@ window.T2kYou = (() => {
   const picker = (who) => `<div class="pickme" role="group" aria-label="Who are you?">${voters(hooks.lists().own).map((p) => `<button type="button" class="hit chip${p.name === who?.name ? " on" : ""}" data-me="${esc(p.name)}" aria-pressed="${p.name === who?.name}">${esc(p.name)}</button>`).join("")}</div>`;
   function drawYou() {
     const who = me();
-    $("#extra").innerHTML = `<div class="you"><h1>${who ? esc(who.name) : "Who are you?"}</h1>${picker(who)}${who ? STATS.map((p) => p(facts(who))).join("") : ""}</div>`;
+    $("#extra").innerHTML = `<div class="you"><h1><span class="fit">${who ? esc(who.name) : "Who are you?"}</span></h1>${picker(who)}${who ? STATS.map((p) => p(facts(who))).join("") : ""}</div>`;
   }
 
   // ---------------------------------------------------------------- "Story"
@@ -163,9 +163,9 @@ window.T2kYou = (() => {
     const who = me(), f = who && facts(who), on = T2kLink.linked();
     if (told.f !== f) told = { f, cards: f ? pages(f) : [], at: 0 };
     const list = told.cards;
-    const big = (t, unit) => `<h2 style="--len:${Math.max(String(t).replace(/&[^;]+;/g, "x").length, 3)}">${t}${unit ? ` <small>${unit}</small>` : ""}</h2>`;
+    const big = (t, unit) => `<h2 style="--len:${Math.max(String(t).replace(/&[^;]+;/g, "x").length, 3)}"><span class="fit">${t}</span>${unit ? ` <small>${unit}</small>` : ""}</h2>`;
     const cover = `<section class="leaf cover"><div><p>${who ? esc(hooks.lists().own.name) : "Story"}</p>${big(who ? esc(who.name) : "Who?")}${picker(who)}
-      ${!who ? "" : on ? `<label class="switch"><span>Play the songs on Spotify</span><input type="checkbox" role="switch" id="along"${sound() ? " checked" : ""}></label>` : `<button type="button" class="do" id="joinSp">Connect Spotify</button><small class="hint">to hear your songs along the way</small>`}</div>${who ? `<i class="swipe" aria-hidden="true"></i>` : ""}</section>`;
+      ${!who ? "" : on ? `<label class="switch"><span>Autoplay Spotify</span><input type="checkbox" role="switch" id="along"${sound() ? " checked" : ""}></label>` : `<button type="button" class="do" id="joinSp">Connect Spotify</button><small class="hint">to hear your songs along the way</small>`}</div>${who ? `<i class="swipe" aria-hidden="true"></i>` : ""}</section>`;
     const leaf = ({ title, value, unit, text, list, all, song: s }) => `<section class="leaf"><div><p class="name">${title}</p>${big(value, unit)}<p class="say">${text}</p>${list ? `<div class="slab"><ul class="rows${all ? " all" : ""}"${all ? "" : ' tabindex="0"'}>${list.map(([x, r]) => `<li><button type="button" class="srow${x === s ? " on" : ""}" data-own="${x.id}"><span><b>${esc(x.t)}</b> <small>${esc(x.a)}</small></span><em>${r}</em></button></li>`).join("")}</ul></div>` : ""}${s ? `<div class="tune" data-tune="${s.id}"><button type="button" class="play" data-play aria-label="Play ${esc(s.t)} on Spotify"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10l8-5z"/></svg></button><button type="button" class="srow" data-own="${s.id}"><span><b>${esc(s.t)}</b><small>${esc(s.a)}</small></span></button></div>` : ""}</div></section>`;
     $("#extra").innerHTML = `<div class="story${on ? " dressed" : ""}" id="leaves" tabindex="0" aria-label="Story, swipe up for the next page">${cover}${list.map(leaf).join("")}</div>${list.length ? `<div class="dotsv" aria-hidden="true">${"<i></i>".repeat(list.length + 1)}</div>` : ""}`;
     seen?.disconnect();
@@ -248,7 +248,15 @@ window.T2kYou = (() => {
 
   // ---------------------------------------------------------------- both
   const song = (id) => hooks.lists().own.songs[id];
-  const draw = () => (view === "story" ? drawStory() : drawYou());
+  const draw = () => { view === "story" ? drawStory() : drawYou(); fit(); };
+  // The big values never break: one that's wider than the page gets a font that's just small enough (--fit in glass.css).
+  function fit() {
+    const all = [...document.querySelectorAll("#extra .fit")];
+    for (const el of all) el.parentNode.style.removeProperty("--fit");
+    const k = all.map((el) => { const c = getComputedStyle(el.parentNode); return (el.parentNode.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight)) / el.offsetWidth; });
+    all.forEach((el, i) => { if (k[i] < 1) el.parentNode.style.setProperty("--fit", (k[i] * 0.99).toFixed(3)); });
+  }
+  addEventListener("resize", () => { if (view) fit(); });
   function wire() {
     $("#extra").addEventListener("click", (e) => {
       const pick = e.target.closest("[data-me]"), play = e.target.closest("[data-play]"), s = e.target.closest("[data-own]");
@@ -267,5 +275,5 @@ window.T2kYou = (() => {
     draw();
   }
   function hide() { seen?.disconnect(); seen = null; view = null; $("#extra").innerHTML = ""; }
-  return { show, hide };
+  return { show, hide, redraw: () => view && draw() };
 })();

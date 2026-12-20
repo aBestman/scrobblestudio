@@ -149,18 +149,26 @@ window.T2kLink = (() => {
       if (back.err || !back.code) throw new Error(back.err === "access_denied" ? "you said no on Spotify" : back.err || "no code came back");
       await token({ grant_type: "authorization_code", code: back.code, redirect_uri: redirect(), code_verifier: back.saved.verifier || "" }, back.saved.clientId || "");
       now.guest = null; now.again = false;
+      T2kYou.redraw();                                          // Story was drawn before the link was there
       await poll();
       if (now.guest === false) return openSettings();           // it says why
       hooks.say("Spotify is connected", `${now.guest && shared() ? "You're on the list. " : ""}The song you're listening to shows up at the bottom.`);
     } catch (e) { now.err = `Connecting Spotify failed: ${e.message}`; openSettings(); }
   }
+  // Renewing happens once at a time: a renewal uses up the old key, so a second one with that same key would log you out.
+  let renewing = null;
   async function access() {
     const c = sp.get();
     if (!c.access || !c.until || Date.now() <= c.until) return c.access || null;
+    return (renewing ||= renew(c).finally(() => (renewing = null)));
+  }
+  async function renew(c) {
     if (!c.refresh) { now.err = "The pasted token has expired. Link again."; sp.set({ clientId: c.clientId }); return null; }
     try { await token({ grant_type: "refresh_token", refresh_token: c.refresh }, c.clientId); return sp.get().access; }
     catch (e) {
       if (e instanceof TypeError) return null;                  // offline for a moment: still linked
+      const other = sp.get();
+      if (other.refresh !== c.refresh) return other.access || null;      // another tab was first (or you just disconnected)
       now.err = "Spotify logged you out. Link again."; sp.set({ clientId: c.clientId }); return null;
     }
   }
@@ -404,7 +412,7 @@ window.T2kLink = (() => {
       now.track = null; now.hit = {}; now.err = ""; now.guest = null; now.again = false; now.wait = 0;
       clearInterval(now.timer);
       $("#spMsg").textContent = "";
-      show(); drawSpotify();
+      show(); drawSpotify(); T2kYou.redraw();
     });
     $("#npHold").addEventListener("click", hold);
     $("#npGo").addEventListener("click", () => (go ? hooks.open(...go) : hooks.say(esc(now.track.t), `${esc(now.track.as.join(", "))}. Not in any list.`)));

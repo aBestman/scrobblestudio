@@ -159,6 +159,7 @@
     const keys = Engine.t2k.who(s.a), names = Engine.t2k.artists(T);
     if (keys.some((k) => k !== artist)) li.querySelector(".who").innerHTML = keys.map((k) => (k === artist ? `<span>${esc(names.get(k).name)}</span>`
       : `<button type="button" class="bubble" data-artist="${esc(k)}">${esc(keys.length > 1 ? names.get(k).name : s.a)}</button>`)).join(" ");
+    li.querySelector(".play")?.remove();                        // opened already: the window got another width
     li.querySelector(".who").insertAdjacentHTML("afterbegin", `<button type="button" class="play" data-play aria-label="Play ${esc(s.t)} on Spotify" title="Play on Spotify"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10l8-5z"/></svg></button>`);
     more.offsetHeight;                                          // so that it unfolds instead of popping open
     li.classList.add("on");
@@ -829,11 +830,18 @@
     document.body.classList.add("two");
   }
   // Another own list than the one that's there (settings): it comes on screen, unless it's the first one, still loading.
+  // In Stats or Story you stay there, with the new list.
   async function replace(list, first) {
-    const was = kind === "own", at = was ? kept.t2k.place : null;
-    if (was) { keep(); take("t2k"); }
+    const was = kind === "own", at = was || view ? kept.t2k.place : null;
+    if (was) take("t2k");
     if (filter?.voter) filter = null;
     offer(list);
+    if (view) {
+      keep(); kept.t2k.place = at;
+      if (was) take("own");
+      look(view);
+      return T2kLink.rematch();
+    }
     if (was) {
       keep(); kept.t2k.place = at; take("own");
       history.replaceState({}, "");
@@ -880,8 +888,11 @@
     to && calm() ? reach(to.id) : putBack(kept[k].place);      // to a song: slide() scrolls there
   }
   // The old list slides out, the new one in. `from`: how far your finger already moved it.
+  // A tab tapped while one is still sliding comes right after it.
+  let next = null;
   async function slide(k, from = 0, to = null) {
-    if (busy || k === here()) return;
+    if (busy) { if (!to) next = k; return; }
+    if (k === here()) return;
     if (document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) { page.style.translate = ""; return swap(k, to); }
     busy = true;
     const way = ORDER.indexOf(k) > ORDER.indexOf(here()) ? -1 : 1, w = innerWidth;
@@ -897,6 +908,7 @@
     page.style.translate = "";
     try { await last.finished; } catch {}
     busy = false;
+    if (next) { const n = next; next = null; return slide(n); }
     if (to) glide(to.id, place());
   }
   function jump(id, li) {                                       // from your own list to the same song in the Top 2000; back leads back here
@@ -989,8 +1001,7 @@
     if (list) offer(list);
     const v = asked();
     readAddress();
-    draw();
-    if (v) { keep(); look(v); } else document.body.classList.remove("view");
+    if (v) { keep(); look(v); } else { document.body.classList.remove("view"); draw(); }      // a list is drawn when you go there
     T2kLink.start({ kind: () => kind, year: () => year, lists, replace, open: visit, say });
     if (!list) own.then((l) => l && replace(l, true));
   })();

@@ -112,6 +112,7 @@ window.T2kYou = (() => {
         age: dated.length ? Math.round(dated.reduce((n, s) => n + s.y, 0) / dated.length) : null, dated,
         fav: [...perDecade].sort((a, b) => b[1] - a[1])[0] || null,
         ownNow: fresh.filter((s) => s.by.length === 1 && !nl(s)).length,
+        alone: fresh.filter((s) => s.by.length === 1 && !nl(s)).sort((a, b) => count(b) - count(a) || a.a.localeCompare(b.a)),      // this year's, for Story
         shared: [...all].sort((a, b) => b.by.length - a.by.length || rank(a) - rank(b) || a.p[oi] - b.p[oi]),
         theirs: (name) => now(of(name), name).filter((s) => nl(s) && !by(s, who.name)).sort((a, b) => nl(a) - nl(b)),      // this year, in the Top 2000, never chosen by you
         pairs: group.filter((p) => p.name !== who.name).map((p) => {      // Story: only this year's lists, of those who voted this year
@@ -238,7 +239,7 @@ window.T2kYou = (() => {
 
   // ---------------------------------------------------------------- "Story"
   // list: [song, what's on the right]; it scrolls after five rows, unless all = true. song: what plays at this card.
-  // Which votes count: all years in Votes, Go Your Own Way (the big number: this year), Loyalty and the classic; everywhere else
+  // Which votes count: all years in Votes, Loyalty and the classic (Go Your Own Way names the count over all years); everywhere else
   // only those of this year. Musical Match and A matter of taste: only those who voted this year. "This year" is the one Story is about.
   // fresh(list): the first song of it that no card before it plays (or just the first; the first card picks last); fresh(list, true): any of those, by chance.
   const diff = (a, b) => `${Math.abs(a - b)}% ${a > b ? "higher" : "lower"} than`;
@@ -258,12 +259,12 @@ window.T2kYou = (() => {
       list: f.down.map((s) => [s, signed(f.step(s))]), song: f.down[0] },
     (f) => f.gone.length > 0 && { title: "In the end...", value: fmt(f.gone.length), text: "Your vote didn't even matter. These just lost out.",
       list: f.gone.map((s) => [s, `#${fmt(f.high(s).pos)} <small>in ${f.high(s).year}</small>`]), song: f.gone[0] },
-    (f, fresh) => f.own.length > 0 && { title: "Go Your Own Way", value: fmt(f.ownNow), text: `${f.ownNow === 1 ? "song" : "songs"} only you appreciate this year, ${fmt(f.own.length)} over all years. You special snowflake.`,
-      list: f.own.map((s) => [s, ""]), song: fresh(f.own, true) },
+    (f, fresh) => f.alone.length > 0 && { title: "Go Your Own Way", value: fmt(f.ownNow), text: `${f.ownNow === 1 ? "song" : "songs"} only you appreciate this year, ${fmt(f.own.length)} over all years. You special snowflake.`,
+      list: f.alone.map((s) => [s, ""]), song: fresh(f.alone, true) },
     (f) => {
       if (!f.age) return null;
       const d = f.fav[0], far = (s) => Math.abs(s.y - f.age);
-      return { title: "Musical Age", value: String(new Date().getFullYear() - f.age), text: `Average vote age. The '${String(d).slice(2)}s are your favorite with ${many(f.fav[1], "vote")}.`,
+      return { title: "Musical Age", value: String(f.year - f.age), text: `Average vote age. The '${String(d).slice(2)}s are your favorite with ${many(f.fav[1], "vote")}.`,
         list: f.dated.filter((s) => Math.floor(s.y / 10) * 10 === d).sort((a, b) => a.y - b.y || f.rank(a) - f.rank(b)).map((s) => [s, s.y]), song: [...f.dated].sort((a, b) => far(a) - far(b) || f.rank(a) - f.rank(b))[0] };
     },
     (f, fresh) => f.loyal.length > 0 && { title: "Loyalty", value: fmt(f.loyal.length), text: `${f.loyal.length === 1 ? "Song" : "Songs"} you never skip voting for!`, list: ranked(f, f.loyal).map(at(f)), song: fresh(f.loyal, true) },
@@ -278,7 +279,7 @@ window.T2kYou = (() => {
     // The last one: everything in short, over the cover of your number one.
     (f) => ({ title: `Your ${f.year} in short`, value: esc(f.who.name), art: f.first[0], sum: [
       ["Votes", fmt(f.fresh.length)], f.fresh.length && ["Made the Top 2000", `${f.made.length} of ${f.fresh.length}`], f.fresh.length && ["Places gained", fmt(f.won)], f.fresh.length && ["Places lost", fmt(f.lost)],
-      f.age && ["Musical age", String(new Date().getFullYear() - f.age)], f.fresh.length && ["Only you chose", many(f.ownNow, "song")], f.pairs[0]?.shared.length && ["Musical match", esc(f.pairs[0].name)]].filter(Boolean) }),
+      f.age && ["Musical age", String(f.year - f.age)], f.fresh.length && ["Only you chose", many(f.ownNow, "song")], f.pairs[0]?.shared.length && ["Musical match", esc(f.pairs[0].name)]].filter(Boolean) }),
   ];
   function pages(f) {
     const played = new Set();

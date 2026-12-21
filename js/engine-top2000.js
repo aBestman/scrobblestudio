@@ -108,7 +108,10 @@
     const artistSlip = cands.filter((c) => near(fa, c.fa) || c.parts.some((p) => parts.some((q) => q.length >= 5 && near(q, p))));
     if (artistSlip.length) return byPlays(artistSlip);
     if (tk.length < 8) return null;
-    return byPlays((byBase.byArtist?.get(fa) || []).filter((c) => near(tk, c.tk)));
+    const theirs = byBase.byArtist?.get(fa) || [], slip = theirs.filter((c) => near(tk, c.tk));
+    if (slip.length) return byPlays(slip);
+    const longer = tk.includes(" ") ? theirs.filter((c) => c.tk.startsWith(tk + " ")) : [];      // "Wish You Were" = "Wish You Were Here", if it's their only one
+    return longer.length === 1 ? longer[0] : null;
   }
   // Vote lists are typed by people: exact first, then typing slips, then artist and title the wrong way round.
   const findTyped = (ix, artist, title) => findIn(ix, artist, title) || findLoose(ix, artist, title) || findIn(ix, title, artist);
@@ -429,6 +432,7 @@
     ofSong: (key) => { const m = t2kMatch(); const id = m && m.keyToId.get(key); return id === undefined ? null : t2kFacts(id); },
     ofArtist: (artist) => (T2K.data ? t2kOfArtist(artist) : null),
     pair,                                                      // (artist, title) -> { t2k, key, plays }
+    near,                                                      // (a, b) -> a typing slip apart? Folded names; js/t2klink.js uses it too
     labels: t2kLabels,                                         // (song from data(), edition index) -> ["record", …]
     own: ownList,                                              // vote lists -> the same shape as data(); labels, artists and suggest take it as last argument
     suggest: suggestIn,                                        // (text, list) -> { artists, songs }

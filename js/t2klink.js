@@ -175,12 +175,13 @@ window.T2kLink = (() => {
   const plain = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .replace(/\s+[-–]\s+.*$/, "").replace(/[([].*?[)\]]/g, " ").replace(/\b(feat|ft|featuring)\b.*$/, "")
     .replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
+  const tight = (s) => plain(s).replace(/ /g, "");             // "Moonlight" is "Moon Light"
   function rematch() {                                          // the song that's playing, in both lists: { t2k: id, own: id }
     now.hit = {};
-    const tr = now.track, t = plain(tr?.t), as = (tr?.as || []).map(plain).filter(Boolean);
+    const tr = now.track, t = tight(tr?.t), as = (tr?.as || []).map(plain).filter(Boolean);
     if (t) {
       const { t2k, own } = hooks.lists(), okay = (a) => { const x = plain(a); return x && as.some((y) => x === y || x.includes(y) || y.includes(x)); };
-      const best = (T) => T.songs.filter((s) => s && plain(s.t) === t && okay(s.a)).sort((a, b) => (a.p.at(-1) || 1e5) - (b.p.at(-1) || 1e5))[0];   // twice in the list: the one that's in it now
+      const best = (T) => T.songs.filter((s) => s && tight(s.t) === t && okay(s.a)).sort((a, b) => (a.p.at(-1) || 1e5) - (b.p.at(-1) || 1e5))[0];   // twice in the list: the one that's in it now
       const a = best(t2k), b = own && (best(own) || (a && own.songs.find((s) => s.real?.id === a.id)));
       if (a || b?.real) now.hit.t2k = (a || b.real).id;
       if (b) now.hit.own = b.id;
@@ -246,18 +247,25 @@ window.T2kLink = (() => {
   async function search(s, k) {
     const all = read(FOUND) || {};
     if (all[k]) return all[k];
-    const a = plain(s.a), t = plain(s.t);
+    const a = plain(s.a), t = tight(s.t), near = Engine.t2k.near, bare = (x) => plain(x).replace(/^the /, "");
+    // Vote lists are typed by people. The same title and artist first; else a typing slip in either ("Qeen",
+    // "Bohemian Rapsody"), a title cut short ("Wish You Were" for "Wish You Were Here"), or the two the wrong way round.
+    const by = (x, who) => x.artists.some((y) => { const n = plain(y.name), w = plain(who); return n && (w.includes(n) || n.includes(w) || near(bare(y.name), bare(who))); });
+    const named = (x, title) => { const n = plain(x.name), w = plain(title); return near(n, w) || (w.includes(" ") && n.startsWith(w + " ")); };
+    const pick = (list) => list.find((x) => ODD.test(s.t) || !ODD.test(`${x.name} ${x.album?.name || ""}`)) || list[0];
+    let loose = null;
     for (const q of [`track:"${s.t.replace(/"/g, "")}" artist:"${s.a.replace(/"/g, "")}"`, `${s.t} ${s.a}`]) {
-      const items = (await ask("search?" + new URLSearchParams({ q, type: "track", limit: "10" })))?.tracks?.items || [];
-      const good = items.filter((x) => x && plain(x.name) === t && x.artists.some((y) => { const n = plain(y.name); return n && (a.includes(n) || n.includes(a)); }));
-      const hit = good.find((x) => ODD.test(s.t) || !ODD.test(`${x.name} ${x.album?.name || ""}`)) || good[0];
-      if (hit) {
-        write(FOUND, { ...read(FOUND), [k]: hit.uri });
-        if (hit.album?.images?.[0]) covers.set(hit.uri, hit.album.images[0].url);
-        return hit.uri;
-      }
+      const items = ((await ask("search?" + new URLSearchParams({ q, type: "track", limit: "10" })))?.tracks?.items || []).filter(Boolean);
+      const hit = pick(items.filter((x) => tight(x.name) === t && x.artists.some((y) => { const n = plain(y.name); return n && (a.includes(n) || n.includes(a)); })));
+      if (hit) return keep(k, hit);
+      loose ||= pick(items.filter((x) => named(x, s.t) && by(x, s.a))) || pick(items.filter((x) => named(x, s.a) && by(x, s.t)));
     }
-    return null;
+    return loose ? keep(k, loose) : null;
+  }
+  function keep(k, hit) {                                       // a song found: kept on this device, its cover for now
+    write(FOUND, { ...read(FOUND), [k]: hit.uri });
+    if (hit.album?.images?.[0]) covers.set(hit.uri, hit.album.images[0].url);
+    return hit.uri;
   }
   // The setting "Play songs when I tap them" (off unless you turn it on): only for a song you tap in the list yourself. A
   // moment later, so opening and closing it quickly plays nothing. Each problem is told once, not at every song.

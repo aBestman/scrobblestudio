@@ -347,7 +347,7 @@ window.T2kYou = (() => {
   // The first (.mosaic): two lines, then the covers of all your votes of this year pop up one by one (each album once); they're
   // looked up while the calendar rolls. The second (.made): which of them made the list.
   function walled({ wall, song: s }, next, tune) {
-    return `<div class="pair"><div class="stage walled"><div><div class="head"><p><span class="total">Ruim 6.000.000 stemmen</span><span class="yours">${wall.length === 1 ? "Deze ene was" : `Deze ${num(wall.length)} waren`} van jou</span></p><p class="ask">Welke hebben<br>de lijst gehaald?</p><button type="button" class="share" data-share aria-label="Deel deze pagina als afbeelding" title="Deel als afbeelding" hidden>${SHARE}</button></div><div class="lower"><div class="wall"><i class="shine"></i></div><p class="which"></p></div></div></div>
+    return `<div class="pair"><div class="stage walled"><div><div class="head"><p><span class="total">Ruim 6.000.000 stemmen</span><span class="yours">${wall.length === 1 ? "Deze ene was" : `Deze ${num(wall.length)} waren`} van jou</span></p><p class="ask">Maar wieie heeft<br>de lijst gehaald?</p><button type="button" class="share" data-share aria-label="Deel deze pagina als afbeelding" title="Deel als afbeelding" hidden>${SHARE}</button></div><div class="lower"><div class="wall"><i class="shine"></i></div><p class="which"></p></div></div></div>
       <section class="leaf mosaic">${tune(s)}</section><section class="leaf made">${tune(next.song)}</section></div>`;
   }
   function covers() {                                           // -> [[address, song]], in any order; the same one until you start again
@@ -434,8 +434,8 @@ window.T2kYou = (() => {
     }
     stage.querySelector(".share").hidden = false;
   }
-  // Which of the covers made the list of that year: first light and dark jump around, slower and slower, then one by one the votes that
-  // didn't make it go dark.
+  // Which of the covers made the list of that year: first light and dark jump around, faster and faster and then slower, then the votes
+  // that didn't make it go dark one by one, slower and slower.
   let sifting = null;                                           // the one that's running
   const dim = (b, v) => { b.low = v; b.style.setProperty("--dark", v); };
   function sifted(stage, on = true) {                           // how it ends; on = false: all of them light again
@@ -454,14 +454,17 @@ window.T2kYou = (() => {
     const out = mix(all.filter((b) => !told.f.nl(song(b.dataset.vote))));
     wall.classList.add("busy");                                 // no looking at the covers now
     await pause(1100);
-    for (let i = 0; i < 16 && !over(); i++) {
+    const JUMPS = 24, FAST = 75;
+    for (let i = 0; i < JUMPS && !over(); i++) {                // starts slowly, races, and slows down again
+      const x = i / (JUMPS - 1);
       mix(all).forEach((b, j) => { b.classList.toggle("hi", j < all.length * .2); dim(b, j < all.length * .5 ? 0 : .72); });
-      await pause(110 + i * i * 1.2);
+      await pause(FAST + (x < .6 ? 420 * (1 - x / .6) ** 2 : 260 * ((x - .6) / .4) ** 2));
     }
     if (over()) return;
     for (const b of all) { b.classList.remove("hi"); dim(b, 0); }
-    await pause(800);
-    for (const b of out) { if (over()) return; dim(b, .8); await pause(Math.min(260, 3800 / out.length)); }
+    await pause(700);
+    const beat = Math.min(1, 15 / out.length);                  // many of them: a bit quicker
+    for (const [i, b] of out.entries()) { if (over()) return; dim(b, .8); await pause(beat * (220 + 380 * (i / out.length) ** 2)); }
     if (!over()) sifted(stage);
   }
   // The dots are a quick scroller: drag along them (or tap one) and the page follows; nothing plays until you let go.
@@ -588,7 +591,7 @@ window.T2kYou = (() => {
     const text = (sel, from = leaf) => from.querySelector(sel)?.textContent.trim() || "";
     if (leaf.matches(".stage")) {
       const asked = leaf.matches(".asked");
-      font(25, 800); put(asked ? "Welke hebben" : text(".total"), L, 48); put(asked ? "de lijst gehaald?" : text(".yours"), L, 80);
+      font(25, 800); put(asked ? "Maar wieie heeft" : text(".total"), L, 48); put(asked ? "de lijst gehaald?" : text(".yours"), L, 80);
       const all = [...leaf.querySelectorAll(".wall img")], top = 98, room = H - 44 - top, t = tiled(all.length, R - L + 12, room, 4), rows = Math.ceil(all.length / t.cols), y0 = top + (room - rows * (t.size + 4) + 4) / 2;
       all.forEach((img, i) => {
         const row = Math.floor(i / t.cols), n = Math.min(t.cols, all.length - row * t.cols);      // the last row in the middle too

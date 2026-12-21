@@ -162,7 +162,7 @@ window.T2kYou = (() => {
       `<button type="button" data-year="${x || ""}" aria-pressed="${x === y}">${x || "All"}</button>`).join("")}</div></div>
       <div class="split"><svg class="ring" viewBox="0 0 160 160" aria-hidden="true">${ring}<text x="80" y="88">${fmt(shown)}</text><text class="of" x="80" y="106">${shown === 1 ? "vote" : "votes"}</text></svg>
       <ul class="fates">${parts.map((p) => `<li><button type="button" data-fate="${p.key}" aria-pressed="${p === on}"${on && on !== p ? ` class="dim"` : ""}><i style="--c:${p.color}"></i><span>${p.name}</span><b>${fmt(p.n)}</b></button></li>`).join("")}</ul></div>
-      <ul class="rows ten">${list.map((s) => `<li${s.id === cut.song ? ` class="open"` : ""}><button type="button" class="srow" data-song="${s.id}" aria-expanded="${s.id === cut.song}"><span><b>${esc(s.t)}</b><small>${esc(s.a)}</small></span><em>${f.place(s, y) ? `#${fmt(f.place(s, y))}` : "–"}</em></button>${s.id === cut.song ? about(f, s) : ""}</li>`).join("")}</ul></section>`;
+      <ul class="rows ten">${list.map((s) => `<li${s.id === cut.song ? ` class="unfolded"` : ""}><button type="button" class="srow" data-song="${s.id}" aria-expanded="${s.id === cut.song}"><span><b>${esc(s.t)}</b><small>${esc(s.a)}</small></span><em>${f.place(s, y) ? `#${fmt(f.place(s, y))}` : "–"}</em></button>${s.id === cut.song ? about(f, s) : ""}</li>`).join("")}</ul></section>`;
   }
   function about(f, s) {                                        // what unfolds under a song of the list
     const high = s.real && f.high(s), rest = s.by.filter((p) => p.name !== f.who.name), votes = rest.reduce((n, p) => n + p.years.length, 0);
@@ -172,14 +172,14 @@ window.T2kYou = (() => {
       ${s.real ? `<button type="button" class="small" data-top="${s.real.id}">Show in Top 2000</button>` : ""}</div>`;
   }
   function unfold(b) {                                          // a song of the list opens, the one that was open closes
-    const list = b.closest(".ten"), li = b.parentNode, id = Number(b.dataset.song), old = list.querySelector("li.open"), top = b.getBoundingClientRect().top;
+    const list = b.closest(".ten"), li = b.parentNode, id = Number(b.dataset.song), old = list.querySelector("li.unfolded"), top = b.getBoundingClientRect().top;
     if (old) {
-      old.classList.remove("open"); old.querySelector(".about").remove(); old.firstElementChild.setAttribute("aria-expanded", false);
+      old.classList.remove("unfolded"); old.querySelector(".about").remove(); old.firstElementChild.setAttribute("aria-expanded", false);
       list.scrollTop += b.getBoundingClientRect().top - top;    // one above it closed: what you tapped stays under your finger
     }
     cut.song = old === li ? null : id;
     if (cut.song !== null) {
-      li.classList.add("open"); li.insertAdjacentHTML("beforeend", about(facts(me()), song(id))); b.setAttribute("aria-expanded", true);
+      li.classList.add("unfolded"); li.insertAdjacentHTML("beforeend", about(facts(me()), song(id))); b.setAttribute("aria-expanded", true);
       const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", box = list.getBoundingClientRect(), r = li.getBoundingClientRect();
       const inside = Math.max(0, Math.min(r.bottom - box.bottom, r.top - box.top));      // all of it in the list, and then above the tabs
       if (r.top < box.top) list.scrollBy({ top: r.top - box.top, behavior }); else if (inside) list.scrollBy({ top: inside, behavior });

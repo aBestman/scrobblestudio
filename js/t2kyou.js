@@ -247,7 +247,7 @@ window.T2kYou = (() => {
   const ranked = (f, list) => [...list].sort((a, b) => f.rank(a) - f.rank(b));          // by place in the Top 2000, the others last
   const STORY = [
     (f, fresh) => ({ title: "Stemmen", value: num(f.votes), unit: `in ${num(f.years.length)} jaar`, text: `Op ${telt(f.mine.length, "nummer", "nummers")}. ${f.first.length === 1 ? "Je nummer één:" : `${num(f.first.length)} daarvan kregen evenveel stemmen:`}`,
-      list: f.first.map(at(f)), song: fresh(f.first, true) }),      // picked last (pages()): one of these no other card plays
+      list: f.first.map(at(f)), song: fresh(f.first, true), wall: f.fresh }),      // with Spotify: the covers of this year's votes instead, see walled(); picked last (pages()): one of these no other card plays
     (f, fresh) => {
       if (!f.fresh.length) return null;
       const a = Math.round((f.made.length / f.fresh.length) * 100), b = Math.round(f.groupMade * 100);
@@ -324,6 +324,58 @@ window.T2kYou = (() => {
     };
     requestAnimationFrame(step);
   }
+  // The first card with Spotify linked: two lines, then the covers of all your votes of this year pop up one by one (each album once).
+  // They're looked up while the calendar rolls. The second time you come here everything's there at once.
+  function walled({ wall, song: s }, tune) {
+    return `<section class="leaf walled"><div><div class="head"><p><span class="total">Ruim 6.000.000 stemmen</span><span class="yours">${wall.length === 1 ? "Deze ene was" : `Deze ${num(wall.length)} waren`} van jou</span></p><button type="button" class="share" data-share aria-label="Deel deze pagina als afbeelding" title="Deel als afbeelding" hidden>${SHARE}</button></div><div class="wall"></div></div>${tune(s)}</section>`;
+  }
+  function covers() {                                           // -> [[address, song]], by place in the Top 2000
+    return (told.covers ||= (async () => {
+      const list = ranked(told.f, told.f.fresh), found = new Map(), later = [], queue = [...list];
+      const one = async (s, again) => { const url = await T2kLink.sleeve(s); if (url) found.set(s, url); else if (again) later.push(s); };
+      await Promise.all([0, 1].map(async () => { while (queue.length) await one(queue.shift(), true); }));      // two at a time: Spotify refuses more
+      if (later.length) await wait(1500);
+      for (const s of later) await one(s);
+      const seen = new Set();
+      return list.filter((s) => found.has(s) && !seen.has(found.get(s)) && seen.add(found.get(s))).map((s) => [found.get(s).replace("ab67616d0000b273", "ab67616d00001e02"), s]);      // 300 px is plenty
+    })());
+  }
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+  function tiled(n, w, h, gap) {                                // n squares in w x h, as big as they can be -> { cols, size }
+    let best = { cols: 1, size: 0 };
+    for (let cols = 1; cols <= n; cols++) { const rows = Math.ceil(n / cols), size = Math.min((w - (cols - 1) * gap) / cols, (h - (rows - 1) * gap) / rows); if (size > best.size) best = { cols, size }; }
+    return best;
+  }
+  async function popUp(leaf) {
+    if (leaf.dataset.up) return;
+    leaf.dataset.up = "1";
+    const head = leaf.querySelector(".head"), wall = leaf.querySelector(".wall"), [total, yours] = leaf.querySelectorAll(".head span");
+    const mine = told, calm = told.up || matchMedia("(prefers-reduced-motion: reduce)").matches, art = covers();
+    if (calm) leaf.classList.add("calm"); else await wait(350);
+    total.classList.add("on"); if (!calm) await wait(1500);
+    yours.classList.add("on"); if (!calm) await wait(1500);
+    const imgs = (await Promise.all((await art).map(async ([url, s]) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous"; img.alt = `${s.t} - ${s.a}`; img.src = url;      // crossOrigin: so that it may go in the image you share
+      try { await img.decode(); return [img, s]; } catch { return null; }
+    }))).filter(Boolean);
+    if (!imgs.length || !leaf.isConnected) return;
+    const css = getComputedStyle(leaf), size = () => {
+      const room = leaf.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom) - head.offsetHeight - 18, t = tiled(imgs.length, leaf.firstChild.clientWidth, room, 4);
+      wall.style.setProperty("--size", `${Math.floor(t.size * 10) / 10}px`); wall.style.width = `${t.cols * (Math.floor(t.size * 10) / 10 + 4)}px`;
+    };
+    const was = head.getBoundingClientRect().top;
+    wall.append(...imgs.map(([img, s]) => { const b = document.createElement("button"); b.type = "button"; b.dataset.own = s.id; b.append(img); return b; }));
+    size(); new ResizeObserver(() => leaf.isConnected && size()).observe(leaf);
+    if (!calm) head.animate({ translate: [`0 ${was - head.getBoundingClientRect().top}px`, "0 0"] }, { duration: 600, easing: "cubic-bezier(.3, .7, .2, 1)" });      // from the middle to above the covers
+    const order = [...wall.children].sort(() => Math.random() - .5);
+    for (const [i, b] of order.entries()) {
+      b.style.setProperty("--turn", `${Math.round(Math.random() * 50 - 25)}deg`);
+      b.style.animationDelay = `${450 + i * Math.min(90, 3200 / order.length)}ms`;
+    }
+    leaf.querySelector(".share").hidden = false;
+    mine.up = true;
+  }
   let told = {};                                                // the story you're in: its facts, cards (chance picks their songs only once) and where you are
   function drawStory() {
     const who = me(), f = who && facts(who, wrapped), on = T2kEmbed.on || T2kLink.linked();
@@ -336,8 +388,9 @@ window.T2kYou = (() => {
     const big = (t, unit) => `<h2 style="--len:${Math.max(String(t).replace(/&[^;]+;/g, "x").length, 3)}"><span class="fit">${t}</span>${unit ? ` <small>${unit}</small>` : ""}</h2>`;
     const cover = `<section class="leaf cover"><div><p>${who ? esc(hooks.lists().own.name) + (f.year === latest ? "" : ` · ${f.year}`) : "Wrapped"}</p>${big(who ? esc(who.name) : "Wie?")}${picker(who, "Wie ben je?")}
       ${!who ? "" : skipped ? `<p class="say">Zo te zien heb je niet gestemd! Schande! Schande!</p>${other.length ? `<button type="button" class="do" data-wrapped="${go(other[0])}">Bekijk je wrapped van andere jaren</button>` : ""}` : on ? `<label class="switch"><span>Spotify speelt mee</span><input type="checkbox" role="switch" id="along"${sound() ? " checked" : ""}></label>` : `<button type="button" class="do" id="joinSp">Koppel Spotify</button><small class="hint">om je nummers onderweg te horen</small>`}</div>${list.length ? `<i class="swipe" aria-hidden="true"></i>` : ""}</section>`;
-    const leaf = ({ title, value, unit, text, list, all, sum, art, song: s }) => `<section class="leaf"${s || art ? ` data-cover="${(s || art).id}"` : ""}><div><p class="name"><span>${title}</span>${sum ? "" : `<button type="button" class="share" data-share aria-label="Deel deze pagina als afbeelding" title="Deel als afbeelding">${SHARE}</button>`}</p>${big(value, unit)}${text ? `<p class="say">${text}</p>` : ""}${sum ? `<div class="slab"><ul class="rows sum" tabindex="0">${sum.map(([k, v]) => `<li><span>${k}</span><em>${v}</em></li>`).join("")}</ul></div><div class="end"><button type="button" class="do" data-share>${SHARE}Delen</button><button type="button" class="small" data-again>Opnieuw</button></div>${other.length ? `<div class="end whens">${other.map((y) => `<button type="button" class="small" data-wrapped="${go(y)}">Jouw ${y}</button>`).join("")}</div>` : ""}` : ""}${list ? `<div class="slab"><ul class="rows${all ? " all" : ""}"${all ? "" : ' tabindex="0"'}>${list.map(([x, r]) => `<li><button type="button" class="srow${x === s ? " on" : ""}" data-own="${x.id}"><span><b>${esc(x.t)}</b> <small>${esc(x.a)}</small></span><em>${r}</em></button></li>`).join("")}</ul></div>` : ""}</div>${s ? `<aside class="tune" data-tune="${s.id}"><button type="button" class="play" data-play aria-label="Speel ${esc(s.t)} op Spotify"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="toplay" d="M5 3v10l8-5z"/><path class="topause" d="M4 3h3v10H4zM9 3h3v10H9z"/></svg></button><button type="button" class="srow" data-own="${s.id}"><span>${T2kLink.linked() && !T2kEmbed.on ? `<small class="nowp">Speelt nu</small>` : ""}<b>${esc(s.t)}</b><small>${esc(s.a)}</small></span></button></aside>` : ""}</section>`;
-    $("#extra").innerHTML = `<div class="story${on ? " dressed" : ""}" id="leaves" tabindex="0" aria-label="Wrapped, veeg omhoog voor de volgende pagina">${cover}${list.length ? calendar(f.year) : ""}${list.map(leaf).join("")}</div>${list.length ? `<div class="dotsv" aria-hidden="true">${"<i></i>".repeat(list.length + 2)}</div>` : ""}`;
+    const tune = (s) => s ? `<aside class="tune" data-tune="${s.id}"><button type="button" class="play" data-play aria-label="Speel ${esc(s.t)} op Spotify"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="toplay" d="M5 3v10l8-5z"/><path class="topause" d="M4 3h3v10H4zM9 3h3v10H9z"/></svg></button><button type="button" class="srow" data-own="${s.id}"><span>${T2kLink.linked() && !T2kEmbed.on ? `<small class="nowp">Speelt nu</small>` : ""}<b>${esc(s.t)}</b><small>${esc(s.a)}</small></span></button></aside>` : "";
+    const leaf = ({ title, value, unit, text, list, all, sum, art, song: s }) => `<section class="leaf"${s || art ? ` data-cover="${(s || art).id}"` : ""}><div><p class="name"><span>${title}</span>${sum ? "" : `<button type="button" class="share" data-share aria-label="Deel deze pagina als afbeelding" title="Deel als afbeelding">${SHARE}</button>`}</p>${big(value, unit)}${text ? `<p class="say">${text}</p>` : ""}${sum ? `<div class="slab"><ul class="rows sum" tabindex="0">${sum.map(([k, v]) => `<li><span>${k}</span><em>${v}</em></li>`).join("")}</ul></div><div class="end"><button type="button" class="do" data-share>${SHARE}Delen</button><button type="button" class="small" data-again>Opnieuw</button></div>${other.length ? `<div class="end whens">${other.map((y) => `<button type="button" class="small" data-wrapped="${go(y)}">Jouw ${y}</button>`).join("")}</div>` : ""}` : ""}${list ? `<div class="slab"><ul class="rows${all ? " all" : ""}"${all ? "" : ' tabindex="0"'}>${list.map(([x, r]) => `<li><button type="button" class="srow${x === s ? " on" : ""}" data-own="${x.id}"><span><b>${esc(x.t)}</b> <small>${esc(x.a)}</small></span><em>${r}</em></button></li>`).join("")}</ul></div>` : ""}</div>${tune(s)}</section>`;
+    $("#extra").innerHTML = `<div class="story${on ? " dressed" : ""}" id="leaves" tabindex="0" aria-label="Wrapped, veeg omhoog voor de volgende pagina">${cover}${list.length ? calendar(f.year) : ""}${list.map((c) => (c.wall && T2kLink.linked() ? walled(c, tune) : leaf(c))).join("")}</div>${list.length ? `<div class="dotsv" aria-hidden="true">${"<i></i>".repeat(list.length + 2)}</div>` : ""}`;
     halt();
     seen?.disconnect();
     const leaves = [...document.querySelectorAll(".leaf")], dots = [...document.querySelectorAll(".dotsv i")];
@@ -352,6 +405,7 @@ window.T2kYou = (() => {
         for (const l of leaves.slice(i, i + 3)) dress(l);         // this one and the two to come
         const tune = e.target.querySelector("[data-tune]"), cal = e.target.matches(".intro");
         intro = null; if (cal) roll(e.target);
+        if (e.target.matches(".walled")) popUp(e.target); else if (cal && $(".walled")) covers();
         document.body.classList.toggle("tuned", Boolean(tune));  // its song bar takes the place of the player
         if (T2kEmbed.on) { T2kEmbed.card(cal ? opening() : tune && song(tune.dataset.tune), sound); continue; }
         if (cal && sound()) T2kLink.along(opening(), document.body); else if (tune && sound()) T2kLink.along(song(tune.dataset.tune), tune.querySelector(".play")); else T2kLink.along(null);
@@ -406,6 +460,16 @@ window.T2kYou = (() => {
     const wrap = (t, w) => t.split(/\s+/).reduce((l, word) => { const s = l.length ? `${l.at(-1)} ${word}` : word; l.length && wide(s) <= w ? (l[l.length - 1] = s) : l.push(word); return l; }, []);
     const glass = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = white ? "#fff" : "rgba(14, 14, 16, .5)"; g.fill(); g.lineWidth = 1; g.strokeStyle = white ? "rgba(0, 0, 0, .14)" : "rgba(255, 255, 255, .24)"; g.stroke(); };
     const text = (sel, from = leaf) => from.querySelector(sel)?.textContent.trim() || "";
+    if (leaf.matches(".walled")) {
+      font(25, 800); put(text(".total"), L, 48); put(text(".yours"), L, 80);
+      const all = [...leaf.querySelectorAll(".wall img")], top = 98, room = H - 44 - top, t = tiled(all.length, R - L + 12, room, 4), rows = Math.ceil(all.length / t.cols), y0 = top + (room - rows * (t.size + 4) + 4) / 2;
+      all.forEach((img, i) => {
+        const row = Math.floor(i / t.cols), n = Math.min(t.cols, all.length - row * t.cols);      // the last row in the middle too
+        g.drawImage(img, (W - n * (t.size + 4) + 4) / 2 + (i % t.cols) * (t.size + 4), y0 + row * (t.size + 4), t.size, t.size);
+      });
+      font(14, 600); g.globalAlpha = .75; put(clip(`${told.f.who.name} · ${hooks.lists().own.name}`, R - L), L, H - 16);
+      return c;
+    }
     const parts = [];                                           // from top to bottom: [height, (y) => draw]
     const lines = (t, size, weight, lh) => { font(size, weight); const l = wrap(t, R - L); parts.push([l.length * lh, (y) => { font(size, weight); l.forEach((s, i) => put(s, L, y + size + i * lh)); }]); };
     lines(text(".name span"), 24, 700, 29);

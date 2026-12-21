@@ -297,7 +297,7 @@ window.T2kYou = (() => {
   // slower until the week of the Top 2000; then the words below it, and it goes on to the first card by itself. It stands
   // still in a background tab. Its song is OPEN, for everyone.
   const OPEN = { a: "The Pogues & Kirsty MacColl", t: "Fairytale Of New York" };
-  const ROLL = 5000, WORDS = 5400, NAME = 6900, FADE = 900, END = 10000;      // ms: until that week, the words, the name below them, how long those fade in, on to the first card
+  const KICK = 800, ROLL = 5000, WORDS = 6200, NAME = 7700, FADE = 900, END = 10800;      // ms: the wheel is pulled back a little, then until that week, the words, the name below them, how long those fade in, on to the first card
   // How fast the animations of Wrapped go: 1 (very slow) to 10 (very fast), 5 = as they were made. While we're building there's
   // a slider for it at the top; what's chosen in the end goes in LOCKED.
   const TEMPO = "t2k-tempo", LOCKED = 5, tempo = () => (TRIAL && Number(localStorage.getItem(TEMPO))) || LOCKED, pace = () => 2 ** ((tempo() - 5) / 2);
@@ -307,8 +307,8 @@ window.T2kYou = (() => {
     const { own, t2k } = hooks.lists(), top = t2k.songs.find((s) => s?.t.toLowerCase() === OPEN.t.toLowerCase()), mine = top && own?.songs.find((s) => s.real?.id === top.id);
     return { ...OPEN, id: mine ? mine.id : "opening", top: top?.id };
   }
-  const calendar = (year) => `<section class="leaf intro"><div class="strip" aria-hidden="true">${Array.from({ length: 12 }, (_, m) => `<b>${new Date(year, m, 1).toLocaleDateString("nl-NL", { month: "long" })}</b>${
-    Array.from({ length: new Date(year, m + 1, 0).getDate() }, (_, d) => `<span${m === 11 && d > 23 ? ` class="onair"` : ""}>${d + 1}</span>`).join("")}`).join("")}</div><p><span>... het is weer bijna tijd ...</span><strong>de Top2000</strong></p></section>`;
+  const calendar = (year) => `<section class="leaf intro"><div class="strip" aria-hidden="true">${Array.from({ length: 12 }, (_, m) => new Date(year, m, 1).toLocaleDateString("nl-NL", { month: "long" })).map((name, m) => `<b style="--len:${name.length}">${name}</b>${
+    Array.from({ length: new Date(year, m + 1, 0).getDate() }, (_, d) => `<span${m === 11 && d > 23 ? ` class="onair"` : ""}>${d + 1}</span>`).join("")}`).join("")}</div><p><span>het is weer bijna tijd voor ...</span><strong>de Top2000</strong></p></section>`;
   // The calendar as it is after t ms: the days lie around a wheel that you see from the side it turns to. Its middle is the
   // middle of the red week; nothing comes after that, so there's room for the words below it.
   function place(el, t) {
@@ -320,13 +320,18 @@ window.T2kYou = (() => {
       el.wheel = { H, W: el.clientWidth, all, mid: top + tall / 2, R: Math.max(tall * .72, top + tall / 2 - 8), start: all[0].at, end: from + tall / 2 };
       words.style.top = `${top + tall + gap - 6}px`;
     }
-    const { all, mid, R, start, end } = el.wheel, u = 1 - part(0, ROLL), now = end - (end - start) * u ** 4, speed = ((end - start) * 4 * u ** 3) / ROLL * pace();      // px per ms
-    const smear = Math.min(30, speed * 7), shade = smear < 1 ? "none" : [1, 2, 3, 4, 5, 6].map((n) => n / 6).flatMap((k) => [-1, 1].map((w) => `0 ${(w * k * smear).toFixed(1)}px rgba(255, 255, 255, ${(.36 - k * .28).toFixed(2)})`)).join(", "), ink = `rgba(255, 255, 255, ${(1 - smear / 42).toFixed(2)})`;      // fast: it blurs into streaks
+    const { all, mid, R, start, end } = el.wheel, back = 95, ease = (x) => x * x * (3 - 2 * x);
+    const spin = (x) => (x < .08 ? (x * x) / .16 : x - .04) / .96;      // let go: up to speed in no time
+    const where = (t) => { const x = (t - KICK) / ROLL; return x <= 0 ? start - back * ease(Math.max(0, Math.min(1, (t - 200) / (KICK - 200)))) : end - (end - start + back) * (1 - spin(Math.min(1, x))) ** 4; };
+    const now = where(t), speed = (Math.abs(where(t + 4) - where(t - 4)) / 8) * pace();      // px per ms
+    const streak = (px) => ({ px, ink: `rgba(255, 255, 255, ${(1 - px / 42).toFixed(2)})`, shade: px < 1 ? "none" : [1, 2, 3, 4, 5, 6].map((n) => n / 6).flatMap((k) => [-1, 1].map((w) => `0 ${(w * k * px).toFixed(1)}px rgba(255, 255, 255, ${(.36 - k * .28).toFixed(2)})`)).join(", ") });
+    const day = streak(Math.min(30, speed * 7)), month = streak(Math.min(9, speed * 3));      // fast: it blurs into streaks, the months less, so that you can read them
     for (const { d, at } of all) {
       const a = (at - now) / R, on = Math.abs(a) < 1.5, c = Math.cos(a);
       if (!on) { if (d.style.visibility) d.style.visibility = ""; continue; }
-      d.style.visibility = "visible"; d.style.opacity = Math.min(1, c * 1.25).toFixed(3); d.style.textShadow = shade; d.style.color = ink;
-      d.style.transform = `translateY(${(mid + R * Math.sin(a) - at).toFixed(2)}px) scale(${(.72 + .28 * c).toFixed(3)}, ${(c * (.72 + .28 * c) * (1 + smear / 60)).toFixed(3)})`;
+      d.style.visibility = "visible"; d.style.opacity = Math.min(1, c * 1.25).toFixed(3); const { px, ink, shade } = d.tagName === "B" ? month : day;
+      d.style.textShadow = shade; d.style.color = ink;
+      d.style.transform = `translateY(${(mid + R * Math.sin(a) - at).toFixed(2)}px) scale(${(.72 + .28 * c).toFixed(3)}, ${(c * (.72 + .28 * c) * (1 + px / 60)).toFixed(3)})`;
     }
     words.firstChild.style.opacity = part(WORDS, FADE);
     words.lastChild.style.opacity = part(NAME, FADE);
@@ -334,7 +339,7 @@ window.T2kYou = (() => {
   function roll(el) {
     if (el.matches(".calm")) return place(el, END);             // seen before: how it ends, and you go on yourself
     const mine = (intro = {});
-    let t = matchMedia("(prefers-reduced-motion: reduce)").matches ? ROLL : 0, last = null;
+    let t = matchMedia("(prefers-reduced-motion: reduce)").matches ? KICK + ROLL : 0, last = null;
     const step = (now) => {
       if (intro !== mine || !el.isConnected) return;
       t += Math.min(50, now - (last ?? now)) * pace(); last = now;       // a hitch doesn't make it jump
@@ -460,7 +465,7 @@ window.T2kYou = (() => {
       ${!who ? "" : skipped ? `<p class="say">Zo te zien heb je niet gestemd! Schande! Schande!</p>${other.length ? `<button type="button" class="do" data-wrapped="${go(other[0])}">Bekijk je wrapped van andere jaren</button>` : ""}` : on ? `<label class="switch"><span>Spotify speelt mee</span><input type="checkbox" role="switch" id="along"${sound() ? " checked" : ""}></label>` : `<button type="button" class="do" id="joinSp">Koppel Spotify</button><small class="hint">om je nummers onderweg te horen</small>`}</div>${list.length ? `<i class="swipe" aria-hidden="true"></i>` : ""}</section>`;
     const tune = (s) => s ? `<aside class="tune" data-tune="${s.id}"><button type="button" class="play" data-play aria-label="Speel ${esc(s.t)} op Spotify"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="toplay" d="M5 3v10l8-5z"/><path class="topause" d="M4 3h3v10H4zM9 3h3v10H9z"/></svg></button><button type="button" class="srow" data-own="${s.id}"><span>${T2kLink.linked() && !T2kEmbed.on ? `<small class="nowp">Speelt nu</small>` : ""}<b>${esc(s.t)}</b><small>${esc(s.a)}</small></span></button></aside>` : "";
     const leaf = ({ title, value, unit, text, list, all, sum, art, song: s }) => `<section class="leaf"${s || art ? ` data-cover="${(s || art).id}"` : ""}><div><p class="name"><span>${title}</span>${sum ? "" : `<button type="button" class="share" data-share aria-label="Deel deze pagina als afbeelding" title="Deel als afbeelding">${SHARE}</button>`}</p>${big(value, unit)}${text ? `<p class="say">${text}</p>` : ""}${sum ? `<div class="slab"><ul class="rows sum" tabindex="0">${sum.map(([k, v]) => `<li><span>${k}</span><em>${v}</em></li>`).join("")}</ul></div><div class="end"><button type="button" class="do" data-share>${SHARE}Delen</button><button type="button" class="small" data-again>Opnieuw</button></div>${other.length ? `<div class="end whens">${other.map((y) => `<button type="button" class="small" data-wrapped="${go(y)}">Jouw ${y}</button>`).join("")}</div>` : ""}` : ""}${list ? `<div class="slab"><ul class="rows${all ? " all" : ""}"${all ? "" : ' tabindex="0"'}>${list.map(([x, r]) => `<li><button type="button" class="srow${x === s ? " on" : ""}" data-own="${x.id}"><span><b>${esc(x.t)}</b> <small>${esc(x.a)}</small></span><em>${r}</em></button></li>`).join("")}</ul></div>` : ""}</div>${tune(s)}</section>`;
-    $("#extra").innerHTML = `<div class="story${on ? " dressed" : ""}" id="leaves" tabindex="0" aria-label="Wrapped, veeg omhoog voor de volgende pagina">${cover}${list.length ? calendar(f.year) : ""}${list.map((c) => (c.wall && T2kLink.linked() ? walled(c, tune) : leaf(c))).join("")}</div>${list.length ? `<div class="dotsv" aria-hidden="true">${"<i></i>".repeat(list.length + 2)}</div>` : ""}${TRIAL && list.length ? `<label class="tempo"><output></output><input type="range" min="1" max="10" step="0.5" value="${tempo()}" aria-label="Snelheid van de animaties"></label><button type="button" class="reset" data-again aria-label="Terug naar het begin" title="Terug naar het begin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2.3 6.2M4 5.5V11h5.5"/></svg></button>` : ""}`;
+    $("#extra").innerHTML = `<div class="story${on ? " dressed" : ""}" id="leaves" tabindex="0" aria-label="Wrapped, veeg omhoog voor de volgende pagina">${cover}${list.length ? calendar(f.year) : ""}${list.map((c) => (c.wall && T2kLink.linked() ? walled(c, tune) : leaf(c))).join("")}</div>${list.length ? `<div class="dotsv" aria-hidden="true">${"<i></i>".repeat(list.length + 2)}</div>` : ""}${TRIAL && list.length ? `<label class="tempo"><output></output><input type="range" min="1" max="10" step="0.1" value="${tempo()}" aria-label="Snelheid van de animaties"></label><button type="button" class="reset" data-again aria-label="Terug naar het begin" title="Terug naar het begin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2.3 6.2M4 5.5V11h5.5"/></svg></button>` : ""}`;
     mark(); $(".tempo")?.addEventListener("pointerdown", (e) => e.stopPropagation());      // no swipe to another tab
     halt();
     seen?.disconnect();

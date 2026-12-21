@@ -260,7 +260,8 @@
     const sw = (c) => `<i class="${c}"></i>`, st = (c) => `<svg viewBox="-8 -8 16 16"><path class="star ${c}" d="${STAR}"/></svg>`;
     box.querySelector(".key").innerHTML = [now.length && [sw("bar-now"), `Position in ${year}`], seen.has("won") && [sw("won"), `Won since ${since}`], seen.has("lost") && [sw("lost"), `Lost since ${since}`], seen.has("was") && [sw("was"), `Out since ${since}`],
       seen.has("new") && [st("new"), "New"], seen.has("back") && [st("back"), "Back"]].filter(Boolean).map(([i, t]) => `<li>${i}${t}</li>`).join("");
-    // Slide: which song is this? Click or tap: to that song in the list.
+    // Slide: which song is this? Click: to that song in the list. On a phone a tap first shows only that song, open, under
+    // the chart, so you can go on tapping bars; the same bar again: all songs again. A song that's out goes on its own as before.
     const svg = box.querySelector(".plot svg"), gs = [...svg.querySelectorAll("g")], read = box.querySelector(".read");
     const spot = (e) => ((e.clientX - svg.getBoundingClientRect().left) * w) / svg.clientWidth;
     const nearest = (at) => gs.reduce((a, b) => (Math.abs(b.dataset.x - at) < Math.abs(a.dataset.x - at) ? b : a));
@@ -277,7 +278,14 @@
     svg.addEventListener("click", (e) => {
       const at = spot(e), g = nearest(at);
       if (Math.abs(e.clientX - down) > 8 || Math.abs(g.dataset.x - at) > Math.max(step, 16)) return;   // you were sliding, or beside the bars
-      openSong(Number(g.dataset.id));
+      const id = Number(g.dataset.id), li = $(`#songs .song[data-id="${id}"]`);
+      if (!matchMedia("(hover: none)").matches || !li) return openSong(id);
+      const all = li.hidden === false && li.classList.contains("only");
+      for (const x of $("#songs").querySelectorAll(".song")) { x.hidden = !all && x !== li; x.classList.toggle("only", !all && x === li); }
+      const old = $(".song.on");
+      if (all) { if (old) { opened = null; fold(old, true); } svg.classList.remove("pick1"); gs.forEach((o) => o.classList.remove("lit")); read.innerHTML = summary; return; }
+      if (old && old !== li) fold(old, true);
+      if (old !== li) { opened = id; expand(li); }
     });
     svg.addEventListener("pointerleave", (e) => {
       if (e.pointerType !== "mouse") return;

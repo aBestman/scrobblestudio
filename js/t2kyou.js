@@ -106,6 +106,7 @@ window.T2kYou = (() => {
         group: group.length, step, count, rank, high,
         first: mine.filter((s) => count(s) === most).sort((a, b) => rank(a) - rank(b)),
         up: fresh.filter((s) => step(s) > 0).sort((a, b) => step(b) - step(a)), down: fresh.filter((s) => step(s) < 0).sort((a, b) => step(a) - step(b)),
+        climber: ri ? top.reduce((best, s) => { const up = s.p[ri - 1] ? s.p[ri - 1] - s.p[ri] : 0; return up > (best?.up || 0) ? { up, t: s.t, a: s.a } : best; }, null) : null,      // of the whole Top 2000
         won: sum(fresh, 1), lost: sum(fresh, -1), meanWon: mean(1), meanLost: mean(-1),
         fresh, made: fresh.filter(nl).sort((a, b) => nl(a) - nl(b)), groupMade: voted.filter(nl).length / Math.max(1, voted.length),
         gone: fresh.filter((s) => s.real && !nl(s)).sort((a, b) => high(a).pos - high(b).pos),
@@ -249,9 +250,12 @@ window.T2kYou = (() => {
     (f, fresh) => ({ title: "Stemmen", value: num(f.votes), unit: `in ${num(f.years.length)} jaar`, text: `Op ${telt(f.mine.length, "nummer", "nummers")}. ${f.first.length === 1 ? "Je nummer één:" : `${num(f.first.length)} daarvan kregen evenveel stemmen:`}`,
       list: f.first.map(at(f)), song: fresh(f.first, true), wall: f.fresh }),      // with Spotify: the covers of this year's votes instead, see walled(); picked last (pages()): one of these no other card plays
     (f, fresh) => f.fresh.length > 0 && { sift: true, song: fresh(f.made) },      // only with Spotify: the same covers again, which of them made the list (sift())
-    (f) => f.up.length > 0 && { title: "In de lift", value: num(f.won), text: `plaatsen gewonnen door ${telt(f.up.length, "nummer", "nummers")}, dankzij jouw bijdrage. Het groepsgemiddelde is ${num(Math.round(f.meanWon))}.`,
+    // Only with Spotify too, instead of the two after them (flat): the covers become a wheel, that stops at the one that rose the most (wheel()).
+    (f) => f.up.length > 0 && f.climber && { wheel: true, top: f.climber },
+    (f) => f.up.length > 0 && f.climber && { spin: true, song: f.up[0], jump: f.step(f.up[0]) },
+    (f) => f.up.length > 0 && { flat: true, title: "In de lift", value: num(f.won), text: `plaatsen gewonnen door ${telt(f.up.length, "nummer", "nummers")}, dankzij jouw bijdrage. Het groepsgemiddelde is ${num(Math.round(f.meanWon))}.`,
       list: f.up.map((s) => [s, signed(f.step(s))]), song: f.up[0] },
-    (f) => f.down.length > 0 && { title: "Bergafwaarts", value: num(f.lost), text: `plaatsen verloren door ${telt(f.down.length, "nummer", "nummers")}, ondanks jouw bijdrage. Het groepsgemiddelde is ${num(Math.round(f.meanLost))}.`,
+    (f) => f.down.length > 0 && { flat: true, title: "Bergafwaarts", value: num(f.lost), text: `plaatsen verloren door ${telt(f.down.length, "nummer", "nummers")}, ondanks jouw bijdrage. Het groepsgemiddelde is ${num(Math.round(f.meanLost))}.`,
       list: f.down.map((s) => [s, signed(f.step(s))]), song: f.down[0] },
     (f) => f.gone.length > 0 && { title: "Uiteindelijk...", value: num(f.gone.length), text: "Je stem deed er niet eens toe. Deze vielen net buiten de boot.",
       list: f.gone.map((s) => [s, `#${num(f.high(s).pos)} <small>in ${f.high(s).year}</small>`]), song: f.gone[0] },
@@ -343,12 +347,16 @@ window.T2kYou = (() => {
     };
     requestAnimationFrame(step);
   }
-  // The first two cards with Spotify linked share one stage that stays put while you go from one to the other (.pair in glass.css).
+  // The first cards with Spotify linked share one stage that stays put while you go from one to the other (.pair in glass.css).
   // The first (.mosaic): two lines, then the covers of all your votes of this year pop up one by one (each album once); they're
   // looked up while the calendar rolls. The second (.made): which of them made the list.
-  function walled({ wall, song: s }, next, tune) {
-    return `<div class="pair"><div class="stage walled"><div><div class="head"><p><span class="total">Ruim 6.000.000 stemmen</span><span class="yours">${wall.length === 1 ? "En eentje daarvan?<br>Die is" : `En ${num(wall.length)} daarvan?<br>Die zijn`} van jou!</span></p><p class="ask">Maar wie heeft<br>de lijst gehaald?</p><button type="button" class="share" data-share aria-label="Deel deze pagina als afbeelding" title="Deel als afbeelding" hidden>${SHARE}</button></div><div class="lower"><div class="wall"><i class="shine"></i></div><p class="which"></p></div></div></div>
-      <section class="leaf mosaic">${tune(s)}</section><section class="leaf made">${tune(next.song)}</section></div>`;
+  // Then (.wheel, .spin) those that did become a wheel.
+  const staged = (c) => c.wall || c.sift || c.wheel || c.spin;
+  function walled(cards, tune) {
+    const { wall } = cards[0], top = cards.find((c) => c.wheel)?.top, best = cards.find((c) => c.spin);
+    return `<div class="pair" style="--n:${cards.length}"><div class="stage walled"><div><div class="head"><p><span class="total">Ruim 6.000.000 stemmen</span><span class="yours">${wall.length === 1 ? "En eentje daarvan?<br>Die is" : `En ${num(wall.length)} daarvan?<br>Die zijn`} van jou!</span></p><p class="ask">Maar wie heeft<br>de lijst gehaald?</p><button type="button" class="share" data-share aria-label="Deel deze pagina als afbeelding" title="Deel als afbeelding" hidden>${SHARE}</button></div><div class="lower"><div class="wall"><i class="shine"></i></div><p class="which"></p></div></div>${best ? `<div class="disc"></div><div class="duel"><div><h3>Winnaars<br>en verliezers</h3><p><b>${esc(top.t)}</b> van ${esc(top.a)} is dit jaar de grootste klimmer, maar met welke van jouw stemmen is Nederland het eens?</p></div>
+      <div><p class="mine">Jouw grootste klimmer</p><strong style="--len:${num(best.jump).length + 1}">+${num(best.jump)}</strong><b>${esc(best.song.t)}</b><span>${esc(best.song.a)}</span></div></div>` : ""}</div>
+      ${cards.map((c, i) => `<section class="leaf ${c.wall ? "mosaic" : c.sift ? "made" : c.wheel ? "wheel" : "spin"}" style="grid-row:${i + 1}">${tune(c.song)}</section>`).join("")}</div>`;
   }
   function covers() {                                           // -> [[address, song]], in any order; the same one until you start again
     return (told.covers ||= (async () => {
@@ -359,6 +367,7 @@ window.T2kYou = (() => {
       for (const s of later) await one(s);
       const by = new Map();                                     // two songs of one album: the higher one
       for (const s of list) { const url = found.get(s); if (url && (!by.has(url) || told.f.rank(s) < told.f.rank(by.get(url)))) by.set(url, s); }
+      told.shown = new Map(list.filter((s) => found.has(s)).map((s) => [s.id, by.get(found.get(s)).id]));      // whose cover stands for which song
       return [...by].map(([url, s]) => [url.replace("ab67616d0000b273", "ab67616d00001e02"), s]);      // 300 px is plenty
     })());
   }
@@ -427,7 +436,7 @@ window.T2kYou = (() => {
     };
     const was = head.getBoundingClientRect().top;
     wall.append(...imgs.map(([img, s]) => { const b = document.createElement("button"); b.type = "button"; b.dataset.vote = s.id; b.append(img); return b; }));
-    size(); new ResizeObserver(() => stage.isConnected && size()).observe(stage);
+    size(); new ResizeObserver(() => { if (stage.isConnected) { size(); stage.again?.(); } }).observe(stage);
     if (!calm()) head.animate({ translate: [`0 ${was - head.getBoundingClientRect().top}px`, "0 0"] }, { duration: 600 / pace(), easing: "cubic-bezier(.3, .7, .2, 1)" });      // from the middle to above the covers
     browse(wall, stage.querySelector(".which"));
     const order = [...wall.querySelectorAll("button")].sort(() => Math.random() - .5);
@@ -446,7 +455,7 @@ window.T2kYou = (() => {
   let sifting = null;                                           // the one that's running
   const dim = (b, v) => { b.low = v; b.style.setProperty("--dark", v); };
   function sifted(stage, on = true) {                           // how it ends; on = false: all of them light again
-    stage.classList.toggle("asked", on);
+    stage.classList.toggle("asked", on); stage.classList.remove("wheeled", "spun"); stage.again = null;
     const wall = stage.querySelector(".wall"), [b, span] = answer(told.f);
     wall.answer = on ? `<b class="told">${b}</b><span class="told">${span}</span>` : "";
     wall.classList.remove("busy"); wall.clear?.();
@@ -455,7 +464,7 @@ window.T2kYou = (() => {
   async function sift(leaf, stage) {
     const mine = (sifting = {}), wall = stage.querySelector(".wall"), over = () => sifting !== mine || !stage.isConnected;
     const pause = async (ms) => { for (let t = 0; t < ms / pace() && !over(); t += 30) await wait(30); };
-    stage.classList.add("asked"); wall.answer = ""; wall.clear?.();
+    stage.classList.add("asked"); stage.classList.remove("wheeled", "spun"); stage.again = null; wall.answer = ""; wall.clear?.();
     await popUp(leaf.previousElementSibling);
     if (over()) return;
     if (leaf.matches(".calm") || matchMedia("(prefers-reduced-motion: reduce)").matches) return sifted(stage);
@@ -475,6 +484,66 @@ window.T2kYou = (() => {
     const beat = Math.min(1, 15 / out.length);                  // many of them: a bit quicker
     for (const [i, b] of out.entries()) { if (over()) return; dim(b, .8); await pause(beat * (220 + 380 * (i / out.length) ** 2)); }
     if (!over()) sifted(stage);
+  }
+  // The covers that made the list leave the wall and form a wheel, which grows and sinks until only its top is on the page (.wheel). On the
+  // next page (.spin) it turns, slower and slower, until it stops at the song that rose the most.
+  const FORM = 350, RING = 1700, SINK = 2350, SUNK = 3750, ASKS = 3500, STILL = 4400;      // ms, the first page
+  const SPIN = 5600, WINS = 6200, TOLD = 7000;                  // and the second
+  const part = (t, from, to) => Math.max(0, Math.min(1, (t - from) / (to - from))), soft = (x) => x * x * (3 - 2 * x), mid = (a, b, k) => a + (b - a) * k;
+  function ring(W, H, n, sink = 1) {                            // the wheel on a page of W x H: { r, s: a cover, y: its middle }
+    const r = Math.min(W, 560) / 2 - 56, s = Math.min(W * .3, 150, H * .17), R = Math.max((n * 1.1 * s) / (2 * Math.PI), W * .6);
+    return { r: mid(r, R, sink), s: mid(Math.min(((2 * Math.PI * r) / n) * .92, 64), s, sink), y: mid(H * .47, H * .72 + R, sink) };
+  }
+  function disc(stage) {                                        // its covers, from where they are on the wall
+    const box = stage.querySelector(".disc"), wall = stage.querySelector(".wall"), best = told.f.up[0], shown = String(told.shown.get(best.id));
+    const all = [...wall.querySelectorAll("button")], cx = wall.offsetWidth / 2, cy = wall.offsetHeight / 2;
+    let kept = all.filter((b) => told.f.nl(song(b.dataset.vote))).map((b) => ({ b, x: b.offsetLeft + b.offsetWidth / 2, y: b.offsetTop + b.offsetHeight / 2, s: b.offsetWidth }));
+    for (const b of all) b.classList.toggle("kept", kept.some((k) => k.b === b));
+    if (!kept.some((k) => k.b.dataset.vote === shown)) kept.push({ b: null, x: cx, y: cy, s: 0 });      // no cover of it: its name
+    kept.sort((p, q) => Math.atan2(p.x - cx, cy - p.y) - Math.atan2(q.x - cx, cy - q.y));      // each goes to its own side of the wheel
+    const n = kept.length * Math.ceil(14 / kept.length);        // a few songs: more than once, or the wheel is bare
+    const list = Array.from({ length: n }, (_, i) => {
+      const k = kept[i % kept.length], el = document.createElement("i");
+      if (k.b) el.append(k.b.querySelector("img").cloneNode()); else el.textContent = best.t;
+      return { el, x: wall.offsetLeft + k.x, y: wall.offsetTop + k.y, s: k.s };
+    });
+    const win = kept.findIndex((k) => (k.b ? k.b.dataset.vote === shown : true) && (k.b || !kept.some((o) => o.b?.dataset.vote === shown)));
+    list[win].el.classList.add("best");
+    box.replaceChildren(...list.map((c) => c.el));
+    const step = (2 * Math.PI) / n, rest = -(win + Math.floor(n / 2)) * step, stop = -win * step + 4 * Math.PI;      // at rest the winner is out of sight
+    return { list, win, rest, stop };
+  }
+  function wheelAt(stage, d, page, t) {                            // both pages at time t
+    const W = stage.clientWidth, H = stage.clientHeight, n = d.list.length, spin = page === "spin";
+    const form = spin ? 1 : part(t, FORM, RING), sink = spin ? 1 : soft(part(t, SINK, SUNK)), wins = spin ? soft(part(t, SPIN, WINS)) : 0, { r, s, y } = ring(W, H, n, sink), big = ring(W, H, n).s * 1.45;
+    const x = part(t, 0, SPIN), a = .18, gone = x < a ? (x * x) / (2 * a) : a / 2 + ((1 - a) / 3) * (1 - ((1 - x) / (1 - a)) ** 3);      // speeds up for a moment, then ever slower
+    const at = spin ? mid(d.rest, d.stop, gone / (a / 2 + (1 - a) / 3)) : d.rest - 2.2 * (1 - soft(part(t, FORM, SUNK)));
+    d.list.forEach((c, i) => {
+      const angle = Math.atan2(Math.sin((i / n) * 2 * Math.PI + at), Math.cos((i / n) * 2 * Math.PI + at)), k = soft(Math.max(0, Math.min(1, form * 1.4 - (.4 * i) / n)));
+      const px = mid(c.x, W / 2 + r * Math.sin(angle), k), py = mid(c.y, y - r * Math.cos(angle), k), size = mid(c.s, s, k) * (i === d.win ? 1 + .4 * wins : 1);
+      c.el.style.cssText = py - size > H ? "visibility:hidden" : `width:${big}px;height:${big}px;transform:translate(${px - big / 2}px,${py - big / 2}px) rotate(${angle * k}rad) scale(${size / big});opacity:${i === d.win ? 1 : 1 - .62 * wins}`;
+    });
+    const [asks, tells] = stage.querySelectorAll(".duel > div"), head = stage.querySelector(".head");
+    stage.querySelector(".duel").style.top = `${head.offsetTop}px`; tells.firstChild.style.height = `${head.offsetHeight}px`;
+    asks.style.opacity = spin ? 1 - part(t, 0, 500) : 1; asks.firstChild.style.opacity = spin ? 1 : part(t, FORM, 1000); asks.lastChild.style.opacity = spin ? 1 : part(t, ASKS, STILL);
+    [...tells.children].forEach((el, i) => { const k = spin ? soft(part(t, SPIN + [0, 100, 450, 600][i], SPIN + [0, 100, 450, 600][i] + 700)) : 0; el.style.opacity = k; el.style.translate = `0 ${(1 - k) * 18}px`; });
+    stage.classList.toggle("spun", spin && t >= SPIN);
+  }
+  async function wheel(leaf, stage) {
+    const mine = (sifting = {}), page = leaf.matches(".spin") ? "spin" : "wheel", end = page === "spin" ? TOLD : STILL, over = () => sifting !== mine || !stage.isConnected;
+    await popUp(stage.nextElementSibling);
+    if (over() || !stage.querySelector(".wall button")) return;
+    if (!stage.matches(".wheeled")) sifted(stage);
+    let d = disc(stage), t = leaf.matches(".calm") || matchMedia("(prefers-reduced-motion: reduce)").matches ? end : 0, last = null;
+    stage.classList.remove("asked"); stage.classList.add("wheeled");
+    stage.again = () => { d = disc(stage); wheelAt(stage, d, page, t); };
+    const step = (now) => {
+      if (over()) return;
+      t = Math.min(end, t + Math.min(50, now - (last ?? now)) * pace()); last = now;
+      wheelAt(stage, d, page, t);
+      if (t < end) requestAnimationFrame(step);
+    };
+    wheelAt(stage, d, page, t); requestAnimationFrame(step);
   }
   // The dots are a quick scroller: drag along them (or tap one) and the page follows; nothing plays until you let go.
   let scrub = false;
@@ -505,13 +574,13 @@ window.T2kYou = (() => {
     const skipped = who && !f.fresh.length, go = (y) => (y === latest ? "" : y);
     document.body.classList.toggle("embed", T2kEmbed.on);
     if (told.f !== f) told = { f, cards: f && !skipped ? pages(f) : [], at: 0, seen: new Set(told.seen?.has(1) ? [1] : []) };      // seen: the pages you've been at, without animations from then on
-    const pair = T2kLink.linked() && told.cards[0]?.wall && told.cards[1]?.sift, list = pair ? told.cards : told.cards.filter((c) => !c.sift);
+    const pair = T2kLink.linked() && told.cards[0]?.wall && told.cards[1]?.sift, list = told.cards.filter((c) => (pair ? !c.flat : c.wall || !staged(c))), acts = pair ? list.filter(staged) : [];
     const big = (t, unit) => `<h2 style="--len:${Math.max(String(t).replace(/&[^;]+;/g, "x").length, 3)}"><span class="fit">${t}</span>${unit ? ` <small>${unit}</small>` : ""}</h2>`;
     const cover = `<section class="leaf cover"><div><p>${who ? esc(hooks.lists().own.name) + (f.year === latest ? "" : ` · ${f.year}`) : "Wrapped"}</p>${big(who ? esc(who.name) : "Wie?")}${picker(who, "Wie ben je?")}
       ${!who ? "" : skipped ? `<p class="say">Zo te zien heb je niet gestemd! Schande! Schande!</p>${other.length ? `<button type="button" class="do" data-wrapped="${go(other[0])}">Bekijk je wrapped van andere jaren</button>` : ""}` : on ? `<label class="switch"><span>Spotify speelt mee</span><input type="checkbox" role="switch" id="along"${sound() ? " checked" : ""}></label>` : `<button type="button" class="do" id="joinSp">Koppel Spotify</button><small class="hint">om je nummers onderweg te horen</small>`}</div>${list.length ? `<i class="swipe" aria-hidden="true"></i>` : ""}</section>`;
     const tune = (s) => s ? `<i class="tune" data-tune="${s.id}" hidden></i>` : "";      // the song that plays along; nothing to see
     const leaf = ({ title, value, unit, text, list, all, sum, art, song: s }) => `<section class="leaf"${s || art ? ` data-cover="${(s || art).id}"` : ""}><div><p class="name"><span>${title}</span>${sum ? "" : `<button type="button" class="share" data-share aria-label="Deel deze pagina als afbeelding" title="Deel als afbeelding">${SHARE}</button>`}</p>${big(value, unit)}${text ? `<p class="say">${text}</p>` : ""}${sum ? `<div class="slab"><ul class="rows sum" tabindex="0">${sum.map(([k, v]) => `<li><span>${k}</span><em>${v}</em></li>`).join("")}</ul></div><div class="end"><button type="button" class="do" data-share>${SHARE}Delen</button><button type="button" class="small" data-again>Opnieuw</button></div>${other.length ? `<div class="end whens">${other.map((y) => `<button type="button" class="small" data-wrapped="${go(y)}">Jouw ${y}</button>`).join("")}</div>` : ""}` : ""}${list ? `<div class="slab"><ul class="rows${all ? " all" : ""}"${all ? "" : ' tabindex="0"'}>${list.map(([x, r]) => `<li><button type="button" class="srow${x === s ? " on" : ""}" data-own="${x.id}"><span><b>${esc(x.t)}</b> <small>${esc(x.a)}</small></span><em>${r}</em></button></li>`).join("")}</ul></div>` : ""}</div>${tune(s)}</section>`;
-    $("#extra").innerHTML = `<div class="story${on ? " dressed" : ""}" id="leaves" tabindex="0" aria-label="Wrapped, veeg omhoog voor de volgende pagina">${cover}${list.length ? calendar(f.year) : ""}${pair ? walled(list[0], list[1], tune) : ""}${list.slice(pair ? 2 : 0).map(leaf).join("")}</div>${list.length ? `<div class="dotsv" aria-hidden="true">${"<i></i>".repeat(list.length + 2)}</div>` : ""}${TRIAL && list.length ? `<label class="tempo"><output></output><input type="range" min="1" max="10" step="0.1" value="${tempo()}" aria-label="Snelheid van de animaties"></label><button type="button" class="reset replay" data-replay aria-label="Speel deze pagina opnieuw af" title="Speel deze pagina opnieuw af"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg></button><button type="button" class="reset" data-again aria-label="Terug naar het begin" title="Terug naar het begin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2.3 6.2M4 5.5V11h5.5"/></svg></button>` : ""}`;
+    $("#extra").innerHTML = `<div class="story${on ? " dressed" : ""}" id="leaves" tabindex="0" aria-label="Wrapped, veeg omhoog voor de volgende pagina">${cover}${list.length ? calendar(f.year) : ""}${pair ? walled(acts, tune) : ""}${list.slice(acts.length).map(leaf).join("")}</div>${list.length ? `<div class="dotsv" aria-hidden="true">${"<i></i>".repeat(list.length + 2)}</div>` : ""}${TRIAL && list.length ? `<label class="tempo"><output></output><input type="range" min="1" max="10" step="0.1" value="${tempo()}" aria-label="Snelheid van de animaties"></label><button type="button" class="reset replay" data-replay aria-label="Speel deze pagina opnieuw af" title="Speel deze pagina opnieuw af"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg></button><button type="button" class="reset" data-again aria-label="Terug naar het begin" title="Terug naar het begin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2.3 6.2M4 5.5V11h5.5"/></svg></button>` : ""}`;
     mark(); $(".tempo")?.addEventListener("pointerdown", (e) => e.stopPropagation());      // no swipe to another tab
     halt();
     seen?.disconnect();
@@ -532,6 +601,7 @@ window.T2kYou = (() => {
       sifting = null;
       if (leaf.matches(".mosaic")) { sifted(stage, false); popUp(leaf); }
       else if (leaf.matches(".made")) { calm(i - 1); sift(leaf, stage); }
+      else if (leaf.matches(".wheel, .spin")) { stage.nextElementSibling.classList.add("calm"); stage.classList.add("calm"); wheel(leaf, stage); }
       else if (cal && stage) covers();
       if (T2kEmbed.on) return void T2kEmbed.card(cal ? opening() : tune && song(tune.dataset.tune), sound);
       if (cal && sound()) T2kLink.along(opening(), document.body); else if (tune && sound()) T2kLink.along(song(tune.dataset.tune), tune); else T2kLink.along(null);
@@ -598,6 +668,24 @@ window.T2kYou = (() => {
     const wrap = (t, w) => t.split(/\s+/).reduce((l, word) => { const s = l.length ? `${l.at(-1)} ${word}` : word; l.length && wide(s) <= w ? (l[l.length - 1] = s) : l.push(word); return l; }, []);
     const glass = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = white ? "#fff" : "rgba(14, 14, 16, .5)"; g.fill(); g.lineWidth = 1; g.strokeStyle = white ? "rgba(0, 0, 0, .14)" : "rgba(255, 255, 255, .24)"; g.stroke(); };
     const text = (sel, from = leaf) => from.querySelector(sel)?.textContent.trim() || "";
+    if (leaf.matches(".spun")) {
+      const d = disc(leaf), n = d.list.length, { r, s, y } = ring(W, H, n), at = (i) => ((i - d.win) / n) * 2 * Math.PI, jump = text(".duel strong");
+      leaf.again();                                             // disc() started it over
+      for (const i of [...d.list.keys()].filter((i) => i !== d.win).concat(d.win)) {
+        const img = d.list[i].el.firstChild, size = i === d.win ? s * 1.4 : s;
+        if (Math.cos(at(i)) < 0 || !img.src) continue;
+        g.save(); g.translate(W / 2 + r * Math.sin(at(i)), y - r * Math.cos(at(i))); g.rotate(Math.atan2(Math.sin(at(i)), Math.cos(at(i)))); g.globalAlpha = i === d.win ? 1 : .38;
+        g.drawImage(img, -size / 2, -size / 2, size, size); g.restore();
+      }
+      g.fillStyle = tones(g.createLinearGradient(0, H - 110, 0, H - 30), [[0, 0], [1, 1]], "10, 10, 11"); g.fillRect(0, H - 110, W, 110);
+      font(24, 700); put(text(".mine"), L, 54);
+      const big = font(120, 800) && Math.min(120, (120 * (R - L)) / wide(jump));
+      font(big, 800); put(jump, L - 4, 80 + big * .8);
+      font(30, 800); const name = wrap(text(".duel strong + b"), R - L).slice(0, 2); name.forEach((l, i) => put(clip(l, R - L), L, 124 + big * .8 + i * 34));
+      font(21, 500); put(clip(text(".duel strong ~ span"), R - L), L, 154 + big * .8 + (name.length - 1) * 34);
+      font(14, 600); g.globalAlpha = .75; put(clip(`${told.f.who.name} · ${hooks.lists().own.name}`, R - L), L, H - 16);
+      return c;
+    }
     if (leaf.matches(".stage")) {
       const asked = leaf.matches(".asked");
       const said = asked ? ["Maar wie heeft", "de lijst gehaald?"] : [text(".total"), ...text(".yours").split(/(?<=\?)\s*/)];

@@ -25,7 +25,7 @@ export async function go(n, { tempo = 10, rest = 1500 } = {}) {
   const box = document.querySelector("#leaves");
   box.scrollTop = document.querySelectorAll(".leaf")[n].offsetTop;
   await wait(500);
-  if (document.querySelector(".stage") && (n === 2 || n === 3)) for (let i = 0; i < 150 && (!document.querySelector(".wall button") || document.querySelector(".wall.busy")); i++) await wait(100);
+  if (document.querySelector(".stage") && n >= 2) for (let i = 0; i < 150 && (!document.querySelector(".wall button") || document.querySelector(".wall.busy")); i++) await wait(100);
   await wait(rest);
   return { page: document.querySelector(".leaf.in")?.className, errors };
 }

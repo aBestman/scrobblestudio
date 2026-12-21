@@ -294,8 +294,8 @@ window.T2kYou = (() => {
   function playing(id) { for (const t of document.querySelectorAll("#extra .tune")) t.classList.toggle("playing", id != null && t.dataset.tune === String(id)); }
   const sound = () => localStorage.getItem(SOUND) !== "0";
   // The page after the cover: the days of the year in one column, with the names of the months in between, roll by slower and
-  // slower until the week of the Top 2000; then the words below it, and it goes on to the first card by itself. It starts over each
-  // time you come to it, and stands still in a background tab. Its song is OPEN, for everyone.
+  // slower until the week of the Top 2000; then the words below it, and it goes on to the first card by itself. It stands
+  // still in a background tab. Its song is OPEN, for everyone.
   const OPEN = { a: "The Pogues & Kirsty MacColl", t: "Fairytale Of New York" };
   const ROLL = 5000, WORDS = 5400, NAME = 6900, FADE = 900, END = 10000;      // ms: until that week, the words, the name below them, how long those fade in, on to the first card
   let intro = null;                                             // the one that's running
@@ -305,27 +305,31 @@ window.T2kYou = (() => {
   }
   const calendar = (year) => `<section class="leaf intro"><div class="strip" aria-hidden="true">${Array.from({ length: 12 }, (_, m) => `<b>${new Date(year, m, 1).toLocaleDateString("nl-NL", { month: "long" })}</b>${
     Array.from({ length: new Date(year, m + 1, 0).getDate() }, (_, d) => `<span${m === 11 && d > 23 ? ` class="onair"` : ""}>${d + 1}</span>`).join("")}`).join("")}</div><p><span>... het is weer bijna tijd ...</span><strong>de Top2000</strong></p></section>`;
+  function place(el, t) {                                       // the calendar as it is after t ms
+    const days = el.firstChild, words = el.lastChild, week = days.querySelectorAll(".onair"), part = (from, ms) => Math.max(0, Math.min(1, (t - from) / ms));
+    const from = week[0].offsetTop, tall = week[6].offsetTop + week[6].offsetHeight - from, gap = 36;
+    const top = Math.max(16, (el.clientHeight - 94 - tall - gap - words.offsetHeight) / 2);      // the week and the words: together in the middle, above the tabs
+    days.style.transform = `translateY(${(top - from) * (1 - (1 - part(0, ROLL)) ** 4)}px)`;
+    words.style.top = `${top + tall + gap}px`;
+    words.firstChild.style.opacity = part(WORDS, FADE);
+    words.lastChild.style.opacity = part(NAME, FADE);
+  }
   function roll(el) {
-    const mine = (intro = {}), days = el.firstChild, words = el.lastChild, week = days.querySelectorAll(".onair");
+    if (el.matches(".calm")) return place(el, END);             // seen before: how it ends, and you go on yourself
+    const mine = (intro = {});
     let t = matchMedia("(prefers-reduced-motion: reduce)").matches ? ROLL : 0, last = null;
-    const part = (from, ms) => Math.max(0, Math.min(1, (t - from) / ms));
     const step = (now) => {
       if (intro !== mine || !el.isConnected) return;
       t += Math.min(50, now - (last ?? now)); last = now;       // a hitch doesn't make it jump
-      const from = week[0].offsetTop, tall = week[6].offsetTop + week[6].offsetHeight - from, gap = 36;
-      const top = Math.max(16, (el.clientHeight - 94 - tall - gap - words.offsetHeight) / 2);      // the week and the words: together in the middle, above the tabs
-      days.style.transform = `translateY(${(top - from) * (1 - (1 - part(0, ROLL)) ** 4)}px)`;
-      words.style.top = `${top + tall + gap}px`;
-      words.firstChild.style.opacity = part(WORDS, FADE);
-      words.lastChild.style.opacity = part(NAME, FADE);
+      place(el, t);
       if (t < END) return void requestAnimationFrame(step);
       intro = null;
-      if (leafAt(told.at) === el && !sliding) settle(told.at + 1, 700);
+      if (leafAt(told.at) === el && !sliding && !scrub) settle(told.at + 1, 700);
     };
     requestAnimationFrame(step);
   }
   // The first card with Spotify linked: two lines, then the covers of all your votes of this year pop up one by one (each album once).
-  // They're looked up while the calendar rolls. The second time you come here everything's there at once.
+  // They're looked up while the calendar rolls.
   function walled({ wall, song: s }, tune) {
     return `<section class="leaf walled"><div><div class="head"><p><span class="total">Ruim 6.000.000 stemmen</span><span class="yours">${wall.length === 1 ? "Deze ene was" : `Deze ${num(wall.length)} waren`} van jou</span></p><button type="button" class="share" data-share aria-label="Deel deze pagina als afbeelding" title="Deel als afbeelding" hidden>${SHARE}</button></div><div class="wall"></div></div>${tune(s)}</section>`;
   }
@@ -350,10 +354,11 @@ window.T2kYou = (() => {
     if (leaf.dataset.up) return;
     leaf.dataset.up = "1";
     const head = leaf.querySelector(".head"), wall = leaf.querySelector(".wall"), [total, yours] = leaf.querySelectorAll(".head span");
-    const mine = told, calm = told.up || matchMedia("(prefers-reduced-motion: reduce)").matches, art = covers();
-    if (calm) leaf.classList.add("calm"); else await wait(350);
-    total.classList.add("on"); if (!calm) await wait(1500);
-    yours.classList.add("on"); if (!calm) await wait(1500);
+    const art = covers(), calm = () => leaf.matches(".calm"), pause = async (ms) => { for (let t = 0; t < ms && !calm(); t += 50) await wait(50); };      // calm: seen before, also if you left halfway
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) leaf.classList.add("calm");
+    await pause(350);
+    total.classList.add("on"); await pause(1500);
+    yours.classList.add("on"); await pause(1500);
     const imgs = (await Promise.all((await art).map(async ([url, s]) => {
       const img = new Image();
       img.crossOrigin = "anonymous"; img.alt = `${s.t} - ${s.a}`; img.src = url;      // crossOrigin: so that it may go in the image you share
@@ -367,15 +372,36 @@ window.T2kYou = (() => {
     const was = head.getBoundingClientRect().top;
     wall.append(...imgs.map(([img, s]) => { const b = document.createElement("button"); b.type = "button"; b.dataset.own = s.id; b.append(img); return b; }));
     size(); new ResizeObserver(() => leaf.isConnected && size()).observe(leaf);
-    if (!calm) head.animate({ translate: [`0 ${was - head.getBoundingClientRect().top}px`, "0 0"] }, { duration: 600, easing: "cubic-bezier(.3, .7, .2, 1)" });      // from the middle to above the covers
+    if (!calm()) head.animate({ translate: [`0 ${was - head.getBoundingClientRect().top}px`, "0 0"] }, { duration: 600, easing: "cubic-bezier(.3, .7, .2, 1)" });      // from the middle to above the covers
     const order = [...wall.children].sort(() => Math.random() - .5);
     for (const [i, b] of order.entries()) {
       b.style.setProperty("--turn", `${Math.round(Math.random() * 50 - 25)}deg`);
       b.style.animationDelay = `${450 + i * Math.min(90, 3200 / order.length)}ms`;
     }
     leaf.querySelector(".share").hidden = false;
-    mine.up = true;
   }
+  // The dots are a quick scroller: drag along them (or tap one) and the page follows; nothing plays until you let go.
+  let scrub = false;
+  function scrubBy(dots, arrive) {
+    const to = (e) => {
+      const r = dots.getBoundingClientRect(), n = dots.children.length, i = Math.max(0, Math.min(n - 1, Math.floor(((e.clientY - r.top - 10) / (r.height - 20)) * n)));      // 10: its padding
+      if (i !== told.at) { told.at = i; $("#leaves").scrollTop = leafAt(i).offsetTop; [...dots.children].forEach((d, j) => d.classList.toggle("on", j === i)); }
+    };
+    dots.addEventListener("pointerdown", (e) => {
+      e.preventDefault(); e.stopPropagation();                  // no swipe to another tab
+      halt(); scrub = true; dots.setPointerCapture(e.pointerId);
+      $("#leaves").classList.add("scrub"); dots.classList.add("held"); $("#leaves").style.scrollSnapType = "none";
+      to(e);
+    });
+    dots.addEventListener("pointermove", (e) => { if (scrub) to(e); });
+    for (const t of ["pointerup", "pointercancel"]) dots.addEventListener(t, () => {
+      if (!scrub) return;
+      scrub = false;
+      $("#leaves").scrollTop = leafAt(told.at).offsetTop; $("#leaves").classList.remove("scrub"); dots.classList.remove("held"); $("#leaves").style.scrollSnapType = "";
+      arrive(told.at);
+    });
+  }
+  const TRIAL = location.hostname === "localhost";              // while we're building: a button on every page that starts all over
   let told = {};                                                // the story you're in: its facts, cards (chance picks their songs only once) and where you are
   function drawStory() {
     const who = me(), f = who && facts(who, wrapped), on = T2kEmbed.on || T2kLink.linked();
@@ -383,34 +409,43 @@ window.T2kYou = (() => {
     const skipped = who && !f.fresh.length, go = (y) => (y === latest ? "" : y);
     document.body.classList.toggle("embed", T2kEmbed.on);
     playsAlong();
-    if (told.f !== f) told = { f, cards: f && !skipped ? pages(f) : [], at: 0 };
+    if (told.f !== f) told = { f, cards: f && !skipped ? pages(f) : [], at: 0, seen: new Set(told.seen?.has(1) ? [1] : []) };      // seen: the pages you've been at, without animations from then on
     const list = told.cards;
     const big = (t, unit) => `<h2 style="--len:${Math.max(String(t).replace(/&[^;]+;/g, "x").length, 3)}"><span class="fit">${t}</span>${unit ? ` <small>${unit}</small>` : ""}</h2>`;
     const cover = `<section class="leaf cover"><div><p>${who ? esc(hooks.lists().own.name) + (f.year === latest ? "" : ` · ${f.year}`) : "Wrapped"}</p>${big(who ? esc(who.name) : "Wie?")}${picker(who, "Wie ben je?")}
       ${!who ? "" : skipped ? `<p class="say">Zo te zien heb je niet gestemd! Schande! Schande!</p>${other.length ? `<button type="button" class="do" data-wrapped="${go(other[0])}">Bekijk je wrapped van andere jaren</button>` : ""}` : on ? `<label class="switch"><span>Spotify speelt mee</span><input type="checkbox" role="switch" id="along"${sound() ? " checked" : ""}></label>` : `<button type="button" class="do" id="joinSp">Koppel Spotify</button><small class="hint">om je nummers onderweg te horen</small>`}</div>${list.length ? `<i class="swipe" aria-hidden="true"></i>` : ""}</section>`;
     const tune = (s) => s ? `<aside class="tune" data-tune="${s.id}"><button type="button" class="play" data-play aria-label="Speel ${esc(s.t)} op Spotify"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="toplay" d="M5 3v10l8-5z"/><path class="topause" d="M4 3h3v10H4zM9 3h3v10H9z"/></svg></button><button type="button" class="srow" data-own="${s.id}"><span>${T2kLink.linked() && !T2kEmbed.on ? `<small class="nowp">Speelt nu</small>` : ""}<b>${esc(s.t)}</b><small>${esc(s.a)}</small></span></button></aside>` : "";
     const leaf = ({ title, value, unit, text, list, all, sum, art, song: s }) => `<section class="leaf"${s || art ? ` data-cover="${(s || art).id}"` : ""}><div><p class="name"><span>${title}</span>${sum ? "" : `<button type="button" class="share" data-share aria-label="Deel deze pagina als afbeelding" title="Deel als afbeelding">${SHARE}</button>`}</p>${big(value, unit)}${text ? `<p class="say">${text}</p>` : ""}${sum ? `<div class="slab"><ul class="rows sum" tabindex="0">${sum.map(([k, v]) => `<li><span>${k}</span><em>${v}</em></li>`).join("")}</ul></div><div class="end"><button type="button" class="do" data-share>${SHARE}Delen</button><button type="button" class="small" data-again>Opnieuw</button></div>${other.length ? `<div class="end whens">${other.map((y) => `<button type="button" class="small" data-wrapped="${go(y)}">Jouw ${y}</button>`).join("")}</div>` : ""}` : ""}${list ? `<div class="slab"><ul class="rows${all ? " all" : ""}"${all ? "" : ' tabindex="0"'}>${list.map(([x, r]) => `<li><button type="button" class="srow${x === s ? " on" : ""}" data-own="${x.id}"><span><b>${esc(x.t)}</b> <small>${esc(x.a)}</small></span><em>${r}</em></button></li>`).join("")}</ul></div>` : ""}</div>${tune(s)}</section>`;
-    $("#extra").innerHTML = `<div class="story${on ? " dressed" : ""}" id="leaves" tabindex="0" aria-label="Wrapped, veeg omhoog voor de volgende pagina">${cover}${list.length ? calendar(f.year) : ""}${list.map((c) => (c.wall && T2kLink.linked() ? walled(c, tune) : leaf(c))).join("")}</div>${list.length ? `<div class="dotsv" aria-hidden="true">${"<i></i>".repeat(list.length + 2)}</div>` : ""}`;
+    $("#extra").innerHTML = `<div class="story${on ? " dressed" : ""}" id="leaves" tabindex="0" aria-label="Wrapped, veeg omhoog voor de volgende pagina">${cover}${list.length ? calendar(f.year) : ""}${list.map((c) => (c.wall && T2kLink.linked() ? walled(c, tune) : leaf(c))).join("")}</div>${list.length ? `<div class="dotsv" aria-hidden="true">${"<i></i>".repeat(list.length + 2)}</div>` : ""}${TRIAL && list.length ? `<button type="button" class="reset" data-again aria-label="Terug naar het begin" title="Terug naar het begin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2.3 6.2M4 5.5V11h5.5"/></svg></button>` : ""}`;
     halt();
     seen?.disconnect();
     const leaves = [...document.querySelectorAll(".leaf")], dots = [...document.querySelectorAll(".dotsv i")];
+    let here = null, since = 0;                                 // the page you're at, and from when
+    const calm = (i) => { leaves[i].classList.add("calm"); if (leaves[i].matches(".intro")) place(leaves[i], END); };      // as it ends, also while it slides in
+    const arrive = (i) => {
+      if (here === i) return;
+      if (here !== null && performance.now() - since > 1000) { told.seen.add(here); calm(here); }
+      here = told.at = i; since = performance.now();
+      const leaf = leaves[i], tune = leaf.querySelector("[data-tune]"), cal = leaf.matches(".intro");
+      for (const l of leaves.slice(i, i + 3)) dress(l);         // this one and the two to come
+      intro = null; if (cal) roll(leaf);
+      if (leaf.matches(".walled")) popUp(leaf); else if (cal && $(".walled")) covers();
+      document.body.classList.toggle("tuned", Boolean(tune));   // its song bar takes the place of the player
+      if (T2kEmbed.on) return void T2kEmbed.card(cal ? opening() : tune && song(tune.dataset.tune), sound);
+      if (cal && sound()) T2kLink.along(opening(), document.body); else if (tune && sound()) T2kLink.along(song(tune.dataset.tune), tune.querySelector(".play")); else T2kLink.along(null);
+    };
     seen = new IntersectionObserver((es) => {
       for (const e of es) {
         const i = leaves.indexOf(e.target);
         e.target.classList.toggle("in", e.isIntersecting);
-        dots[i]?.classList.toggle("on", e.isIntersecting);
+        if (!scrub) dots[i]?.classList.toggle("on", e.isIntersecting);
         if (!e.isIntersecting) continue;
-        told.at = i;
         $(".dotsv")?.classList.toggle("ink", !on && i % 3 === 0 && i > 0);        // on a white page (glass.css)
-        for (const l of leaves.slice(i, i + 3)) dress(l);         // this one and the two to come
-        const tune = e.target.querySelector("[data-tune]"), cal = e.target.matches(".intro");
-        intro = null; if (cal) roll(e.target);
-        if (e.target.matches(".walled")) popUp(e.target); else if (cal && $(".walled")) covers();
-        document.body.classList.toggle("tuned", Boolean(tune));  // its song bar takes the place of the player
-        if (T2kEmbed.on) { T2kEmbed.card(cal ? opening() : tune && song(tune.dataset.tune), sound); continue; }
-        if (cal && sound()) T2kLink.along(opening(), document.body); else if (tune && sound()) T2kLink.along(song(tune.dataset.tune), tune.querySelector(".play")); else T2kLink.along(null);
+        if (!scrub) arrive(i);
       }
     }, { root: $("#leaves"), threshold: 0.6 });
+    if (dots.length) scrubBy($(".dotsv"), arrive);
+    for (const i of told.seen) if (leaves[i]) { calm(i); if (leaves[i].matches(".walled")) popUp(leaves[i]); }
     if (told.at) $("#leaves").scrollTop = told.at * $("#leaves").clientHeight;      // back from a song: the card you were at
     leaves.forEach((l) => seen.observe(l));
     T2kLink.drawn();                                            // what's playing now: see playing()
@@ -671,6 +706,6 @@ window.T2kYou = (() => {
     cut.at = null; $(".votes .ten").scrollTop = at.list;
     return at.page;
   }
-  function hide() { intro = null; if (T2kEmbed.on) T2kEmbed.stop(); seen?.disconnect(); seen = null; view = null; $("#extra").innerHTML = ""; }
+  function hide() { if (view === "story") told.seen?.add(told.at); intro = null; if (T2kEmbed.on) T2kEmbed.stop(); seen?.disconnect(); seen = null; view = null; $("#extra").innerHTML = ""; }
   return { show, hide, playing, lines, redraw: () => view && draw() };
 })();

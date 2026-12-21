@@ -107,7 +107,11 @@ window.T2kYou = (() => {
         first: mine.filter((s) => count(s) === most).sort((a, b) => rank(a) - rank(b)),
         up: fresh.filter((s) => step(s) > 0).sort((a, b) => step(b) - step(a)), down: fresh.filter((s) => step(s) < 0).sort((a, b) => step(a) - step(b)),
         entered: ri ? fresh.filter((s) => nl(s) && !s.real.p.slice(0, ri).some(Boolean)).sort((a, b) => nl(a) - nl(b)) : [],      // never in it before
-        climber: ri ? top.reduce((best, s) => { const up = s.p[ri - 1] ? s.p[ri - 1] - s.p[ri] : 0; return up > (best?.up || 0) ? { up, t: s.t, a: s.a } : best; }, null) : null,      // of the whole Top 2000
+        // What the country did, in the whole Top 2000: { t, a, pos, by: places up or (negative) down }. Null: the first edition.
+        country: ri ? (() => {
+          const moved = top.filter((s) => s.p[ri - 1]).map((s) => ({ t: s.t, a: s.a, pos: s.p[ri], by: s.p[ri - 1] - s.p[ri] })).sort((a, b) => b.by - a.by), fresh = top.filter((s) => !s.p.slice(0, ri).some(Boolean)).sort((a, b) => a.p[ri] - b.p[ri])[0];
+          return { up: moved[0], down: moved.at(-1), entered: fresh && { t: fresh.t, a: fresh.a, pos: fresh.p[ri] } };
+        })() : null,
         won: sum(fresh, 1), lost: sum(fresh, -1), meanWon: mean(1), meanLost: mean(-1),
         fresh, made: fresh.filter(nl).sort((a, b) => nl(a) - nl(b)), groupMade: voted.filter(nl).length / Math.max(1, voted.length),
         gone: fresh.filter((s) => s.real && !nl(s)).sort((a, b) => high(a).pos - high(b).pos),
@@ -253,10 +257,10 @@ window.T2kYou = (() => {
     (f, fresh) => f.fresh.length > 0 && { sift: true, song: fresh(f.made) },      // only with Spotify: the same covers again, which of them made the list (sift())
     // Only with Spotify too, instead of the two after them (flat): the covers become a wheel, that stops at the one that rose the most, the one that fell
     // the most and the highest new one, as far as you have those (wheel()).
-    (f) => f.climber && (f.up.length || f.down.length || f.entered.length) > 0 && { wheel: true, top: f.climber },
-    (f) => f.climber && f.up.length > 0 && { spin: true, song: f.up[0], mine: "Jouw grootste klimmer", every: "Al jouw klimmers", list: f.up.map((s) => [s, signed(f.step(s))]), big: `+${num(f.step(f.up[0]))}` },
-    (f) => f.climber && f.down.length > 0 && { spin: true, song: f.down[0], mine: "Jouw grootste daler", every: "Al jouw dalers", list: f.down.map((s) => [s, signed(f.step(s))]), big: `−${num(-f.step(f.down[0]))}` },
-    (f) => f.climber && f.entered.length > 0 && { spin: true, song: f.entered[0], mine: "Jouw hoogste nieuwkomer", every: "Al jouw nieuwkomers", list: f.entered.map((s) => [s, `#${num(f.nl(s))}`]), big: `#${num(f.nl(f.entered[0]))}` },
+    (f) => f.country && (f.up.length || f.down.length || f.entered.length) > 0 && { wheel: true, top: f.country },
+    (f) => f.country && f.up.length > 0 && { spin: true, song: f.up[0], mine: "Jouw grootste klimmer", every: "Al jouw klimmers", list: f.up.map((s) => [s, signed(f.step(s))]), big: `+${num(f.step(f.up[0]))}` },
+    (f) => f.country && f.down.length > 0 && { spin: true, song: f.down[0], mine: "Jouw grootste daler", every: "Al jouw dalers", list: f.down.map((s) => [s, signed(f.step(s))]), big: `−${num(-f.step(f.down[0]))}` },
+    (f) => f.country && f.entered.length > 0 && { spin: true, song: f.entered[0], mine: "Jouw hoogste nieuwkomer", every: "Al jouw nieuwkomers", list: f.entered.map((s) => [s, `#${num(f.nl(s))}`]), big: `#${num(f.nl(f.entered[0]))}` },
     (f) => f.up.length > 0 && { flat: true, title: "In de lift", value: num(f.won), text: `plaatsen gewonnen door ${telt(f.up.length, "nummer", "nummers")}, dankzij jouw bijdrage. Het groepsgemiddelde is ${num(Math.round(f.meanWon))}.`,
       list: f.up.map((s) => [s, signed(f.step(s))]), song: f.up[0] },
     (f) => f.down.length > 0 && { flat: true, title: "Bergafwaarts", value: num(f.lost), text: `plaatsen verloren door ${telt(f.down.length, "nummer", "nummers")}, ondanks jouw bijdrage. Het groepsgemiddelde is ${num(Math.round(f.meanLost))}.`,
@@ -355,10 +359,11 @@ window.T2kYou = (() => {
   // The first (.mosaic): two lines, then the covers of all your votes of this year pop up one by one (each album once); they're
   // looked up while the calendar rolls. The second (.made): which of them made the list.
   // Then (.wheel, .spin) those that did become a wheel.
+  const named = (x) => `<b>${esc(x.a)}</b> met <b>${esc(x.t)}</b>`, moved = (x) => `<em>${x.by > 0 ? "+" : "−"}${num(Math.abs(x.by))} (#${num(x.pos)})</em>`;
   const staged = (c) => c.wall || c.sift || c.wheel || c.spin;
   function walled(cards, tune) {
     const { wall } = cards[0], top = cards.find((c) => c.wheel)?.top;
-    return `<div class="pair" style="--n:${cards.length}"><div class="stage walled"><div><div class="head"><p><span class="total">Ruim 6.000.000 stemmen</span><span class="yours">${wall.length === 1 ? "En eentje daarvan?<br>Die is" : `En ${num(wall.length)} daarvan?<br>Die zijn`} van jou!</span></p><p class="ask">Maar wie heeft<br>de lijst gehaald?</p><button type="button" class="share" data-share aria-label="Deel deze pagina als afbeelding" title="Deel als afbeelding" hidden>${SHARE}</button></div><div class="lower"><div class="wall"><i class="shine"></i></div><p class="which"></p></div></div>${top ? `<div class="disc"></div><div class="duel"><div><h3>Winnaars<br>en verliezers</h3><p><b>${esc(top.t)}</b> van ${esc(top.a)} is dit jaar de grootste klimmer, maar met welke van jouw stemmen is Nederland het eens?</p></div>
+    return `<div class="pair" style="--n:${cards.length}"><div class="stage walled"><div><div class="head"><p><span class="total">Ruim 6.000.000 stemmen</span><span class="yours">${wall.length === 1 ? "En eentje daarvan?<br>Die is" : `En ${num(wall.length)} daarvan?<br>Die zijn`} van jou!</span></p><p class="ask">Maar wie heeft<br>de lijst gehaald?</p><button type="button" class="share" data-share aria-label="Deel deze pagina als afbeelding" title="Deel als afbeelding" hidden>${SHARE}</button></div><div class="lower"><div class="wall"><i class="shine"></i></div><p class="which"></p></div></div>${top ? `<div class="disc"></div><div class="duel"><div><h3>Nederland koos voor:</h3><p>${named(top.up)} ${moved(top.up)} als hoogste stijger${top.entered ? ` en</p><p>${named(top.entered)} als hoogste binnenkomer <em>#${num(top.entered.pos)}</em>` : ""}</p><p>${named(top.down)} werd op z’n plek gezet ${moved(top.down)}</p></div>
       <div></div></div><div class="lists"></div>` : ""}</div>
       ${cards.map((c, i) => `<section class="leaf ${c.wall ? "mosaic" : c.sift ? "made" : c.wheel ? "wheel" : "spin"}" style="grid-row:${i + 1}">${tune(c.song)}</section>`).join("")}</div>`;
   }
@@ -495,15 +500,15 @@ window.T2kYou = (() => {
   }
   // The covers that made the list close up to a new wall, which drops and turns into a wheel of fortune with only its top on the page (.wheel). On the
   // next pages (.spin) it turns, slower and slower, until it stops at the song of that page.
-  const FORM = 450, CLOSED = 1450, DROP = 2000, SUNK = 3900, ASKS = 3500, STILL = 4400;      // ms, the first page
+  const FORM = 450, CLOSED = 1450, DROP = 2000, SUNK = 3900, ASKS = 3500, STILL = 5200;      // ms, the first page
   const SPIN = 5600, WINS = 6200, TOLD = 7000;                  // and the second
   const part = (t, from, to) => Math.max(0, Math.min(1, (t - from) / (to - from))), soft = (x) => x * x * (3 - 2 * x), mid = (a, b, k) => a + (b - a) * k;
   function ring(W, H, n) {                                      // the wheel on a page of W x H: { R: its radius, D: a cover, y: its middle }
     const w = Math.min(W / 3.2, H * .2, 200), D = w * 1.9, R = w / (2 * Math.sin(Math.PI / n));      // w: a piece at the rim; three of them and a bit of two more, down to the tabs
     return { R, D, y: H - 66 - D + R };
   }
-  function piece(k, R, D, n) {                                  // the outline of a cover, in parts of it: k = 0 the whole square, 1 a piece of the wheel
-    const half = Math.PI / n + .4 / R, all = [], at = (far, x, y, j) => { const a = half * j; all.push([mid(x, .5 + (far * Math.sin(a)) / D, k), mid(y, (R - far * Math.cos(a)) / D, k)]); };      // .4: no hairlines in between
+  function piece(k, R, D, n, wide = 0) {                                  // the outline of a cover, in parts of it: k = 0 the whole square, 1 a piece of the wheel; wide = 1: as wide as the cover is
+    const half = mid(Math.PI / n + .4 / R, Math.asin(Math.min(1, (.495 * D) / R)), wide), all = [], at = (far, x, y, j) => { const a = half * j; all.push([mid(x, .5 + (far * Math.sin(a)) / D, k), mid(y, (R - far * Math.cos(a)) / D, k)]); };      // .4: no hairlines in between
     for (let j = -4; j <= 4; j++) at(R, .5 + j / 8, 0, j / 4);
     for (let j = 1; j >= -1; j--) at(Math.max(0, R - D), .5 + j / 2, 1, j);
     return all;
@@ -528,7 +533,8 @@ window.T2kYou = (() => {
       return { el, x: wall.offsetLeft + k.x, y: wall.offsetTop + k.y, s: k.s, gx: wall.offsetLeft + k.gx, gy: wall.offsetTop + k.gy, gs: k.gs };
     });
     const wins = acts.map((c) => kept.findIndex((k) => (k.b ? k.b.dataset.vote === shown(c) : k.c === c)));
-    box.replaceChildren(...list.map((c) => c.el));
+    const hub = document.createElement("u");
+    box.replaceChildren(...list.map((c) => c.el), hub);
     for (const w of wins) {                                     // the ones that get big: a sharper copy
       const img = list[w].el.firstChild, sharp = new Image();
       if (!img.src?.includes("ab67616d00001e02")) continue;
@@ -536,30 +542,32 @@ window.T2kYou = (() => {
     }
     const step = (2 * Math.PI) / n, stops = [-(wins[0] + Math.floor(n / 2)) * step];      // at rest the first one is out of sight
     for (const w of wins) { let to = -w * step; while (to < stops.at(-1) + 4 * Math.PI) to += 2 * Math.PI; stops.push(to); }      // two turns or more
-    return { list, wins, stops };
+    return { list, wins, stops, hub };
   }
   function wheelAt(stage, d, page, t) {                         // page: which of the spins, -1 = the one before them; at time t
     const W = stage.clientWidth, H = stage.clientHeight, n = d.list.length, spin = page >= 0;
     const close = spin ? 1 : part(t, FORM, CLOSED), falls = spin ? 1 : part(t, DROP, SUNK), wins = spin ? soft(part(t, SPIN, WINS)) : 0, sheds = page > 0 ? 1 - soft(part(t, 0, 450)) : 0, light = Math.max(wins, sheds), star = d.wins[sheds ? page - 1 : page];
-    const { R, D, y } = ring(W, H, n), B = D * 1.25, shape = (k) => `polygon(${piece(k, R, D, n).map(([u, v]) => `${(u * 100).toFixed(2)}% ${(v * 100).toFixed(2)}%`).join()})`, whole = shape(1);
+    const { R, D, y } = ring(W, H, n), B = D * 1.25, shape = (k, wide) => `polygon(${piece(k, R, D, n, wide).map(([u, v]) => `${(u * 100).toFixed(2)}% ${(v * 100).toFixed(2)}%`).join()})`, whole = shape(1);
     const x = part(t, 0, SPIN), a = .18, gone = x < a ? (x * x) / (2 * a) : a / 2 + ((1 - a) / 3) * (1 - ((1 - x) / (1 - a)) ** 3);      // speeds up for a moment, then ever slower
     const at = spin ? mid(d.stops[page], d.stops[page + 1], gone / (a / 2 + (1 - a) / 3)) : d.stops[0] - 1.4 * (1 - soft(falls));
     d.list.forEach((c, i) => {
       const from = spin ? at : d.stops[0], turned = (i / n) * 2 * Math.PI + from, angle = Math.atan2(Math.sin(turned), Math.cos(turned)) + at - from, lit = i === star ? light : 0;
       const late = (x, some) => soft(Math.max(0, Math.min(1, x * (1 + some) - some * (1 - c.gy / H)))), g = soft(close), k = spin ? 1 : late(falls, .35);      // the lowest covers go first
-      const far = R - D / 2 + .1 * D * lit, down = H * .3 * falls ** 2, size = mid(mid(c.s, c.gs, g), D, k) * (1 + .22 * lit);
+      const far = R - D / 2 + .1 * D * lit, down = H * .3 * falls ** 2, size = mid(mid(c.s, c.gs, g), D, k) * (1 + .16 * lit);
       const px = mid(mid(c.x, c.gx, g), W / 2 + far * Math.sin(angle), k), py = mid(mid(c.y, c.gy, g) + down, y - far * Math.cos(angle), k);
       c.el.classList.toggle("best", i === star);
       c.el.style.cssText = py - size > H ? "visibility:hidden" : `width:${B}px;height:${B}px;transform:translate(${px - B / 2}px,${py - B / 2}px) rotate(${angle * k}rad) scale(${size / B});opacity:${i === star ? 1 : 1 - .62 * light}`;
-      const cut = k === 1 ? whole : k ? shape(k) : "none";
+      const cut = k === 1 && !lit ? whole : k ? shape(k, lit) : "none";
       if (c.cut !== cut) c.el.firstChild.style.clipPath = c.cut = cut;
     });
+    const dark = R - .22 * D;                                   // towards its middle the wheel fades into the dark
+    d.hub.style.cssText = `left:${W / 2 - dark}px;top:${y - dark}px;width:${2 * dark}px;height:${2 * dark}px;--in:${((100 * (R - D)) / dark).toFixed(1)}%;opacity:${soft(part(falls, .6, 1))}`;
     const [asks, tells] = stage.querySelectorAll(".duel > div"), head = stage.querySelector(".head");
     const says = sheds ? page - 1 : page;                       // first the words of the page before go
     if (spin && tells.said !== says) { const c = spins()[says]; tells.said = says; tells.innerHTML = `<p class="mine">${c.mine}</p><strong style="--len:${c.big.length}">${c.big}</strong><b>${esc(c.song.t)}</b><span>${esc(c.song.a)}</span>`; }
     tells.style.opacity = sheds || Number(spin);
     stage.querySelector(".duel").style.top = `${head.offsetTop}px`; if (spin) tells.firstChild.style.height = `${head.offsetHeight}px`;
-    asks.style.opacity = spin ? (page ? 0 : 1 - part(t, 0, 500)) : 1; asks.firstChild.style.opacity = spin ? 1 : part(t, FORM, 1000); asks.lastChild.style.opacity = spin ? 1 : part(t, ASKS, STILL);
+    asks.style.opacity = spin ? (page ? 0 : 1 - part(t, 0, 500)) : 1; [...asks.children].forEach((el, i) => (el.style.opacity = spin ? 1 : i ? part(t, ASKS + (i - 1) * 500, ASKS + (i - 1) * 500 + 700) : part(t, FORM, 1000)));
     [...tells.children].forEach((el, i) => { const k = sheds ? 1 : spin ? soft(part(t, SPIN + [0, 100, 450, 600][i], SPIN + [0, 100, 450, 600][i] + 700)) : 0; el.style.opacity = k; el.style.translate = `0 ${(1 - k) * 18}px`; });
     stage.classList.toggle("spun", spin && t >= SPIN);
   }
@@ -572,8 +580,8 @@ window.T2kYou = (() => {
     stage.classList.remove("asked"); stage.classList.add("wheeled"); stage.spin = page;
     if (page >= 0) {
       const lists = stage.querySelector(".lists");
-      lists.innerHTML = `<div class="slab"><ul class="rows" tabindex="0">${spins()[page].list.map(([s, v]) => `<li><span><b>${esc(s.t)}</b><small>${esc(s.a)}</small></span><em>${v}</em></li>`).join("")}</ul></div>`;
-      lists.style.top = `${stage.querySelector(".head").offsetTop + stage.querySelector(".head").offsetHeight + 10}px`; goesOn(lists.querySelector(".rows"));
+      lists.innerHTML = `<p class="mine" style="height:${stage.querySelector(".head").offsetHeight}px">${spins()[page].every}</p><div class="slab"><ul class="rows" tabindex="0">${spins()[page].list.map(([s, v]) => `<li><span><b>${esc(s.t)}</b><small>${esc(s.a)}</small></span><em>${v}</em></li>`).join("")}</ul></div>`;
+      lists.style.top = `${stage.querySelector(".head").offsetTop}px`; goesOn(lists.querySelector(".rows"));
     }
     stage.again = () => { d = disc(stage); wheelAt(stage, d, page, t); };
     const step = (now) => {
@@ -584,13 +592,11 @@ window.T2kYou = (() => {
     };
     wheelAt(stage, d, page, t); requestAnimationFrame(step);
   }
-  // On a page where the wheel stopped, a swipe to the side brings all of them (climbers, or whatever it's about), and another one takes them
-  // away again. With a mouse: a click. No other tab from there.
+  // On a page where the wheel stopped, all of them (climbers, or whatever it's about) are on the right, just in sight: a swipe brings them,
+  // and one back takes them away. With a mouse: a click. No other tab from there.
   function listed(stage, on) {
     if (on === stage.matches(".listed")) return;
     stage.classList.toggle("listed", on);
-    const c = spins()[stage.spin], says = stage.querySelector(".duel .mine");
-    if (c && says) says.textContent = on ? c.every : c.mine;
   }
   function sideways(box, stage) {
     const lists = stage.querySelector(".lists"), here = () => box.querySelectorAll(".leaf")[told.at]?.matches(".spin");
@@ -603,26 +609,22 @@ window.T2kYou = (() => {
       if (!go.dx) {
         if (Math.abs(dy) > 12 && Math.abs(dy) >= Math.abs(dx)) return (go = null);
         if (Math.abs(dx) < 12 || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
-        swiped = true; lists.style.transition = "none";
-        if (!stage.matches(".listed")) stage.style.setProperty("--side", -Math.sign(dx));      // it comes from where your finger comes from
+        swiped = true; stage.classList.add("drags");
       }
       go.dx = dx;
-      const open = stage.matches(".listed"), W = stage.clientWidth, side = Number(getComputedStyle(stage).getPropertyValue("--side"));
-      lists.style.translate = `${open ? dx : side < 0 ? Math.min(0, dx - W) : Math.max(0, dx + W)}px`;
+      stage.style.setProperty("--open", Math.max(0, Math.min(1, Number(stage.matches(".listed")) - dx / stage.clientWidth)));      // 0: away, 1: there
     });
     const end = (e) => {
       if (!go || e.pointerId !== go.id) return;
       const { dx, t } = go, open = stage.matches(".listed"), far = Math.abs(dx) > stage.clientWidth / 5 || (Math.abs(dx) > 24 && Math.abs(dx) / Math.max(1, e.timeStamp - t) > .4);
       go = null;
       if (!dx) return;
-      void lists.offsetWidth; lists.style.transition = "";
-      if (open && far) stage.style.setProperty("--side", Math.sign(dx));
-      lists.style.translate = "";
-      if (e.type === "pointerup" && far) listed(stage, !open);
+      stage.classList.remove("drags"); void lists.offsetWidth; stage.style.removeProperty("--open");
+      if (e.type === "pointerup" && far && dx > 0 === open) listed(stage, !open);
     };
     for (const t of ["pointerup", "pointercancel"]) box.addEventListener(t, end);
-    stage.addEventListener("click", (e) => { if (!swiped && stage.matches(".spun") && !e.target.closest(".share, .rows")) listed(stage, !stage.matches(".listed")); });
-    box.addEventListener("keydown", (e) => { if (["ArrowLeft", "ArrowRight"].includes(e.key) && stage.matches(".spun")) listed(stage, !stage.matches(".listed")); });
+    stage.addEventListener("click", (e) => { if (!swiped && stage.matches(".spun") && !e.target.closest(".share") && !(stage.matches(".listed") && e.target.closest(".rows"))) listed(stage, !stage.matches(".listed")); });
+    box.addEventListener("keydown", (e) => { if (["ArrowLeft", "ArrowRight"].includes(e.key) && stage.matches(".spun")) listed(stage, e.key === "ArrowRight"); });
   }
   // The dots are a quick scroller: drag along them (or tap one) and the page follows; nothing plays until you let go.
   let scrub = false;
@@ -754,13 +756,14 @@ window.T2kYou = (() => {
       const d = disc(leaf), win = d.wins[leaf.spin], n = d.list.length, { R: far, D, y } = ring(W, H, n), at = (i) => ((i - win) / n) * 2 * Math.PI, jump = text(".duel strong");
       leaf.again();                                             // disc() started it over
       for (const i of [...d.list.keys()].filter((i) => i !== win).concat(win)) {
-        const img = d.list[i].el.firstChild, out = i === win ? .1 * D : 0, size = i === win ? D * 1.22 : D, r = far - D / 2 + out;
+        const img = d.list[i].el.firstChild, out = i === win ? .1 * D : 0, size = i === win ? D * 1.16 : D, r = far - D / 2 + out;
         if (Math.cos(at(i)) < 0 || !img.src) continue;
         g.save(); g.translate(W / 2 + r * Math.sin(at(i)), y - r * Math.cos(at(i))); g.rotate(Math.atan2(Math.sin(at(i)), Math.cos(at(i)))); g.globalAlpha = i === win ? 1 : .38;
-        g.beginPath(); for (const [u, v] of piece(1, far, D, n)) g.lineTo((u - .5) * size, (v - .5) * size); g.clip();
+        g.beginPath(); for (const [u, v] of piece(1, far, D, n, Number(i === win))) g.lineTo((u - .5) * size, (v - .5) * size); g.clip();
         g.drawImage(img, -size / 2, -size / 2, size, size); g.restore();
       }
-      g.fillStyle = tones(g.createLinearGradient(0, H - 110, 0, H - 30), [[0, 0], [1, 1]], "10, 10, 11"); g.fillRect(0, H - 110, W, 110);
+      const dark = far - .22 * D;
+      g.fillStyle = tones(g.createRadialGradient(W / 2, y, 0, W / 2, y, dark), [[0, 1], [Math.max(0, far - D) / dark, .96], [(Math.max(0, far - D) / dark + 1) / 2, .5], [1, 0]], "10, 10, 11"); g.fillRect(0, 0, W, H);
       font(24, 700); put(spins()[leaf.spin].mine, L, 54);
       const big = font(120, 800) && Math.min(120, (120 * (R - L)) / wide(jump));
       font(big, 800); put(jump, L - 4, 80 + big * .8);

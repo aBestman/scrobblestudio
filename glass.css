@@ -267,7 +267,7 @@ button, select { font: inherit; color: inherit; }
 .song.out .pos { color: #96969d; } .song.out h2 { color: var(--soft); }
 .chg.gone { background: #55555c; color: var(--white); }
 
-/* ---- the tabs You and Story (js/t2kyou.js): the list, the bar and what belongs to them step aside */
+/* ---- the tabs You and Wrapped (js/t2kyou.js): the list, the bar and what belongs to them step aside */
 .view .bar, .view .mast, .view main, .view .live, .view .top { display: none; } body:has(.dressed) .record { visibility: hidden; }   /* covers instead of the record */
 .you { max-width: 720px; margin: 0 auto; padding-top: calc(34px + env(safe-area-inset-top)); } .you h1 { padding: 0 6px 16px; font: 800 calc(min(15vw, 72px) * var(--fit, 1))/1 var(--num); letter-spacing: -.012em; } .fit { display: inline-block; white-space: nowrap; }
 .pickme { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; } .pickme .chip { color: inherit; cursor: pointer; } .pickme.lines { display: grid; gap: 5px; } .pickme.lines .chip { min-height: 36px; padding: 0 10px; font-size: 14px; }
@@ -292,7 +292,7 @@ button, select { font: inherit; color: inherit; }
 .about b { display: block; font: 700 22px/1.1 var(--num); font-variant-numeric: tabular-nums; } .about small { display: block; margin-top: 3px; font-size: 13px; color: var(--soft); } .about small.when { margin-top: 1px; font-variant-numeric: tabular-nums; } .about .rest { display: flex; align-items: center; gap: 16px; } .about .rest > :first-child { flex: none; } .about .dots { flex: 1; justify-content: flex-end; gap: 9px 8px; margin: 0; padding: 7px 7px 0 0; } .about .dot { width: 27px; height: 27px; font-size: 11.5px; cursor: default; } .about sup { min-width: 16px; height: 16px; font-size: 10.5px; line-height: 16px; } .about .small { width: 100%; }
 .srow { width: 100%; min-height: 56px; padding: 7px 0; border: 0; background: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; cursor: pointer; } .srow span { min-width: 0; } .srow b, .srow small { display: block; } .srow small { color: var(--soft); font-size: 14px; } .srow em { flex: none; font: 700 17px/1.2 var(--num); font-variant-numeric: tabular-nums; } .srow:active { opacity: .7; }
 
-/* Story: one page per screen, swiping up; black, red and white take turns */
+/* Wrapped: one page per screen, swiping up; black, red and white take turns */
 .tale { padding: 0; overflow: hidden; } .tale .page { min-height: 0; } .extra { position: relative; }
 .story { height: 100vh; height: 100dvh; overflow: hidden; scroll-snap-type: y mandatory; overscroll-behavior: contain; touch-action: none; scrollbar-width: none; outline: 0; } .story::-webkit-scrollbar { display: none; }
 .leaf { position: relative; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); align-items: center; padding: calc(20px + env(safe-area-inset-top)) max(26px, calc(50% - 300px)) calc(142px + env(safe-area-inset-bottom)); color: var(--white); overflow: hidden; }
@@ -302,6 +302,12 @@ button, select { font: inherit; color: inherit; }
 .leaf h2 { margin: 0 0 4px; font: 800 calc(min(30vw, 150vw / var(--len), 1000px / var(--len), 17vh, 180px) * var(--fit, 1))/1.12 var(--num); letter-spacing: -.02em; font-variant-numeric: tabular-nums; } .leaf h2 small { margin-left: -.5em; font-size: 24px; font-weight: 700; letter-spacing: 0; white-space: nowrap; }
 .leaf .say { max-width: 26em; line-height: 1.32; text-wrap: pretty; }
 .leaf .pickme { margin: 20px 0; } .leaf .switch { display: flex; align-items: center; gap: 14px; min-height: 48px; max-width: 420px; } .leaf .do { align-self: flex-start; } .leaf .hint { margin-top: 8px; font-size: 15px; }
+/* the opening: a calendar rolling to December, then the words */
+.intro { position: absolute; inset: 0; z-index: 2; overflow: hidden; background: var(--black); color: var(--white); touch-action: none; cursor: pointer; -webkit-user-select: none; user-select: none; }
+.intro .months { position: absolute; top: calc(50% - 47px); left: 50%; width: min(100% - 52px, 380px); margin-left: calc(min(100% - 52px, 380px) / -2); will-change: transform; }
+.intro section { padding-bottom: 72px; } .intro section:last-child { padding: 0; } .intro h2 { margin: 0 0 14px; font: 800 min(16.5vw, 72px)/1.1 var(--num); letter-spacing: -.02em; }
+.intro .days { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 4px; justify-items: center; font: 600 19px/44px var(--num); font-variant-numeric: tabular-nums; } .intro .days small { font-size: 14px; line-height: 30px; color: var(--soft); } .intro .days .onair { width: 40px; height: 40px; margin: 2px 0; line-height: 40px; border-radius: 50%; background: var(--red); text-align: center; }
+.intro p { position: absolute; left: 26px; right: 26px; top: calc(50% - 47px); translate: 0 -50%; opacity: 0; font-size: min(8vw, 40px); line-height: 1.2; font-weight: 700; text-align: center; text-wrap: balance; }
 /* the songs of a card: five rows, then it scrolls */
 .leaf > div > .slab { position: relative; flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; margin: 16px -6px 0; padding: 2px 14px; border: 1px solid var(--edge); border-radius: 22px; background: var(--pane); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 -1px 0 rgba(255, 255, 255, .06), inset 0 0 16px rgba(255, 255, 255, .045); }
 .story:not(.dressed) .leaf:nth-child(3n) > div > .slab { border-color: rgba(0, 0, 0, .14); background: #fff; box-shadow: none; }
@@ -326,9 +332,9 @@ button, select { font: inherit; color: inherit; }
 @media (min-width: 800px) { .sleeve { left: calc(50% - 420px); right: calc(50% - 420px); --side: linear-gradient(90deg, transparent, rgba(0, 0, 0, .14) 10%, rgba(0, 0, 0, .55) 24%, #000 40% 60%, rgba(0, 0, 0, .55) 76%, rgba(0, 0, 0, .14) 90%, transparent); -webkit-mask: var(--veil), var(--side); -webkit-mask-composite: source-in; mask: var(--veil) intersect, var(--side); } }
 .leaf > div > * { opacity: 0; translate: 0 26px; } .leaf.in > div > * { opacity: 1; translate: 0; transition: opacity .45s, translate .55s cubic-bezier(.2, .7, .2, 1); } .leaf.in > div > :nth-child(2) { transition-delay: .08s; } .leaf.in > div > :nth-child(3) { transition-delay: .2s; } .leaf.in > div > :nth-child(4) { transition-delay: .32s; } .leaf.in > div > :nth-child(5) { transition-delay: .42s; }
 @media (max-height: 500px) { .tune { height: 56px; bottom: 80px; } .leaf:has(> .tune) { padding-bottom: 148px; } .tune .play { width: 40px; height: 40px; } }
-/* Story plays along by itself: no player, no play buttons */
+/* Wrapped plays along by itself: no player, no play buttons */
 .tale.auto .np, .tale.tuned .np, .tale.auto .tune .play { display: none; } .tale.auto .tune { padding-left: 20px; } .tale .tip { bottom: calc(188px + env(safe-area-inset-bottom)); }
-/* trial: Spotify's embedded player in Story (js/t2kembed.js) */
+/* trial: Spotify's embedded player in Wrapped (js/t2kembed.js) */
 .dock { display: none; } .tale .dock { display: block; position: fixed; z-index: 3; left: 50%; bottom: calc(94px + env(safe-area-inset-bottom)); width: min(600px, calc(100vw - 2 * var(--gap))); transform: translateX(-50%); } .dock iframe { display: block; border: 0; border-radius: 12px; } .dock small { position: absolute; right: 4px; bottom: calc(100% + 5px); font-size: 13px; }
 .tale.embed .tune { display: none; } .tale.embed .leaf.leaf { padding-bottom: calc(206px + env(safe-area-inset-bottom)); }
 /* sharing a page, and the last one: everything in short */

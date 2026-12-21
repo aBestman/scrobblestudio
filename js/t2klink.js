@@ -149,7 +149,7 @@ window.T2kLink = (() => {
       if (back.err || !back.code) throw new Error(back.err === "access_denied" ? "you said no on Spotify" : back.err || "no code came back");
       await token({ grant_type: "authorization_code", code: back.code, redirect_uri: redirect(), code_verifier: back.saved.verifier || "" }, back.saved.clientId || "");
       now.guest = null; now.again = false;
-      T2kYou.redraw();                                          // Story was drawn before the link was there
+      T2kYou.redraw();                                          // Wrapped was drawn before the link was there
       await poll();
       if (now.guest === false) return openSettings();           // it says why
       hooks.say("Spotify is connected", `${now.guest && shared() ? "You're on the list. " : ""}The song you're listening to shows up at the bottom.`);
@@ -234,7 +234,7 @@ window.T2kLink = (() => {
     if (!looking.has(k)) looking.set(k, search(s, k).finally(() => looking.delete(k)));
     return looking.get(k);
   }
-  // The cover of the album, for Story; null when there's none to be had. Asked once per song, again if it failed; never stored.
+  // The cover of the album, for Wrapped; null when there's none to be had. Asked once per song, again if it failed; never stored.
   function sleeve(s) {
     const k = songKey(s);
     if (!linked()) return Promise.resolve(null);
@@ -279,17 +279,17 @@ window.T2kLink = (() => {
       play(s, b, true);
     }, 350);
   }
-  // Story says "Now playing" at once, not when Spotify confirms it: ahead = the song that's on its way, until Spotify says so too,
+  // Wrapped says "Now playing" at once, not when Spotify confirms it: ahead = the song that's on its way, until Spotify says so too,
   // playing it fails or it takes too long.
   let ahead = null, until = 0;
   const expect = (s) => { ahead = s ? s.id : null; until = Date.now() + 8000; show(); };
-  // Story (js/t2kyou.js): the song of the page you're at, if you stay there for a moment. null = whatever was coming, don't.
+  // Wrapped (js/t2kyou.js): the song of the page you're at, if you stay there for a moment. null = whatever was coming, don't.
   function along(s, b) {
     const mine = ++turn;
     expect(linked() ? s : null);
     if (!s || !linked()) return;
     setTimeout(() => {
-      if (mine === turn && b.isConnected && !document.hidden && !(now.track?.playing && now.hit.own === s.id)) play(s, b, true);
+      if (mine === turn && b.isConnected && !document.hidden && !(now.track?.playing && (now.hit.own === s.id || (s.top != null && now.hit.t2k === s.top)))) play(s, b, true);
     }, 600);
   }
   async function playOn(body) {                                 // without a body: go on with what was paused
@@ -303,7 +303,7 @@ window.T2kLink = (() => {
     }
   }
   const soon = () => setTimeout(() => { now.wait = 0; poll(); }, 900);      // the pill, without waiting for the next round
-  const trouble = (e, other) => ({ none: "Not found on Spotify.", closed: "Spotify isn't open anywhere.", premium: "Playing from here needs Spotify Premium.", busy: "Spotify is busy, try again in a moment.", guest: "You're not on the Spotify list of this page." }[e.message] || other);
+  const trouble = (e, other) => (document.body.classList.contains("tale") ? { none: "Niet gevonden op Spotify.", closed: "Spotify staat nergens open.", premium: "Afspelen vanaf hier kan alleen met Spotify Premium.", busy: "Spotify is druk, probeer het zo nog eens.", guest: "Je staat niet op de Spotify-lijst van deze pagina." }[e.message] || "Spotify kon het niet afspelen." : null) || ({ none: "Not found on Spotify.", closed: "Spotify isn't open anywhere.", premium: "Playing from here needs Spotify Premium.", busy: "Spotify is busy, try again in a moment.", guest: "You're not on the Spotify list of this page." }[e.message] || other);
   async function hold() {                                       // the cover in the pill: pause, or go on
     const tr = now.track, b = $("#npHold");
     if (!tr || b.disabled) return;
@@ -319,7 +319,7 @@ window.T2kLink = (() => {
   async function play(s, b, auto) {
     const mine = auto ? turn : ++turn;
     const page = (uri) => (uri ? `https://open.spotify.com/track/${uri.split(":").pop()}` : `https://open.spotify.com/search/${encodeURIComponent(`${s.t} ${s.a}`)}`);
-    const link = (uri) => `<a href="${esc(page(uri))}" target="_blank" rel="noopener">Open it in Spotify</a>`;
+    const link = (uri) => `<a href="${esc(page(uri))}" target="_blank" rel="noopener">${document.body.classList.contains("tale") ? "Open in Spotify" : "Open it in Spotify"}</a>`;
     if (!linked()) return void window.open(page(), "_blank", "noopener");
     if (b.disabled) return;
     b.disabled = true;
@@ -331,7 +331,7 @@ window.T2kLink = (() => {
       if (mine !== turn) return;
       if (!uri) throw new Error("none");
       await playOn({ uris: [uri] });
-      if (!auto) hooks.say(name, "Playing on Spotify.");          // otherwise the pill shows it
+      if (!auto) hooks.say(name, document.body.classList.contains("tale") ? "Speelt op Spotify." : "Playing on Spotify.");          // otherwise the pill shows it
       soon();
     } catch (e) {
       if (mine === turn) expect(null);

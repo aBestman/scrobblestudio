@@ -1,6 +1,6 @@
-// TRIAL (DEV only, top2000.html?embed=1): Spotify's own embedded player in Story, for who isn't on the list of this page's
+// TRIAL (DEV only, top2000.html?embed=1): Spotify's own embedded player in Wrapped, for who isn't on the list of this page's
 // Spotify app. One player for all cards, above the tabs: each card puts its song in it. Once you've pressed play yourself the
-// next cards go on by themselves (a browser doesn't allow sound before that), if "Autoplay Spotify" is on.
+// next cards go on by themselves (a browser doesn't allow sound before that), if "Spotify speelt mee" is on.
 // Needs no login or Client ID. It does need Spotify's address of a song; for the trial that's looked up with your own link
 // (T2kLink.look), for friends it would have to come with the lists.
 window.T2kEmbed = (() => {
@@ -22,7 +22,7 @@ window.T2kEmbed = (() => {
         c.addListener("playback_update", ({ data: d }) => {
           playing = !d.isPaused;
           if (playing) started = true;
-          if (d.duration) note(d.duration <= 31000 ? "Preview of 30 seconds" : "Full song");
+          if (d.duration) note(d.duration <= 31000 ? "Voorproefje van 30 seconden" : "Heel nummer");
         });
       });
     })).catch((e) => { making = null; throw e; }));
@@ -42,13 +42,13 @@ window.T2kEmbed = (() => {
     try {
       const uri = await T2kLink.look(s);
       if (mine !== turn) return;
-      if (!uri) { note("Not found on Spotify"); return; }
+      if (!uri) { note("Niet gevonden op Spotify"); return; }
       const first = !player, c = await make(uri);
       if (mine !== turn || uri === loaded && !first) return;
       const on = started && go();
       if (uri !== loaded) { loaded = uri; note(""); c.loadUri(uri); }
       if (on) c.play();
-    } catch (e) { console.warn(e); if (mine === turn) note("The Spotify player didn't load"); }
+    } catch (e) { console.warn(e); if (mine === turn) note("De speler van Spotify laadt niet"); }
   }
   function stop() { turn++; if (playing) player?.pause(); if (dock) dock.hidden = true; }
   // The cover, without a login: what Spotify gives anybody for a link to a song.

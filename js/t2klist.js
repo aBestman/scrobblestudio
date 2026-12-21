@@ -2,7 +2,7 @@
 // The lists and the labels come from engine-top2000.js (Engine.t2k); your scrobbles aren't needed, so it opens fast.
 // Tap a song for its chart, then its artist for all the artist's songs in that edition.
 // Two lists in the same format, each with its own edition, search and place: the Top 2000 and your own (see "two lists").
-// Address: top2000.html?list=own&year=2025&since=2020&artist=queen (since=none: no changes shown); only=queen, song=12, released=1975, voter=Ab (initials) or label=record: what you searched; list=you or list=story: the other tabs (js/t2kyou.js). Nothing = Story if you have an own list.
+// Address: top2000.html?list=own&year=2025&since=2020&artist=queen (since=none: no changes shown); only=queen, song=12, released=1975, voter=Ab (initials) or label=record: what you searched; list=you or list=story: the other tabs (js/t2kyou.js). Nothing = Wrapped if you have an own list.
 (() => {
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -819,7 +819,7 @@
     mark();
     if (!v) return;
     const from = T2kYou.show(v, { lists, open: visit, say });
-    document.title = `${v === "you" ? "Stats" : "Story"} · Scrobble Studio`;
+    document.title = `${v === "you" ? "Stats" : "Wrapped"} · Scrobble Studio`;
     history.replaceState(history.state, "", `${location.pathname}?list=${v}`);
     scrollTo(0, from);
   }
@@ -835,7 +835,7 @@
     document.body.classList.add("two");
   }
   // Another own list than the one that's there (settings): it comes on screen, unless it's the first one, still loading.
-  // In Stats or Story you stay there, with the new list.
+  // In Stats or Wrapped you stay there, with the new list.
   async function replace(list, first) {
     const was = kind === "own", at = was || view ? kept.t2k.place : null;
     if (was) take("t2k");
@@ -974,7 +974,7 @@
   page.addEventListener("pointerup", release);
   page.addEventListener("pointercancel", release);
   // ---------------------------------------------------------------- start
-  // The tab in the address. Without anything in it (you just opened the page) that's Story; the lists always say list=t2k or own.
+  // The tab in the address. Without anything in it (you just opened the page) that's Wrapped; the lists always say list=t2k or own.
   const wanted = () => { const q = new URLSearchParams(location.search); q.delete("now"); q.delete("embed"); return q.size ? q.get("list") : "story"; };
   const asked = () => (!tabs.hidden && VIEWS.includes(wanted()) ? wanted() : null);
   function readAddress() {

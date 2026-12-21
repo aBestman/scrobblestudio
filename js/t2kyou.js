@@ -384,11 +384,14 @@ window.T2kYou = (() => {
     };
     const pick = (b) => {
       if (b === on || (b && wall.matches(".busy"))) return;
-      on?.classList.remove("at"); on = b; on?.classList.add("at"); light();
-      which.innerHTML = b ? `<b>${esc(song(b.dataset.vote).t)}</b><span>${esc(song(b.dataset.vote).a)}</span>${wall.closest(".asked") && told.f.nl(song(b.dataset.vote)) ? `<em>#${told.f.nl(song(b.dataset.vote))}</em>` : ""}` : "";      // which of them made the list: its place too
+      on?.classList.remove("at"); on = b; on?.classList.add("at"); light(); write();
+    };
+    const write = () => {
+      const b = on;
+      which.innerHTML = b ? `<b>${esc(song(b.dataset.vote).t)}</b><span>${esc(song(b.dataset.vote).a)}</span>${wall.closest(".asked") && told.f.nl(song(b.dataset.vote)) ? `<em>#${told.f.nl(song(b.dataset.vote))}</em>` : ""}` : wall.answer || "";      // which of them made the list: its place too
       for (const el of which.children) { const k = el.clientWidth / el.scrollWidth; if (k < 1) el.style.fontSize = `${Math.max(.6, k * .99) * parseFloat(getComputedStyle(el).fontSize)}px`; }      // a long one gets smaller
     };
-    wall.clear = () => pick(null);
+    wall.clear = () => { pick(null); write(); };
     const under = (e) => document.elementFromPoint(e.clientX, e.clientY)?.closest(".wall button");
     wall.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") return; go = { x: e.clientX, y: e.clientY, t: e.timeStamp, looks: null }; pick(e.target.closest("button") || on); });
     wall.addEventListener("pointermove", (e) => {
@@ -436,17 +439,23 @@ window.T2kYou = (() => {
   }
   // Which of the covers made the list of that year: first light and dark jump around, faster and faster and then slower, then the votes
   // that didn't make it go dark one by one, slower and slower.
+  function answer({ made, fresh }) {                            // under the covers when it's done, until you look at one
+    const p = made.length / fresh.length;
+    return [`${num(made.length)} van de ${num(fresh.length)}`, p < .25 ? "De mainstream pakt jou mooi niet!" : p < .35 ? "Je hebt een duidelijk eigen smaak!" : p < .5 ? "Bijna de helft!" : p < .8 ? "Lekker bezig!" : "Dus jij bent die gemiddelde Nederlander ;)"];
+  }
   let sifting = null;                                           // the one that's running
   const dim = (b, v) => { b.low = v; b.style.setProperty("--dark", v); };
   function sifted(stage, on = true) {                           // how it ends; on = false: all of them light again
     stage.classList.toggle("asked", on);
-    stage.querySelector(".wall").classList.remove("busy"); stage.querySelector(".wall").clear?.();
+    const wall = stage.querySelector(".wall"), [b, span] = answer(told.f);
+    wall.answer = on ? `<b class="told">${b}</b><span class="told">${span}</span>` : "";
+    wall.classList.remove("busy"); wall.clear?.();
     for (const b of stage.querySelectorAll(".wall button")) { b.classList.remove("hi"); dim(b, on && !told.f.nl(song(b.dataset.vote)) ? .8 : 0); }
   }
   async function sift(leaf, stage) {
     const mine = (sifting = {}), wall = stage.querySelector(".wall"), over = () => sifting !== mine || !stage.isConnected;
     const pause = async (ms) => { for (let t = 0; t < ms / pace() && !over(); t += 30) await wait(30); };
-    stage.classList.add("asked"); wall.clear?.();
+    stage.classList.add("asked"); wall.answer = ""; wall.clear?.();
     await popUp(leaf.previousElementSibling);
     if (over()) return;
     if (leaf.matches(".calm") || matchMedia("(prefers-reduced-motion: reduce)").matches) return sifted(stage);
@@ -593,12 +602,13 @@ window.T2kYou = (() => {
       const asked = leaf.matches(".asked");
       const said = asked ? ["Maar wie heeft", "de lijst gehaald?"] : [text(".total"), ...text(".yours").split(/(?<=\?)\s*/)];
       font(25, 800); said.forEach((l, i) => put(l, L, 48 + i * 32));
-      const all = [...leaf.querySelectorAll(".wall img")], top = 34 + said.length * 32, room = H - 44 - top, t = tiled(all.length, R - L + 12, room, 4), rows = Math.ceil(all.length / t.cols), y0 = top + (room - rows * (t.size + 4) + 4) / 2;
+      const all = [...leaf.querySelectorAll(".wall img")], top = 34 + said.length * 32, room = H - (asked ? 104 : 44) - top, t = tiled(all.length, R - L + 12, room, 4), rows = Math.ceil(all.length / t.cols), y0 = top + (room - rows * (t.size + 4) + 4) / 2;
       all.forEach((img, i) => {
         const row = Math.floor(i / t.cols), n = Math.min(t.cols, all.length - row * t.cols);      // the last row in the middle too
         g.drawImage(img, (W - n * (t.size + 4) + 4) / 2 + (i % t.cols) * (t.size + 4), y0 + row * (t.size + 4), t.size, t.size);
         if (asked && !told.f.nl(song(img.parentNode.dataset.vote))) { g.fillStyle = "rgba(0, 0, 0, .8)"; g.fillRect((W - n * (t.size + 4) + 4) / 2 + (i % t.cols) * (t.size + 4), y0 + row * (t.size + 4), t.size, t.size); }
       });
+      if (asked) { const [a, b] = answer(told.f); font(24, 800); put(a, L, H - 66); font(15, 600); put(b, L, H - 44); }
       font(14, 600); g.globalAlpha = .75; put(clip(`${told.f.who.name} · ${hooks.lists().own.name}`, R - L), L, H - 16);
       return c;
     }

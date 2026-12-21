@@ -106,6 +106,7 @@ window.T2kYou = (() => {
         group: group.length, step, count, rank, high,
         first: mine.filter((s) => count(s) === most).sort((a, b) => rank(a) - rank(b)),
         up: fresh.filter((s) => step(s) > 0).sort((a, b) => step(b) - step(a)), down: fresh.filter((s) => step(s) < 0).sort((a, b) => step(a) - step(b)),
+        entered: ri ? fresh.filter((s) => nl(s) && !s.real.p.slice(0, ri).some(Boolean)).sort((a, b) => nl(a) - nl(b)) : [],      // never in it before
         climber: ri ? top.reduce((best, s) => { const up = s.p[ri - 1] ? s.p[ri - 1] - s.p[ri] : 0; return up > (best?.up || 0) ? { up, t: s.t, a: s.a } : best; }, null) : null,      // of the whole Top 2000
         won: sum(fresh, 1), lost: sum(fresh, -1), meanWon: mean(1), meanLost: mean(-1),
         fresh, made: fresh.filter(nl).sort((a, b) => nl(a) - nl(b)), groupMade: voted.filter(nl).length / Math.max(1, voted.length),
@@ -250,9 +251,12 @@ window.T2kYou = (() => {
     (f, fresh) => ({ title: "Stemmen", value: num(f.votes), unit: `in ${num(f.years.length)} jaar`, text: `Op ${telt(f.mine.length, "nummer", "nummers")}. ${f.first.length === 1 ? "Je nummer één:" : `${num(f.first.length)} daarvan kregen evenveel stemmen:`}`,
       list: f.first.map(at(f)), song: fresh(f.first, true), wall: f.fresh }),      // with Spotify: the covers of this year's votes instead, see walled(); picked last (pages()): one of these no other card plays
     (f, fresh) => f.fresh.length > 0 && { sift: true, song: fresh(f.made) },      // only with Spotify: the same covers again, which of them made the list (sift())
-    // Only with Spotify too, instead of the two after them (flat): the covers become a wheel, that stops at the one that rose the most (wheel()).
-    (f) => f.up.length > 0 && f.climber && { wheel: true, top: f.climber },
-    (f) => f.up.length > 0 && f.climber && { spin: true, song: f.up[0], jump: f.step(f.up[0]) },
+    // Only with Spotify too, instead of the two after them (flat): the covers become a wheel, that stops at the one that rose the most, the one that fell
+    // the most and the highest new one, as far as you have those (wheel()).
+    (f) => f.climber && (f.up.length || f.down.length || f.entered.length) > 0 && { wheel: true, top: f.climber },
+    (f) => f.climber && f.up.length > 0 && { spin: true, song: f.up[0], mine: "Jouw grootste klimmer", big: `+${num(f.step(f.up[0]))}` },
+    (f) => f.climber && f.down.length > 0 && { spin: true, song: f.down[0], mine: "Jouw grootste daler", big: `−${num(-f.step(f.down[0]))}` },
+    (f) => f.climber && f.entered.length > 0 && { spin: true, song: f.entered[0], mine: "Jouw hoogste nieuwkomer", big: `#${num(f.nl(f.entered[0]))}` },
     (f) => f.up.length > 0 && { flat: true, title: "In de lift", value: num(f.won), text: `plaatsen gewonnen door ${telt(f.up.length, "nummer", "nummers")}, dankzij jouw bijdrage. Het groepsgemiddelde is ${num(Math.round(f.meanWon))}.`,
       list: f.up.map((s) => [s, signed(f.step(s))]), song: f.up[0] },
     (f) => f.down.length > 0 && { flat: true, title: "Bergafwaarts", value: num(f.lost), text: `plaatsen verloren door ${telt(f.down.length, "nummer", "nummers")}, ondanks jouw bijdrage. Het groepsgemiddelde is ${num(Math.round(f.meanLost))}.`,
@@ -353,9 +357,9 @@ window.T2kYou = (() => {
   // Then (.wheel, .spin) those that did become a wheel.
   const staged = (c) => c.wall || c.sift || c.wheel || c.spin;
   function walled(cards, tune) {
-    const { wall } = cards[0], top = cards.find((c) => c.wheel)?.top, best = cards.find((c) => c.spin);
-    return `<div class="pair" style="--n:${cards.length}"><div class="stage walled"><div><div class="head"><p><span class="total">Ruim 6.000.000 stemmen</span><span class="yours">${wall.length === 1 ? "En eentje daarvan?<br>Die is" : `En ${num(wall.length)} daarvan?<br>Die zijn`} van jou!</span></p><p class="ask">Maar wie heeft<br>de lijst gehaald?</p><button type="button" class="share" data-share aria-label="Deel deze pagina als afbeelding" title="Deel als afbeelding" hidden>${SHARE}</button></div><div class="lower"><div class="wall"><i class="shine"></i></div><p class="which"></p></div></div>${best ? `<div class="disc"></div><div class="duel"><div><h3>Winnaars<br>en verliezers</h3><p><b>${esc(top.t)}</b> van ${esc(top.a)} is dit jaar de grootste klimmer, maar met welke van jouw stemmen is Nederland het eens?</p></div>
-      <div><p class="mine">Jouw grootste klimmer</p><strong style="--len:${num(best.jump).length + 1}">+${num(best.jump)}</strong><b>${esc(best.song.t)}</b><span>${esc(best.song.a)}</span></div></div>` : ""}</div>
+    const { wall } = cards[0], top = cards.find((c) => c.wheel)?.top;
+    return `<div class="pair" style="--n:${cards.length}"><div class="stage walled"><div><div class="head"><p><span class="total">Ruim 6.000.000 stemmen</span><span class="yours">${wall.length === 1 ? "En eentje daarvan?<br>Die is" : `En ${num(wall.length)} daarvan?<br>Die zijn`} van jou!</span></p><p class="ask">Maar wie heeft<br>de lijst gehaald?</p><button type="button" class="share" data-share aria-label="Deel deze pagina als afbeelding" title="Deel als afbeelding" hidden>${SHARE}</button></div><div class="lower"><div class="wall"><i class="shine"></i></div><p class="which"></p></div></div>${top ? `<div class="disc"></div><div class="duel"><div><h3>Winnaars<br>en verliezers</h3><p><b>${esc(top.t)}</b> van ${esc(top.a)} is dit jaar de grootste klimmer, maar met welke van jouw stemmen is Nederland het eens?</p></div>
+      <div></div></div>` : ""}</div>
       ${cards.map((c, i) => `<section class="leaf ${c.wall ? "mosaic" : c.sift ? "made" : c.wheel ? "wheel" : "spin"}" style="grid-row:${i + 1}">${tune(c.song)}</section>`).join("")}</div>`;
   }
   function covers() {                                           // -> [[address, song]], in any order; the same one until you start again
@@ -486,7 +490,7 @@ window.T2kYou = (() => {
     if (!over()) sifted(stage);
   }
   // The covers that made the list leave the wall and form a wheel, which grows and sinks until only its top is on the page (.wheel). On the
-  // next page (.spin) it turns, slower and slower, until it stops at the song that rose the most.
+  // next pages (.spin) it turns, slower and slower, until it stops at the song of that page.
   const FORM = 350, RING = 1700, SINK = 2350, SUNK = 3750, ASKS = 3500, STILL = 4400;      // ms, the first page
   const SPIN = 5600, WINS = 6200, TOLD = 7000;                  // and the second
   const part = (t, from, to) => Math.max(0, Math.min(1, (t - from) / (to - from))), soft = (x) => x * x * (3 - 2 * x), mid = (a, b, k) => a + (b - a) * k;
@@ -494,48 +498,53 @@ window.T2kYou = (() => {
     const r = Math.min(W, 560) / 2 - 56, s = Math.min(W * .3, 150, H * .17), R = Math.max((n * 1.1 * s) / (2 * Math.PI), W * .6);
     return { r: mid(r, R, sink), s: mid(Math.min(((2 * Math.PI * r) / n) * .92, 64), s, sink), y: mid(H * .47, H * .72 + R, sink) };
   }
+  const spins = () => told.cards.filter((c) => c.spin);
   function disc(stage) {                                        // its covers, from where they are on the wall
-    const box = stage.querySelector(".disc"), wall = stage.querySelector(".wall"), best = told.f.up[0], shown = String(told.shown.get(best.id));
+    const box = stage.querySelector(".disc"), wall = stage.querySelector(".wall"), acts = spins(), shown = (c) => String(told.shown.get(c.song.id));
     const all = [...wall.querySelectorAll("button")], cx = wall.offsetWidth / 2, cy = wall.offsetHeight / 2;
     let kept = all.filter((b) => told.f.nl(song(b.dataset.vote))).map((b) => ({ b, x: b.offsetLeft + b.offsetWidth / 2, y: b.offsetTop + b.offsetHeight / 2, s: b.offsetWidth }));
     for (const b of all) b.classList.toggle("kept", kept.some((k) => k.b === b));
-    if (!kept.some((k) => k.b.dataset.vote === shown)) kept.push({ b: null, x: cx, y: cy, s: 0 });      // no cover of it: its name
+    for (const c of acts) if (!kept.some((k) => k.b?.dataset.vote === shown(c))) kept.push({ b: null, c, x: cx, y: cy, s: 0 });      // no cover of it: its name
     kept.sort((p, q) => Math.atan2(p.x - cx, cy - p.y) - Math.atan2(q.x - cx, cy - q.y));      // each goes to its own side of the wheel
     const n = kept.length * Math.ceil(14 / kept.length);        // a few songs: more than once, or the wheel is bare
     const list = Array.from({ length: n }, (_, i) => {
       const k = kept[i % kept.length], el = document.createElement("i");
-      if (k.b) el.append(k.b.querySelector("img").cloneNode()); else el.textContent = best.t;
+      if (k.b) el.append(k.b.querySelector("img").cloneNode()); else el.textContent = k.c.song.t;
       return { el, x: wall.offsetLeft + k.x, y: wall.offsetTop + k.y, s: k.s };
     });
-    const win = kept.findIndex((k) => (k.b ? k.b.dataset.vote === shown : true) && (k.b || !kept.some((o) => o.b?.dataset.vote === shown)));
-    list[win].el.classList.add("best");
+    const wins = acts.map((c) => kept.findIndex((k) => (k.b ? k.b.dataset.vote === shown(c) : k.c === c)));
     box.replaceChildren(...list.map((c) => c.el));
-    const step = (2 * Math.PI) / n, rest = -(win + Math.floor(n / 2)) * step, stop = -win * step + 4 * Math.PI;      // at rest the winner is out of sight
-    return { list, win, rest, stop };
+    const step = (2 * Math.PI) / n, stops = [-(wins[0] + Math.floor(n / 2)) * step];      // at rest the first one is out of sight
+    for (const w of wins) { let to = -w * step; while (to < stops.at(-1) + 4 * Math.PI) to += 2 * Math.PI; stops.push(to); }      // two turns or more
+    return { list, wins, stops };
   }
-  function wheelAt(stage, d, page, t) {                            // both pages at time t
-    const W = stage.clientWidth, H = stage.clientHeight, n = d.list.length, spin = page === "spin";
-    const form = spin ? 1 : part(t, FORM, RING), sink = spin ? 1 : soft(part(t, SINK, SUNK)), wins = spin ? soft(part(t, SPIN, WINS)) : 0, { r, s, y } = ring(W, H, n, sink), big = ring(W, H, n).s * 1.45;
+  function wheelAt(stage, d, page, t) {                         // page: which of the spins, -1 = the one before them; at time t
+    const W = stage.clientWidth, H = stage.clientHeight, n = d.list.length, spin = page >= 0;
+    const form = spin ? 1 : part(t, FORM, RING), sink = spin ? 1 : soft(part(t, SINK, SUNK)), wins = spin ? soft(part(t, SPIN, WINS)) : 0, sheds = page > 0 ? 1 - soft(part(t, 0, 450)) : 0, light = Math.max(wins, sheds), star = d.wins[sheds ? page - 1 : page], { r, s, y } = ring(W, H, n, sink), big = ring(W, H, n).s * 1.45;
     const x = part(t, 0, SPIN), a = .18, gone = x < a ? (x * x) / (2 * a) : a / 2 + ((1 - a) / 3) * (1 - ((1 - x) / (1 - a)) ** 3);      // speeds up for a moment, then ever slower
-    const at = spin ? mid(d.rest, d.stop, gone / (a / 2 + (1 - a) / 3)) : d.rest - 2.2 * (1 - soft(part(t, FORM, SUNK)));
+    const at = spin ? mid(d.stops[page], d.stops[page + 1], gone / (a / 2 + (1 - a) / 3)) : d.stops[0] - 2.2 * (1 - soft(part(t, FORM, SUNK)));
     d.list.forEach((c, i) => {
       const angle = Math.atan2(Math.sin((i / n) * 2 * Math.PI + at), Math.cos((i / n) * 2 * Math.PI + at)), k = soft(Math.max(0, Math.min(1, form * 1.4 - (.4 * i) / n)));
-      const px = mid(c.x, W / 2 + r * Math.sin(angle), k), py = mid(c.y, y - r * Math.cos(angle), k), size = mid(c.s, s, k) * (i === d.win ? 1 + .4 * wins : 1);
-      c.el.style.cssText = py - size > H ? "visibility:hidden" : `width:${big}px;height:${big}px;transform:translate(${px - big / 2}px,${py - big / 2}px) rotate(${angle * k}rad) scale(${size / big});opacity:${i === d.win ? 1 : 1 - .62 * wins}`;
+      const px = mid(c.x, W / 2 + r * Math.sin(angle), k), py = mid(c.y, y - r * Math.cos(angle), k), size = mid(c.s, s, k) * (i === star ? 1 + .4 * light : 1);
+      c.el.classList.toggle("best", i === star);
+      c.el.style.cssText = py - size > H ? "visibility:hidden" : `width:${big}px;height:${big}px;transform:translate(${px - big / 2}px,${py - big / 2}px) rotate(${angle * k}rad) scale(${size / big});opacity:${i === star ? 1 : 1 - .62 * light}`;
     });
     const [asks, tells] = stage.querySelectorAll(".duel > div"), head = stage.querySelector(".head");
-    stage.querySelector(".duel").style.top = `${head.offsetTop}px`; tells.firstChild.style.height = `${head.offsetHeight}px`;
-    asks.style.opacity = spin ? 1 - part(t, 0, 500) : 1; asks.firstChild.style.opacity = spin ? 1 : part(t, FORM, 1000); asks.lastChild.style.opacity = spin ? 1 : part(t, ASKS, STILL);
-    [...tells.children].forEach((el, i) => { const k = spin ? soft(part(t, SPIN + [0, 100, 450, 600][i], SPIN + [0, 100, 450, 600][i] + 700)) : 0; el.style.opacity = k; el.style.translate = `0 ${(1 - k) * 18}px`; });
+    const says = sheds ? page - 1 : page;                       // first the words of the page before go
+    if (spin && tells.said !== says) { const c = spins()[says]; tells.said = says; tells.innerHTML = `<p class="mine">${c.mine}</p><strong style="--len:${c.big.length}">${c.big}</strong><b>${esc(c.song.t)}</b><span>${esc(c.song.a)}</span>`; }
+    tells.style.opacity = sheds || Number(spin);
+    stage.querySelector(".duel").style.top = `${head.offsetTop}px`; if (spin) tells.firstChild.style.height = `${head.offsetHeight}px`;
+    asks.style.opacity = spin ? (page ? 0 : 1 - part(t, 0, 500)) : 1; asks.firstChild.style.opacity = spin ? 1 : part(t, FORM, 1000); asks.lastChild.style.opacity = spin ? 1 : part(t, ASKS, STILL);
+    [...tells.children].forEach((el, i) => { const k = sheds ? 1 : spin ? soft(part(t, SPIN + [0, 100, 450, 600][i], SPIN + [0, 100, 450, 600][i] + 700)) : 0; el.style.opacity = k; el.style.translate = `0 ${(1 - k) * 18}px`; });
     stage.classList.toggle("spun", spin && t >= SPIN);
   }
   async function wheel(leaf, stage) {
-    const mine = (sifting = {}), page = leaf.matches(".spin") ? "spin" : "wheel", end = page === "spin" ? TOLD : STILL, over = () => sifting !== mine || !stage.isConnected;
+    const mine = (sifting = {}), page = [...document.querySelectorAll(".leaf.spin")].indexOf(leaf), end = page >= 0 ? TOLD : STILL, over = () => sifting !== mine || !stage.isConnected;
     await popUp(stage.nextElementSibling);
     if (over() || !stage.querySelector(".wall button")) return;
     if (!stage.matches(".wheeled")) sifted(stage);
     let d = disc(stage), t = leaf.matches(".calm") || matchMedia("(prefers-reduced-motion: reduce)").matches ? end : 0, last = null;
-    stage.classList.remove("asked"); stage.classList.add("wheeled");
+    stage.classList.remove("asked"); stage.classList.add("wheeled"); stage.spin = page;
     stage.again = () => { d = disc(stage); wheelAt(stage, d, page, t); };
     const step = (now) => {
       if (over()) return;
@@ -669,12 +678,12 @@ window.T2kYou = (() => {
     const glass = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = white ? "#fff" : "rgba(14, 14, 16, .5)"; g.fill(); g.lineWidth = 1; g.strokeStyle = white ? "rgba(0, 0, 0, .14)" : "rgba(255, 255, 255, .24)"; g.stroke(); };
     const text = (sel, from = leaf) => from.querySelector(sel)?.textContent.trim() || "";
     if (leaf.matches(".spun")) {
-      const d = disc(leaf), n = d.list.length, { r, s, y } = ring(W, H, n), at = (i) => ((i - d.win) / n) * 2 * Math.PI, jump = text(".duel strong");
+      const d = disc(leaf), win = d.wins[leaf.spin], n = d.list.length, { r, s, y } = ring(W, H, n), at = (i) => ((i - win) / n) * 2 * Math.PI, jump = text(".duel strong");
       leaf.again();                                             // disc() started it over
-      for (const i of [...d.list.keys()].filter((i) => i !== d.win).concat(d.win)) {
-        const img = d.list[i].el.firstChild, size = i === d.win ? s * 1.4 : s;
+      for (const i of [...d.list.keys()].filter((i) => i !== win).concat(win)) {
+        const img = d.list[i].el.firstChild, size = i === win ? s * 1.4 : s;
         if (Math.cos(at(i)) < 0 || !img.src) continue;
-        g.save(); g.translate(W / 2 + r * Math.sin(at(i)), y - r * Math.cos(at(i))); g.rotate(Math.atan2(Math.sin(at(i)), Math.cos(at(i)))); g.globalAlpha = i === d.win ? 1 : .38;
+        g.save(); g.translate(W / 2 + r * Math.sin(at(i)), y - r * Math.cos(at(i))); g.rotate(Math.atan2(Math.sin(at(i)), Math.cos(at(i)))); g.globalAlpha = i === win ? 1 : .38;
         g.drawImage(img, -size / 2, -size / 2, size, size); g.restore();
       }
       g.fillStyle = tones(g.createLinearGradient(0, H - 110, 0, H - 30), [[0, 0], [1, 1]], "10, 10, 11"); g.fillRect(0, H - 110, W, 110);

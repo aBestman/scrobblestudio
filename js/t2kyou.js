@@ -489,14 +489,20 @@ window.T2kYou = (() => {
     for (const [i, b] of out.entries()) { if (over()) return; dim(b, .8); await pause(beat * (220 + 380 * (i / out.length) ** 2)); }
     if (!over()) sifted(stage);
   }
-  // The covers that made the list leave the wall and form a wheel, which grows and sinks until only its top is on the page (.wheel). On the
+  // The covers that made the list close up to a new wall, which drops and turns into a wheel of fortune with only its top on the page (.wheel). On the
   // next pages (.spin) it turns, slower and slower, until it stops at the song of that page.
-  const FORM = 350, RING = 1700, SINK = 2350, SUNK = 3750, ASKS = 3500, STILL = 4400;      // ms, the first page
+  const FORM = 450, CLOSED = 1450, DROP = 2000, SUNK = 3900, ASKS = 3500, STILL = 4400;      // ms, the first page
   const SPIN = 5600, WINS = 6200, TOLD = 7000;                  // and the second
   const part = (t, from, to) => Math.max(0, Math.min(1, (t - from) / (to - from))), soft = (x) => x * x * (3 - 2 * x), mid = (a, b, k) => a + (b - a) * k;
-  function ring(W, H, n, sink = 1) {                            // the wheel on a page of W x H: { r, s: a cover, y: its middle }
-    const r = Math.min(W, 560) / 2 - 56, s = Math.min(W * .3, 150, H * .17), R = Math.max((n * 1.1 * s) / (2 * Math.PI), W * .6);
-    return { r: mid(r, R, sink), s: mid(Math.min(((2 * Math.PI * r) / n) * .92, 64), s, sink), y: mid(H * .47, H * .72 + R, sink) };
+  function ring(W, H, n) {                                      // the wheel on a page of W x H: { R: its radius, D: a cover, y: its middle }
+    const w = Math.min(W / 3.2, H * .2, 200), D = w * 1.9, R = w / (2 * Math.sin(Math.PI / n));      // w: a piece at the rim; three of them and a bit of two more, down to the tabs
+    return { R, D, y: H - 66 - D + R };
+  }
+  function piece(k, R, D, n) {                                  // the outline of a cover, in parts of it: k = 0 the whole square, 1 a piece of the wheel
+    const half = Math.PI / n + .4 / R, all = [], at = (far, x, y, j) => { const a = half * j; all.push([mid(x, .5 + (far * Math.sin(a)) / D, k), mid(y, (R - far * Math.cos(a)) / D, k)]); };      // .4: no hairlines in between
+    for (let j = -4; j <= 4; j++) at(R, .5 + j / 8, 0, j / 4);
+    for (let j = 1; j >= -1; j--) at(Math.max(0, R - D), .5 + j / 2, 1, j);
+    return all;
   }
   const spins = () => told.cards.filter((c) => c.spin);
   function disc(stage) {                                        // its covers, from where they are on the wall
@@ -505,29 +511,44 @@ window.T2kYou = (() => {
     let kept = all.filter((b) => told.f.nl(song(b.dataset.vote))).map((b) => ({ b, x: b.offsetLeft + b.offsetWidth / 2, y: b.offsetTop + b.offsetHeight / 2, s: b.offsetWidth }));
     for (const b of all) b.classList.toggle("kept", kept.some((k) => k.b === b));
     for (const c of acts) if (!kept.some((k) => k.b?.dataset.vote === shown(c))) kept.push({ b: null, c, x: cx, y: cy, s: 0 });      // no cover of it: its name
-    kept.sort((p, q) => Math.atan2(p.x - cx, cy - p.y) - Math.atan2(q.x - cx, cy - q.y));      // each goes to its own side of the wheel
+    const t = tiled(kept.length, wall.offsetWidth, wall.offsetHeight, 4), size = Math.min(t.size, 2 * all[0].offsetWidth), rows = Math.ceil(kept.length / t.cols);
+    kept.forEach((k, i) => {                                    // its place on the new wall, the last row in the middle too
+      const row = Math.floor(i / t.cols), many = Math.min(t.cols, kept.length - row * t.cols);
+      Object.assign(k, { gx: cx + (i % t.cols - (many - 1) / 2) * (size + 4), gy: cy + (row - (rows - 1) / 2) * (size + 4), gs: size });
+    });
+    kept.sort((p, q) => Math.atan2(p.gx - cx, cy - p.gy) - Math.atan2(q.gx - cx, cy - q.gy));      // each goes to its own side of the wheel
     const n = kept.length * Math.ceil(14 / kept.length);        // a few songs: more than once, or the wheel is bare
     const list = Array.from({ length: n }, (_, i) => {
       const k = kept[i % kept.length], el = document.createElement("i");
-      if (k.b) el.append(k.b.querySelector("img").cloneNode()); else el.textContent = k.c.song.t;
-      return { el, x: wall.offsetLeft + k.x, y: wall.offsetTop + k.y, s: k.s };
+      if (k.b) el.append(k.b.querySelector("img").cloneNode()); else el.innerHTML = `<b>${esc(k.c.song.t)}</b>`;
+      return { el, x: wall.offsetLeft + k.x, y: wall.offsetTop + k.y, s: k.s, gx: wall.offsetLeft + k.gx, gy: wall.offsetTop + k.gy, gs: k.gs };
     });
     const wins = acts.map((c) => kept.findIndex((k) => (k.b ? k.b.dataset.vote === shown(c) : k.c === c)));
     box.replaceChildren(...list.map((c) => c.el));
+    for (const w of wins) {                                     // the ones that get big: a sharper copy
+      const img = list[w].el.firstChild, sharp = new Image();
+      if (!img.src?.includes("ab67616d00001e02")) continue;
+      sharp.crossOrigin = "anonymous"; sharp.src = img.src.replace("ab67616d00001e02", "ab67616d0000b273"); sharp.decode().then(() => (img.src = sharp.src), () => {});
+    }
     const step = (2 * Math.PI) / n, stops = [-(wins[0] + Math.floor(n / 2)) * step];      // at rest the first one is out of sight
     for (const w of wins) { let to = -w * step; while (to < stops.at(-1) + 4 * Math.PI) to += 2 * Math.PI; stops.push(to); }      // two turns or more
     return { list, wins, stops };
   }
   function wheelAt(stage, d, page, t) {                         // page: which of the spins, -1 = the one before them; at time t
     const W = stage.clientWidth, H = stage.clientHeight, n = d.list.length, spin = page >= 0;
-    const form = spin ? 1 : part(t, FORM, RING), sink = spin ? 1 : soft(part(t, SINK, SUNK)), wins = spin ? soft(part(t, SPIN, WINS)) : 0, sheds = page > 0 ? 1 - soft(part(t, 0, 450)) : 0, light = Math.max(wins, sheds), star = d.wins[sheds ? page - 1 : page], { r, s, y } = ring(W, H, n, sink), big = ring(W, H, n).s * 1.45;
+    const close = spin ? 1 : part(t, FORM, CLOSED), falls = spin ? 1 : part(t, DROP, SUNK), wins = spin ? soft(part(t, SPIN, WINS)) : 0, sheds = page > 0 ? 1 - soft(part(t, 0, 450)) : 0, light = Math.max(wins, sheds), star = d.wins[sheds ? page - 1 : page];
+    const { R, D, y } = ring(W, H, n), shape = (k) => `polygon(${piece(k, R, D, n).map(([u, v]) => `${(u * 100).toFixed(2)}% ${(v * 100).toFixed(2)}%`).join()})`, whole = shape(1);
     const x = part(t, 0, SPIN), a = .18, gone = x < a ? (x * x) / (2 * a) : a / 2 + ((1 - a) / 3) * (1 - ((1 - x) / (1 - a)) ** 3);      // speeds up for a moment, then ever slower
-    const at = spin ? mid(d.stops[page], d.stops[page + 1], gone / (a / 2 + (1 - a) / 3)) : d.stops[0] - 2.2 * (1 - soft(part(t, FORM, SUNK)));
+    const at = spin ? mid(d.stops[page], d.stops[page + 1], gone / (a / 2 + (1 - a) / 3)) : d.stops[0] - 1.4 * (1 - soft(falls));
     d.list.forEach((c, i) => {
-      const angle = Math.atan2(Math.sin((i / n) * 2 * Math.PI + at), Math.cos((i / n) * 2 * Math.PI + at)), k = soft(Math.max(0, Math.min(1, form * 1.4 - (.4 * i) / n)));
-      const px = mid(c.x, W / 2 + r * Math.sin(angle), k), py = mid(c.y, y - r * Math.cos(angle), k), size = mid(c.s, s, k) * (i === star ? 1 + .4 * light : 1);
+      const from = spin ? at : d.stops[0], turned = (i / n) * 2 * Math.PI + from, angle = Math.atan2(Math.sin(turned), Math.cos(turned)) + at - from, lit = i === star ? light : 0;
+      const late = (x, some) => soft(Math.max(0, Math.min(1, x * (1 + some) - some * (1 - c.gy / H)))), g = soft(close), k = spin ? 1 : late(falls, .35);      // the lowest covers go first
+      const far = R - D / 2 + .07 * D * lit, down = H * .3 * falls ** 2, size = mid(mid(c.s, c.gs, g), D, k) * (1 + .06 * lit);
+      const px = mid(mid(c.x, c.gx, g), W / 2 + far * Math.sin(angle), k), py = mid(mid(c.y, c.gy, g) + down, y - far * Math.cos(angle), k);
       c.el.classList.toggle("best", i === star);
-      c.el.style.cssText = py - size > H ? "visibility:hidden" : `width:${big}px;height:${big}px;transform:translate(${px - big / 2}px,${py - big / 2}px) rotate(${angle * k}rad) scale(${size / big});opacity:${i === star ? 1 : 1 - .62 * light}`;
+      c.el.style.cssText = py - size > H ? "visibility:hidden" : `width:${D}px;height:${D}px;transform:translate(${px - D / 2}px,${py - D / 2}px) rotate(${angle * k}rad) scale(${size / D});opacity:${i === star ? 1 : 1 - .62 * light}`;
+      const cut = k === 1 && !lit ? whole : k || lit ? shape(k * (1 - lit)) : "none";
+      if (c.cut !== cut) c.el.firstChild.style.clipPath = c.cut = cut;
     });
     const [asks, tells] = stage.querySelectorAll(".duel > div"), head = stage.querySelector(".head");
     const says = sheds ? page - 1 : page;                       // first the words of the page before go
@@ -678,12 +699,13 @@ window.T2kYou = (() => {
     const glass = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = white ? "#fff" : "rgba(14, 14, 16, .5)"; g.fill(); g.lineWidth = 1; g.strokeStyle = white ? "rgba(0, 0, 0, .14)" : "rgba(255, 255, 255, .24)"; g.stroke(); };
     const text = (sel, from = leaf) => from.querySelector(sel)?.textContent.trim() || "";
     if (leaf.matches(".spun")) {
-      const d = disc(leaf), win = d.wins[leaf.spin], n = d.list.length, { r, s, y } = ring(W, H, n), at = (i) => ((i - win) / n) * 2 * Math.PI, jump = text(".duel strong");
+      const d = disc(leaf), win = d.wins[leaf.spin], n = d.list.length, { R: far, D, y } = ring(W, H, n), at = (i) => ((i - win) / n) * 2 * Math.PI, jump = text(".duel strong");
       leaf.again();                                             // disc() started it over
       for (const i of [...d.list.keys()].filter((i) => i !== win).concat(win)) {
-        const img = d.list[i].el.firstChild, size = i === win ? s * 1.4 : s;
+        const img = d.list[i].el.firstChild, out = i === win ? .07 * D : 0, size = i === win ? D * 1.06 : D, r = far - D / 2 + out;
         if (Math.cos(at(i)) < 0 || !img.src) continue;
         g.save(); g.translate(W / 2 + r * Math.sin(at(i)), y - r * Math.cos(at(i))); g.rotate(Math.atan2(Math.sin(at(i)), Math.cos(at(i)))); g.globalAlpha = i === win ? 1 : .38;
+        g.beginPath(); for (const [u, v] of piece(i === win ? 0 : 1, far, D, n)) g.lineTo((u - .5) * size, (v - .5) * size); g.clip();
         g.drawImage(img, -size / 2, -size / 2, size, size); g.restore();
       }
       g.fillStyle = tones(g.createLinearGradient(0, H - 110, 0, H - 30), [[0, 0], [1, 1]], "10, 10, 11"); g.fillRect(0, H - 110, W, 110);

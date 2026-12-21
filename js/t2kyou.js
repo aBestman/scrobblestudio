@@ -544,7 +544,8 @@ window.T2kYou = (() => {
         const bar = play.closest("[data-tune]");
         return bar.classList.contains("playing") ? T2kLink.hold() : T2kLink.play(song(bar.dataset.tune), play);
       }
-      if (s) return leave("own", s.dataset.own);
+      const real = s?.closest(".leaf") && song(s.dataset.own).real;      // from Story to the Top 2000, if it was ever in it
+      if (s) return real ? leave("t2k", real.id) : leave("own", s.dataset.own);
       const out = e.target.closest("[data-share]");
       if (out) return share(out.closest(".leaf"), out);
       if (e.target.closest("[data-again]")) { told = {}; return draw(); }      // from the top, with other songs where chance picks them

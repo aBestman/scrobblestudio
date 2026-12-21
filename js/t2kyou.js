@@ -285,9 +285,6 @@ window.T2kYou = (() => {
     return cards.filter(Boolean);
   }
   const SHARE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8M5 12.5v7h14v-7"/></svg>`;
-  const playsAlong = () => document.body.classList.toggle("auto", T2kEmbed.on || (T2kLink.linked() && sound()));      // no player or play buttons then (glass.css)
-  // Spotify plays this song of your own list, or nothing of it (null): the card of that song says so (js/t2klink.js).
-  function playing(id) { for (const t of document.querySelectorAll("#extra .tune")) t.classList.toggle("playing", id != null && t.dataset.tune === String(id)); }
   const sound = () => (localStorage.getItem(SOUND) ?? (TRIAL ? "0" : "1")) !== "0";      // on, unless you turned it off; while we're building: off
   // The page after the cover: the days of the year in one column, with the names of the months in between, roll by slower and
   // slower until the week of the Top 2000; then the words below it, and it goes on to the first card by itself. It stands
@@ -388,7 +385,7 @@ window.T2kYou = (() => {
     const pick = (b) => {
       if (b === on || (b && wall.matches(".busy"))) return;
       on?.classList.remove("at"); on = b; on?.classList.add("at"); light();
-      which.innerHTML = b ? `<b>${esc(song(b.dataset.vote).t)}</b><span>${esc(song(b.dataset.vote).a)}</span>` : "";
+      which.innerHTML = b ? `<b>${esc(song(b.dataset.vote).t)}</b><span>${esc(song(b.dataset.vote).a)}</span>${wall.closest(".asked") && told.f.nl(song(b.dataset.vote)) ? `<em>#${told.f.nl(song(b.dataset.vote))}</em>` : ""}` : "";      // which of them made the list: its place too
       for (const el of which.children) { const k = el.clientWidth / el.scrollWidth; if (k < 1) el.style.fontSize = `${Math.max(.6, k * .99) * parseFloat(getComputedStyle(el).fontSize)}px`; }      // a long one gets smaller
     };
     wall.clear = () => pick(null);
@@ -495,13 +492,12 @@ window.T2kYou = (() => {
     const other = who ? facts(who).years.filter((y) => y !== f.year).reverse() : [], latest = hooks.lists().own.years.at(-1);      // the latest first
     const skipped = who && !f.fresh.length, go = (y) => (y === latest ? "" : y);
     document.body.classList.toggle("embed", T2kEmbed.on);
-    playsAlong();
     if (told.f !== f) told = { f, cards: f && !skipped ? pages(f) : [], at: 0, seen: new Set(told.seen?.has(1) ? [1] : []) };      // seen: the pages you've been at, without animations from then on
     const pair = T2kLink.linked() && told.cards[0]?.wall && told.cards[1]?.sift, list = pair ? told.cards : told.cards.filter((c) => !c.sift);
     const big = (t, unit) => `<h2 style="--len:${Math.max(String(t).replace(/&[^;]+;/g, "x").length, 3)}"><span class="fit">${t}</span>${unit ? ` <small>${unit}</small>` : ""}</h2>`;
     const cover = `<section class="leaf cover"><div><p>${who ? esc(hooks.lists().own.name) + (f.year === latest ? "" : ` · ${f.year}`) : "Wrapped"}</p>${big(who ? esc(who.name) : "Wie?")}${picker(who, "Wie ben je?")}
       ${!who ? "" : skipped ? `<p class="say">Zo te zien heb je niet gestemd! Schande! Schande!</p>${other.length ? `<button type="button" class="do" data-wrapped="${go(other[0])}">Bekijk je wrapped van andere jaren</button>` : ""}` : on ? `<label class="switch"><span>Spotify speelt mee</span><input type="checkbox" role="switch" id="along"${sound() ? " checked" : ""}></label>` : `<button type="button" class="do" id="joinSp">Koppel Spotify</button><small class="hint">om je nummers onderweg te horen</small>`}</div>${list.length ? `<i class="swipe" aria-hidden="true"></i>` : ""}</section>`;
-    const tune = (s) => s ? `<aside class="tune" data-tune="${s.id}"><button type="button" class="play" data-play aria-label="Speel ${esc(s.t)} op Spotify"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="toplay" d="M5 3v10l8-5z"/><path class="topause" d="M4 3h3v10H4zM9 3h3v10H9z"/></svg></button><button type="button" class="srow" data-own="${s.id}"><span>${T2kLink.linked() && !T2kEmbed.on ? `<small class="nowp">Speelt nu</small>` : ""}<b>${esc(s.t)}</b><small>${esc(s.a)}</small></span></button></aside>` : "";
+    const tune = (s) => s ? `<i class="tune" data-tune="${s.id}" hidden></i>` : "";      // the song that plays along; nothing to see
     const leaf = ({ title, value, unit, text, list, all, sum, art, song: s }) => `<section class="leaf"${s || art ? ` data-cover="${(s || art).id}"` : ""}><div><p class="name"><span>${title}</span>${sum ? "" : `<button type="button" class="share" data-share aria-label="Deel deze pagina als afbeelding" title="Deel als afbeelding">${SHARE}</button>`}</p>${big(value, unit)}${text ? `<p class="say">${text}</p>` : ""}${sum ? `<div class="slab"><ul class="rows sum" tabindex="0">${sum.map(([k, v]) => `<li><span>${k}</span><em>${v}</em></li>`).join("")}</ul></div><div class="end"><button type="button" class="do" data-share>${SHARE}Delen</button><button type="button" class="small" data-again>Opnieuw</button></div>${other.length ? `<div class="end whens">${other.map((y) => `<button type="button" class="small" data-wrapped="${go(y)}">Jouw ${y}</button>`).join("")}</div>` : ""}` : ""}${list ? `<div class="slab"><ul class="rows${all ? " all" : ""}"${all ? "" : ' tabindex="0"'}>${list.map(([x, r]) => `<li><button type="button" class="srow${x === s ? " on" : ""}" data-own="${x.id}"><span><b>${esc(x.t)}</b> <small>${esc(x.a)}</small></span><em>${r}</em></button></li>`).join("")}</ul></div>` : ""}</div>${tune(s)}</section>`;
     $("#extra").innerHTML = `<div class="story${on ? " dressed" : ""}" id="leaves" tabindex="0" aria-label="Wrapped, veeg omhoog voor de volgende pagina">${cover}${list.length ? calendar(f.year) : ""}${pair ? walled(list[0], list[1], tune) : ""}${list.slice(pair ? 2 : 0).map(leaf).join("")}</div>${list.length ? `<div class="dotsv" aria-hidden="true">${"<i></i>".repeat(list.length + 2)}</div>` : ""}${TRIAL && list.length ? `<label class="tempo"><output></output><input type="range" min="1" max="10" step="0.1" value="${tempo()}" aria-label="Snelheid van de animaties"></label><button type="button" class="reset" data-again aria-label="Terug naar het begin" title="Terug naar het begin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2.3 6.2M4 5.5V11h5.5"/></svg></button>` : ""}`;
     mark(); $(".tempo")?.addEventListener("pointerdown", (e) => e.stopPropagation());      // no swipe to another tab
@@ -525,9 +521,8 @@ window.T2kYou = (() => {
       if (leaf.matches(".mosaic")) { sifted(stage, false); popUp(leaf); }
       else if (leaf.matches(".made")) { calm(i - 1); sift(leaf, stage); }
       else if (cal && stage) covers();
-      document.body.classList.toggle("tuned", Boolean(tune));   // its song bar takes the place of the player
       if (T2kEmbed.on) return void T2kEmbed.card(cal ? opening() : tune && song(tune.dataset.tune), sound);
-      if (cal && sound()) T2kLink.along(opening(), document.body); else if (tune && sound()) T2kLink.along(song(tune.dataset.tune), tune.querySelector(".play")); else T2kLink.along(null);
+      if (cal && sound()) T2kLink.along(opening(), document.body); else if (tune && sound()) T2kLink.along(song(tune.dataset.tune), tune); else T2kLink.along(null);
     };
     seen = new IntersectionObserver((es) => {
       for (const e of es) {
@@ -544,7 +539,7 @@ window.T2kYou = (() => {
     for (const i of told.seen) if (leaves[i]) { calm(i); if (leaves[i].matches(".mosaic")) popUp(leaves[i]); }
     if (told.at) $("#leaves").scrollTop = told.at * $("#leaves").clientHeight;      // back from a song: the card you were at
     leaves.forEach((l) => seen.observe(l));
-    T2kLink.drawn();                                            // what's playing now: see playing()
+    T2kLink.drawn();
     for (const by of [turnByTouch, turnByWheel, turnByKey]) by($("#leaves"));
     for (const r of document.querySelectorAll(".leaf .rows")) goesOn(r);
   }
@@ -634,19 +629,6 @@ window.T2kYou = (() => {
         if (room - tw > 40) put(clip(sub, room - tw - 6), L + 8 + tw + 6, base);
       });
       if (rest) { font(14, 400); put(`en nog ${num(rest)}`, L + 8, y + 2 + rows.length * ROW + 17); }
-    }]);
-    const tune = leaf.querySelector(".tune");
-    if (tune) parts.push([84, (y) => {
-      y += 26;
-      font(17, 700);
-      const t = clip(text("b", tune), R - L - 80), tw = wide(t);
-      font(14, 400);
-      const a = clip(text("small:not(.nowp)", tune), R - L - 80), w = Math.max(tw, wide(a));
-      glass(L - 6, y, w + 78, 56, 28);
-      g.beginPath(); g.arc(L + 22, y + 28, 21, 0, 7); g.fillStyle = white ? "#0a0a0b" : "#fff"; g.fill();
-      g.beginPath(); g.moveTo(L + 17, y + 19.5); g.lineTo(L + 17, y + 36.5); g.lineTo(L + 31, y + 28); g.closePath(); g.fillStyle = white ? "#fff" : "#111113"; g.fill();
-      font(17, 700); put(t, L + 53, y + 25);
-      font(14, 400); put(a, L + 53, y + 43);
     }]);
     let y = Math.max(22, (H - 44 - parts.reduce((n, p) => n + p[0], 0)) / 2);
     for (const [h, draw] of parts) { draw(y); y += h; }
@@ -772,14 +754,10 @@ window.T2kYou = (() => {
       const one = e.target.closest(".votes [data-song]"), top = e.target.closest(".votes [data-top]");
       if (one) return unfold(one);
       if (top) return leave("t2k", top.dataset.top);
-      const pick = e.target.closest("[data-me]"), play = e.target.closest("[data-play]"), s = e.target.closest("[data-own]");
+      const pick = e.target.closest("[data-me]"), s = e.target.closest("[data-own]");
       if (pick) { localStorage.setItem(ME, pick.dataset.me); wrapped = null; return draw(); }
       const year = e.target.closest("[data-wrapped]");
       if (year) { wrapped = Number(year.dataset.wrapped) || null; told = {}; return draw(); }      // Wrapped of another year, from its cover
-      if (play) {
-        const bar = play.closest("[data-tune]");
-        return bar.classList.contains("playing") ? T2kLink.hold() : T2kLink.play(song(bar.dataset.tune), play);
-      }
       const real = s?.closest(".leaf") && song(s.dataset.own).real;      // from Wrapped to the Top 2000, if it was ever in it
       if (s) return real ? leave("t2k", real.id) : leave("own", s.dataset.own);
       const out = e.target.closest("[data-share]");
@@ -790,7 +768,7 @@ window.T2kYou = (() => {
     $("#extra").addEventListener("input", (e) => { if (e.target.closest(".tempo")) { localStorage.setItem(TEMPO, e.target.value); mark(); } });
     $("#extra").addEventListener("change", (e) => {
       if (e.target.closest(".tempo")) { told.seen.delete(told.at); return draw(); }      // this page again, at the new speed
-      if (e.target.id === "along") { localStorage.setItem(SOUND, e.target.checked ? "1" : "0"); playsAlong(); } });
+      if (e.target.id === "along") { localStorage.setItem(SOUND, e.target.checked ? "1" : "0"); } });
   }
   function leave(list, id) {                                    // to a song in one of the lists; back leads to where you were on Stats
     if (view === "you") cut.at = { page: scrollY, list: $(".votes .ten").scrollTop };
@@ -808,5 +786,5 @@ window.T2kYou = (() => {
     return at.page;
   }
   function hide() { if (view === "story") told.seen?.add(told.at); intro = null; if (T2kEmbed.on) T2kEmbed.stop(); seen?.disconnect(); seen = null; view = null; $("#extra").innerHTML = ""; }
-  return { show, hide, playing, lines, redraw: () => view && draw() };
+  return { show, hide, lines, redraw: () => view && draw() };
 })();

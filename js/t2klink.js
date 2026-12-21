@@ -294,14 +294,9 @@ window.T2kLink = (() => {
       play(s, b, true);
     }, 350);
   }
-  // Wrapped says "Now playing" at once, not when Spotify confirms it: ahead = the song that's on its way, until Spotify says so too,
-  // playing it fails or it takes too long.
-  let ahead = null, until = 0;
-  const expect = (s) => { ahead = s ? s.id : null; until = Date.now() + 8000; show(); };
   // Wrapped (js/t2kyou.js): the song of the page you're at, if you stay there for a moment. null = whatever was coming, don't.
   function along(s, b) {
     const mine = ++turn;
-    expect(linked() ? s : null);
     if (!s || !linked()) return;
     setTimeout(() => {
       if (mine === turn && b.isConnected && !document.hidden && !(now.track?.playing && (now.hit.own === s.id || (s.top != null && now.hit.t2k === s.top)))) play(s, b, true);
@@ -322,7 +317,7 @@ window.T2kLink = (() => {
   async function hold() {                                       // the cover in the pill: pause, or go on
     const tr = now.track, b = $("#npHold");
     if (!tr || b.disabled) return;
-    b.disabled = true; turn++; ahead = null;
+    b.disabled = true; turn++;
     const was = tr.playing;
     tr.playing = !was; show();
     try { was ? await ask("me/player/pause", { method: "PUT" }) : await playOn(); } catch (e) {
@@ -338,7 +333,6 @@ window.T2kLink = (() => {
     if (!linked()) return void window.open(page(), "_blank", "noopener");
     if (b.disabled) return;
     b.disabled = true;
-    if (b.closest(".tune")) expect(s);
     let uri = null;
     const name = esc(s.t);
     try {
@@ -349,7 +343,6 @@ window.T2kLink = (() => {
       if (!auto) hooks.say(name, document.body.classList.contains("tale") ? "Speelt op Spotify." : "Playing on Spotify.");          // otherwise the pill shows it
       soon();
     } catch (e) {
-      if (mine === turn) expect(null);
       if (auto && (mine !== turn || told.has(e.message))) return;
       if (auto && e.message !== "none") told.add(e.message);
       if (e.message === "again") { now.again = true; return openSettings(); }
@@ -361,9 +354,6 @@ window.T2kLink = (() => {
   function show() {
     if (!hooks) return;
     const tr = now.track, b = $("#np");
-    const on = tr?.playing ? now.hit.own : null;
-    if (ahead === on || Date.now() > until) ahead = null;
-    T2kYou.playing(linked() ? ahead ?? on : null);
     $("#gear").classList.toggle("warn", Boolean(now.err));
     if ($("#settings").open) drawSpotify(); else tapPlays();
     b.hidden = !tr || !linked();

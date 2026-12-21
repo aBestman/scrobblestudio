@@ -353,7 +353,7 @@ window.T2kYou = (() => {
   // The first card with Spotify linked: two lines, then the covers of all your votes of this year pop up one by one (each album once).
   // They're looked up while the calendar rolls.
   function walled({ wall, song: s }, tune) {
-    return `<section class="leaf walled"><div><div class="head"><p><span class="total">Ruim 6.000.000 stemmen</span><span class="yours">${wall.length === 1 ? "Deze ene was" : `Deze ${num(wall.length)} waren`} van jou</span></p><button type="button" class="share" data-share aria-label="Deel deze pagina als afbeelding" title="Deel als afbeelding" hidden>${SHARE}</button></div><div class="wall"></div><p class="which"></p></div>${tune(s)}</section>`;
+    return `<section class="leaf walled"><div><div class="head"><p><span class="total">Ruim 6.000.000 stemmen</span><span class="yours">${wall.length === 1 ? "Deze ene was" : `Deze ${num(wall.length)} waren`} van jou</span></p><button type="button" class="share" data-share aria-label="Deel deze pagina als afbeelding" title="Deel als afbeelding" hidden>${SHARE}</button></div><div class="wall"><i class="shine"></i></div><p class="which"></p></div>${tune(s)}</section>`;
   }
   function covers() {                                           // -> [[address, song]], by place in the Top 2000
     return (told.covers ||= (async () => {
@@ -373,17 +373,27 @@ window.T2kYou = (() => {
     return best;
   }
   // Going over the covers with the mouse or your finger: that song below them. A quick swipe up or down still turns the page; one that
-  // starts sideways, or after a moment of rest, looks at the covers. A tap shows the song too, a second one goes there.
+  // starts sideways, or after a moment of rest, looks at the covers. A tap shows the song too; none of them
+  // leads out of the story. The one you're at gives light: the further away, the darker the others.
   function browse(wall, which) {
-    let on = null, was = null, go = null;                       // the cover you're at, the one when your finger came down, that finger: { x, y, t, looks }
+    let on = null, go = null;                                   // the cover you're at, the finger that's down: { x, y, t, looks }
+    const shine = wall.querySelector(".shine");
+    const light = () => {
+      const all = [...wall.querySelectorAll("button")], mid = (b) => [b.offsetLeft + b.offsetWidth / 2, b.offsetTop + b.offsetHeight / 2];
+      shine.classList.toggle("on", Boolean(on));
+      if (!on) { for (const b of all) b.style.setProperty("--dark", 0); return; }
+      const [x, y] = mid(on), far = Math.hypot(wall.offsetWidth, wall.offsetHeight) * .62;
+      shine.style.translate = `${x}px ${y}px`;
+      for (const b of all) { const [u, v] = mid(b); b.style.setProperty("--dark", b === on ? 0 : Math.min(.74, .16 + .62 * (Math.hypot(u - x, v - y) / far) ** .8).toFixed(2)); }
+    };
     const pick = (b) => {
       if (b === on) return;
-      on?.classList.remove("at"); on = b; on?.classList.add("at");
-      which.innerHTML = b ? `<b>${esc(song(b.dataset.own).t)}</b><span>${esc(song(b.dataset.own).a)}</span>` : "";
+      on?.classList.remove("at"); on = b; on?.classList.add("at"); light();
+      which.innerHTML = b ? `<b>${esc(song(b.dataset.vote).t)}</b><span>${esc(song(b.dataset.vote).a)}</span>` : "";
       for (const el of which.children) { const k = el.clientWidth / el.scrollWidth; if (k < 1) el.style.fontSize = `${Math.max(.6, k * .99) * parseFloat(getComputedStyle(el).fontSize)}px`; }      // a long one gets smaller
     };
     const under = (e) => document.elementFromPoint(e.clientX, e.clientY)?.closest(".wall button");
-    wall.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") return; was = on; go = { x: e.clientX, y: e.clientY, t: e.timeStamp, looks: null }; pick(e.target.closest("button") || on); });
+    wall.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") return; go = { x: e.clientX, y: e.clientY, t: e.timeStamp, looks: null }; pick(e.target.closest("button") || on); });
     wall.addEventListener("pointermove", (e) => {
       if (e.pointerType === "mouse") return pick(under(e) || on);
       if (!go) return;
@@ -394,10 +404,7 @@ window.T2kYou = (() => {
     wall.addEventListener("touchmove", (e) => { if (go?.looks) e.stopPropagation(); }, { passive: true });      // no other page
     wall.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") pick(null); });
     wall.addEventListener("focusin", (e) => { if (e.target.matches(":focus-visible")) pick(e.target); });
-    wall.addEventListener("click", (e) => {
-      if (go && (go.looks || was !== e.target.closest("button"))) e.stopPropagation();
-      go = null;
-    });
+    for (const t of ["pointerup", "pointercancel"]) wall.addEventListener(t, () => { setTimeout(() => (go = null)); });      // after the touch events of the same moment
   }
   async function popUp(leaf) {
     if (leaf.dataset.up) return;
@@ -420,11 +427,11 @@ window.T2kYou = (() => {
       wall.style.setProperty("--size", `${Math.floor(t.size * 10) / 10}px`); wall.style.width = `${t.cols * (Math.floor(t.size * 10) / 10 + 4)}px`;
     };
     const was = head.getBoundingClientRect().top;
-    wall.append(...imgs.map(([img, s]) => { const b = document.createElement("button"); b.type = "button"; b.dataset.own = s.id; b.append(img); return b; }));
+    wall.append(...imgs.map(([img, s]) => { const b = document.createElement("button"); b.type = "button"; b.dataset.vote = s.id; b.append(img); return b; }));
     size(); new ResizeObserver(() => leaf.isConnected && size()).observe(leaf);
     if (!calm()) head.animate({ translate: [`0 ${was - head.getBoundingClientRect().top}px`, "0 0"] }, { duration: 600 / pace(), easing: "cubic-bezier(.3, .7, .2, 1)" });      // from the middle to above the covers
     browse(wall, leaf.querySelector(".which"));
-    const order = [...wall.children].sort(() => Math.random() - .5);
+    const order = [...wall.querySelectorAll("button")].sort(() => Math.random() - .5);
     for (const [i, b] of order.entries()) {
       b.style.setProperty("--turn", `${Math.round(Math.random() * 50 - 25)}deg`);
       b.style.animationDelay = `${(450 + i * Math.min(90, 3200 / order.length)) / pace()}ms`;

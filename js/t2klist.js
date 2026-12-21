@@ -936,6 +936,8 @@
   page.addEventListener("pointerdown", (e) => {
     drag = null;
     if (e.pointerType === "mouse" || !e.isPrimary || tabs.hidden || busy || e.target.closest(".plot")) return;
+    const roll = e.target.closest(".years");                    // the years of "Your votes", when they scroll sideways
+    if (roll && roll.scrollWidth > roll.clientWidth + 1) return;
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, dx: 0, on: false };
   });
   page.addEventListener("pointermove", (e) => {

@@ -177,10 +177,12 @@ window.T2kYou = (() => {
       <ul class="fates">${parts.map((p) => `<li><button type="button" data-fate="${p.key}" aria-pressed="${p === on}"${on && on !== p ? ` class="dim"` : ""}><i style="--c:${p.color}"></i><span>${p.name}</span><b>${fmt(p.n)}</b></button></li>`).join("")}</ul></div>
       <ul class="rows ten">${list.map((s) => `<li${s.id === cut.song ? ` class="unfolded"` : ""}><button type="button" class="srow" data-song="${s.id}" aria-expanded="${s.id === cut.song}"><span><b>${esc(s.t)}</b><small>${esc(s.a)}</small></span><em>${f.place(s, y) ? `#${fmt(f.place(s, y))}` : "–"}</em></button>${s.id === cut.song ? about(f, s) : ""}</li>`).join("")}</ul></section>`;
   }
+  const spans = (ys) => ys.reduce((out, y, i) => (y - 1 === ys[i - 1] ? (out[out.length - 1][1] = y, out) : [...out, [y, y]]), [])      // 2020 2021 2022 2025 -> "2020–2022 · 2025"
+    .map(([a, b]) => (a === b ? a : b === a + 1 ? `${a} · ${b}` : `${a}–${b}`)).join(" · ");
   function about(f, s) {                                        // what unfolds under a song of the list
     const high = s.real && f.high(s), rest = s.by.filter((p) => p.name !== f.who.name), votes = rest.reduce((n, p) => n + p.years.length, 0);
     const fact = (value, label) => `<div><b>${value}</b><small>${label}</small></div>`;
-    return `<div class="about"><div class="facts">${fact(f.count(s), f.count(s) === 1 ? "vote by you" : "votes by you")}${fact(s.y || "–", s.y ? "released" : "year unknown")}${high ? fact(`#${fmt(high.pos)}`, `highest, in ${high.year}`) : fact("–", "never in the list")}</div>
+    return `<div class="about"><div class="facts">${fact(f.count(s), `${f.count(s) === 1 ? "vote by you" : "votes by you"}</small><small class="when">${spans(s.by.find((p) => p.name === f.who.name).years)}`)}${fact(s.y || "–", s.y ? "released" : "year unknown")}${high ? fact(`#${fmt(high.pos)}`, `highest, in ${high.year}`) : fact("–", "never in the list")}</div>
       <div class="rest">${fact(votes, `${votes === 1 ? "vote" : "votes"} by others`)}<div class="dots">${rest.map((p) => `<span class="dot" role="img" style="--c:${p.color}" title="${esc(p.name)}" aria-label="${esc(`${p.name}: ${many(p.years.length, "vote")}`)}">${esc(p.initials)}<sup>${p.years.length}</sup></span>`).join("")}</div></div>
       ${s.real ? `<button type="button" class="small" data-top="${s.real.id}">Show in Top 2000</button>` : ""}</div>`;
   }
@@ -205,8 +207,10 @@ window.T2kYou = (() => {
     if (b.dataset.fate) cut.fate = cut.fate === b.dataset.fate ? null : b.dataset.fate; else cut.year = Number(b.dataset.year) || null;
     cut.song = null;
     const same = b.tagName === "BUTTON" && (b.dataset.fate ? `[data-fate="${b.dataset.fate}"]` : `[data-year="${b.dataset.year}"]`);
+    const left = $(".votes .years").scrollLeft;
     $(".votes").outerHTML = votes(facts(me()));
     goesOn($(".votes .ten"));
+    $(".votes .years").scrollLeft = left;                       // many years scroll sideways: they stay where you were
     if (same) $(`.votes button${same}`)?.focus({ preventScroll: true });
   }
   const STATS = [
@@ -229,7 +233,7 @@ window.T2kYou = (() => {
     const who = me();
     $("#extra").innerHTML = `<div class="you"><h1><span class="fit">${who ? esc(who.name) : "Who are you?"}</span></h1>${picker(who)}${who ? STATS.map((p) => p(facts(who))).join("") : ""}</div>`;
     const names = $(".you .pickme"); names.classList.add("lines"); lines(names);
-    if (who) goesOn($(".votes .ten"));
+    if (who) { goesOn($(".votes .ten")); const y = $(".votes .years"), on = y.querySelector("[aria-pressed=true]"); y.scrollLeft = on.offsetLeft + on.offsetWidth - y.clientWidth; }      // the year you chose in view
   }
 
   // ---------------------------------------------------------------- "Story"

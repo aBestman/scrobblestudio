@@ -355,9 +355,9 @@ window.T2kYou = (() => {
   function walled({ wall, song: s }, tune) {
     return `<section class="leaf walled"><div><div class="head"><p><span class="total">Ruim 6.000.000 stemmen</span><span class="yours">${wall.length === 1 ? "Deze ene was" : `Deze ${num(wall.length)} waren`} van jou</span></p><button type="button" class="share" data-share aria-label="Deel deze pagina als afbeelding" title="Deel als afbeelding" hidden>${SHARE}</button></div><div class="wall"><i class="shine"></i></div><p class="which"></p></div>${tune(s)}</section>`;
   }
-  function covers() {                                           // -> [[address, song]], by place in the Top 2000
+  function covers() {                                           // -> [[address, song]], in any order; the same one until you start again
     return (told.covers ||= (async () => {
-      const list = ranked(told.f, told.f.fresh), found = new Map(), later = [], queue = [...list];
+      const list = told.f.fresh.map((s) => [Math.random(), s]).sort((a, b) => a[0] - b[0]).map((x) => x[1]), found = new Map(), later = [], queue = [...list];
       const one = async (s, again) => { const url = await T2kLink.sleeve(s); if (url) found.set(s, url); else if (again) later.push(s); };
       await Promise.all([0, 1].map(async () => { while (queue.length) await one(queue.shift(), true); }));      // two at a time: Spotify refuses more
       if (later.length) await wait(1500);

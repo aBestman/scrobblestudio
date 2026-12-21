@@ -255,11 +255,11 @@ window.T2kYou = (() => {
     (f, fresh) => ({ title: "Stemmen", value: num(f.votes), unit: `in ${num(f.years.length)} jaar`, text: `Op ${telt(f.mine.length, "nummer", "nummers")}. ${f.first.length === 1 ? "Je nummer één:" : `${num(f.first.length)} daarvan kregen evenveel stemmen:`}`,
       list: f.first.map(at(f)), song: fresh(f.first, true), wall: f.fresh }),      // with Spotify: the covers of this year's votes instead, see walled(); picked last (pages()): one of these no other card plays
     (f, fresh) => f.fresh.length > 0 && { sift: true, song: fresh(f.made) },      // only with Spotify: the same covers again, which of them made the list (sift())
-    // Only with Spotify too, instead of the two after them (flat): the covers become a wheel, that stops at the one that rose the most, the one that fell
-    // the most and the highest new one, as far as you have those (wheel()). The first time it turns you read what the country chose.
-    (f) => f.country && f.up.length > 0 && { spin: true, song: f.up[0], mine: "Jouw grootste klimmer", every: "Al jouw klimmers", list: f.up.map((s) => [s, signed(f.step(s))]), big: `+${num(f.step(f.up[0]))}` },
-    (f) => f.country && f.down.length > 0 && { spin: true, song: f.down[0], mine: "Jouw grootste daler", every: "Al jouw dalers", list: f.down.map((s) => [s, signed(f.step(s))]), big: `−${num(-f.step(f.down[0]))}` },
-    (f) => f.country && f.entered.length > 0 && { spin: true, song: f.entered[0], mine: "Jouw hoogste nieuwkomer", every: "Al jouw nieuwkomers", list: f.entered.map((s) => [s, `#${num(f.nl(s))}`]), big: `#${num(f.nl(f.entered[0]))}` },
+    // Only with Spotify too, instead of the two after them (flat): the covers become a wheel, that stops at the one that rose the most, the highest new
+    // one and the one that fell the most, as far as you have those (wheel()). While it turns you read which one that was in the whole country (of).
+    (f) => f.country && f.up.length > 0 && { spin: true, of: "up", song: f.up[0], mine: "Jouw grootste klimmer", every: "Al jouw klimmers", list: f.up.map((s) => [s, signed(f.step(s))]), big: `+${num(f.step(f.up[0]))}` },
+    (f) => f.country && f.entered.length > 0 && { spin: true, of: "entered", song: f.entered[0], mine: "Jouw hoogste nieuwkomer", every: "Al jouw nieuwkomers", list: f.entered.map((s) => [s, `#${num(f.nl(s))}`]), big: `#${num(f.nl(f.entered[0]))}` },
+    (f) => f.country && f.down.length > 0 && { spin: true, of: "down", song: f.down[0], mine: "Jouw grootste daler", every: "Al jouw dalers", list: f.down.map((s) => [s, signed(f.step(s))]), big: `−${num(-f.step(f.down[0]))}` },
     (f) => f.up.length > 0 && { flat: true, title: "In de lift", value: num(f.won), text: `plaatsen gewonnen door ${telt(f.up.length, "nummer", "nummers")}, dankzij jouw bijdrage. Het groepsgemiddelde is ${num(Math.round(f.meanWon))}.`,
       list: f.up.map((s) => [s, signed(f.step(s))]), song: f.up[0] },
     (f) => f.down.length > 0 && { flat: true, title: "Bergafwaarts", value: num(f.lost), text: `plaatsen verloren door ${telt(f.down.length, "nummer", "nummers")}, ondanks jouw bijdrage. Het groepsgemiddelde is ${num(Math.round(f.meanLost))}.`,
@@ -359,11 +359,16 @@ window.T2kYou = (() => {
   // looked up while the calendar rolls. The second (.made): which of them made the list.
   // Then (.spin) those that did become a wheel.
   const named = (x) => `<b>${esc(x.a)}</b> met <b>${esc(x.t)}</b>`, moved = (x) => `<em>${x.by > 0 ? "+" : "−"}${num(Math.abs(x.by))} (#${num(x.pos)})</em>`;
+  function chose(of) {                                          // the country's own biggest climber, highest new one or biggest faller
+    const x = told.f.country[of];
+    if (!x) return "";
+    if (of === "down") return `<p>${named(x)} werd op z’n plek gezet ${moved(x)}</p>`;
+    return `<h3>Nederland koos voor:</h3><p>${named(x)} ${of === "up" ? `${moved(x)} als hoogste stijger` : `als hoogste binnenkomer <em>#${num(x.pos)}</em>`}</p>`;
+  }
   const staged = (c) => c.wall || c.sift || c.spin;
   function walled(cards, tune) {
     const { wall } = cards[0], top = cards.some((c) => c.spin) && told.f.country;
-    return `<div class="pair" style="--n:${cards.length}"><div class="stage walled"><div><div class="head"><p><span class="total">Ruim 6.000.000 stemmen</span><span class="yours">${wall.length === 1 ? "En eentje daarvan?<br>Die is" : `En ${num(wall.length)} daarvan?<br>Die zijn`} van jou!</span></p><p class="ask">Maar wie heeft<br>de lijst gehaald?</p><button type="button" class="share" data-share aria-label="Deel deze pagina als afbeelding" title="Deel als afbeelding" hidden>${SHARE}</button></div><div class="lower"><div class="wall"><i class="shine"></i></div><p class="which"></p></div></div>${top ? `<div class="disc"></div><div class="duel"><div><h3>Nederland koos voor:</h3><p>${named(top.up)} ${moved(top.up)} als hoogste stijger${top.entered ? ` en</p><p>${named(top.entered)} als hoogste binnenkomer <em>#${num(top.entered.pos)}</em>` : ""}</p><p>${named(top.down)} werd op z’n plek gezet ${moved(top.down)}</p></div>
-      <div></div></div><div class="lists"></div>` : ""}</div>
+    return `<div class="pair" style="--n:${cards.length}"><div class="stage walled"><div><div class="head"><p><span class="total">Ruim 6.000.000 stemmen</span><span class="yours">${wall.length === 1 ? "En eentje daarvan?<br>Die is" : `En ${num(wall.length)} daarvan?<br>Die zijn`} van jou!</span></p><p class="ask">Maar wie heeft<br>de lijst gehaald?</p><button type="button" class="share" data-share aria-label="Deel deze pagina als afbeelding" title="Deel als afbeelding" hidden>${SHARE}</button></div><div class="lower"><div class="wall"><i class="shine"></i></div><p class="which"></p></div></div>${top ? `<div class="disc"></div><div class="duel"><div></div><div></div></div><div class="lists"></div>` : ""}</div>
       ${cards.map((c, i) => `<section class="leaf ${c.wall ? "mosaic" : c.sift ? "made" : "spin"}" style="grid-row:${i + 1}">${tune(c.song)}</section>`).join("")}</div>`;
   }
   function covers() {                                           // -> [[address, song]], in any order; the same one until you start again
@@ -463,7 +468,7 @@ window.T2kYou = (() => {
   let sifting = null;                                           // the one that's running
   const dim = (b, v) => { b.low = v; b.style.setProperty("--dark", v); };
   function sifted(stage, on = true) {                           // how it ends; on = false: all of them light again
-    stage.classList.toggle("asked", on); stage.classList.remove("seeking", "wheeled", "spun"); stage.again = null;
+    stage.classList.toggle("asked", on); stage.classList.remove("seeking", "wheeled", "spun", "peek"); stage.again = null;
     const wall = stage.querySelector(".wall"), [b, span] = answer(told.f);
     wall.answer = on ? `<b class="told">${b}</b><span class="told">${span}</span>` : "";
     wall.classList.remove("busy"); wall.clear?.();
@@ -472,7 +477,7 @@ window.T2kYou = (() => {
   async function sift(leaf, stage) {
     const mine = (sifting = {}), wall = stage.querySelector(".wall"), over = () => sifting !== mine || !stage.isConnected;
     const pause = async (ms) => { for (let t = 0; t < ms / pace() && !over(); t += 30) await wait(30); };
-    stage.classList.remove("asked", "wheeled", "spun"); stage.classList.add("seeking"); stage.again = null; wall.answer = ""; wall.clear?.();
+    stage.classList.remove("asked", "wheeled", "spun", "peek"); stage.classList.add("seeking"); stage.again = null; wall.answer = ""; wall.clear?.();
     await popUp(leaf.previousElementSibling);
     if (over()) return;
     if (leaf.matches(".calm") || matchMedia("(prefers-reduced-motion: reduce)").matches) return sifted(stage);
@@ -498,10 +503,11 @@ window.T2kYou = (() => {
     if (!over()) sifted(stage);
   }
   // The covers that made the list close up to a new wall, which drops and turns into a wheel of fortune with only its top on the page. It turns
-  // while you read what the country chose; the words go when it slows down, and it stops at your biggest climber. On the next pages it turns on.
-  const FORM = 450, CLOSED = 1450, DROP = 2000, SUNK = 3900, ASKS = [3300, 3800, 5300, 6800];      // ms, only the first time; ASKS: when each of the words comes
-  const TURNS = [[3300, 1200, 7000, 4500], [0, 1000, 0, 4600]];      // ms, the first time and the next ones: from when, speeding up, at full speed, slowing down
-  const turning = (page) => { const [from, up, full, slow] = TURNS[Math.min(page, 1)]; return { from, up, full, slow, brake: from + up + full, stop: from + up + full + slow, end: from + up + full + slow + 1400 }; };
+  // while you read who rose the most in the whole country; the words go when it slows down, and it stops at your biggest climber. On the next
+  // pages the same for the highest new one and the biggest faller. A while later the list of all of them looks round the corner.
+  const FORM = 450, CLOSED = 1450, DROP = 2000, SUNK = 3900;     // ms, only the first time
+  const TURNS = [[3300, 1200, 3500, 4500], [0, 1000, 3600, 4600]], PEEKS = 2600;      // ms, the first time and the next ones: from when, speeding up, at full speed, slowing down; the list, after it stopped
+  const turning = (page) => { const [from, up, full, slow] = TURNS[Math.min(page, 1)]; return { from, up, full, slow, brake: from + up + full, stop: from + up + full + slow, end: from + up + full + slow + PEEKS }; };
   function turned(page, t) {                                    // how much of its way it has gone
     const { from, up, full, slow, brake } = turning(page), x = Math.max(0, t - from);
     return (x < up ? (x * x) / (2 * up) : t < brake ? x - up / 2 : up / 2 + full + (slow / 3) * (1 - (1 - part(t, brake, brake + slow)) ** 3)) / (up / 2 + full + slow / 3);
@@ -545,11 +551,11 @@ window.T2kYou = (() => {
       sharp.crossOrigin = "anonymous"; sharp.src = img.src.replace("ab67616d00001e02", "ab67616d0000b273"); sharp.decode().then(() => (img.src = sharp.src), () => {});
     }
     const step = (2 * Math.PI) / n, stops = [-(wins[0] + Math.floor(n / 2)) * step];      // at rest the first one is out of sight
-    for (const w of wins) { let to = -w * step; while (to < stops.at(-1) + (stops[1] === undefined ? 5 : 4) * Math.PI) to += 2 * Math.PI; stops.push(to); }      // two turns or more
+    for (const w of wins) { let to = -w * step; while (to < stops.at(-1) + 3 * Math.PI) to += 2 * Math.PI; stops.push(to); }      // a turn and a half or more
     return { list, wins, stops, hub };
   }
   function wheelAt(stage, d, page, t) {                         // page: which of the spins; at time t
-    const W = stage.clientWidth, H = stage.clientHeight, n = d.list.length, first = !page, { brake, stop } = turning(page);
+    const W = stage.clientWidth, H = stage.clientHeight, n = d.list.length, first = !page, { from: starts, brake, stop, end } = turning(page);
     const close = first ? part(t, FORM, CLOSED) : 1, falls = first ? part(t, DROP, SUNK) : 1, wins = soft(part(t, stop, stop + 600)), sheds = first ? 0 : 1 - soft(part(t, 0, 450)), light = Math.max(wins, sheds), star = d.wins[sheds ? page - 1 : page];
     const { R, D, y, S } = ring(W, H, n), shape = (k, lit) => `polygon(${piece(k, R, mid(D, S, lit), n, lit).map(([u, v]) => `${(u * 100).toFixed(2)}% ${(v * 100).toFixed(2)}%`).join()})`, whole = shape(1, 0);
     const from = d.stops[page], at = mid(from, d.stops[page + 1], turned(page, t)) - 1.4 * (1 - soft(falls));
@@ -570,9 +576,11 @@ window.T2kYou = (() => {
     if (tells.said !== says) { const c = spins()[says]; tells.said = says; tells.innerHTML = `<p class="mine">${c.mine}</p><strong style="--len:${c.big.length}">${c.big}</strong><b>${esc(c.song.t)}</b><span>${esc(c.song.a)}</span>`; }
     tells.style.opacity = sheds || 1;
     stage.querySelector(".duel").style.top = `${head.offsetTop}px`; tells.firstChild.style.height = `${head.offsetHeight}px`;
-    asks.style.opacity = first ? 1 - soft(part(t, brake, brake + 900)) : 0; if (first) [...asks.children].forEach((el, i) => (el.style.opacity = part(t, ASKS[i], ASKS[i] + 700)));
+    if (asks.said !== page) { asks.said = page; asks.innerHTML = chose(spins()[page].of); }
+    asks.style.opacity = 1 - soft(part(t, brake, brake + 900)); [...asks.children].forEach((el, i) => { const from = Math.max(starts, 450) + i * 500; el.style.opacity = part(t, from, from + 700); });
     [...tells.children].forEach((el, i) => { const from = stop + [0, 100, 450, 600][i], k = sheds ? 1 : soft(part(t, from, from + 700)); el.style.opacity = k; el.style.translate = `0 ${(1 - k) * 18}px`; });
-    stage.classList.toggle("spun", t >= stop);
+    stage.classList.toggle("spun", t >= stop); stage.classList.toggle("peek", t >= end);
+    stage.querySelector(".lists").style.bottom = `${H - y + R + 14}px`;      // clear of the wheel
   }
   async function wheel(leaf, stage, plays) {                    // plays: starts the song, not before you see which one it is
     const mine = (sifting = {}), page = [...document.querySelectorAll(".leaf.spin")].indexOf(leaf), { stop, end } = turning(page), over = () => sifting !== mine || !stage.isConnected;

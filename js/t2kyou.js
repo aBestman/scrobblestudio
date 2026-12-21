@@ -293,11 +293,11 @@ window.T2kYou = (() => {
   // Spotify plays this song of your own list, or nothing of it (null): the card of that song says so (js/t2klink.js).
   function playing(id) { for (const t of document.querySelectorAll("#extra .tune")) t.classList.toggle("playing", id != null && t.dataset.tune === String(id)); }
   const sound = () => localStorage.getItem(SOUND) !== "0";
-  // The page after the cover: the days of the year in one row, with the names of the months in between, roll by slower and
+  // The page after the cover: the days of the year in one column, with the names of the months in between, roll by slower and
   // slower until the week of the Top 2000; then the words, and it goes on to the first card by itself. It starts over each
   // time you come to it, and stands still in a background tab. Its song is OPEN, for everyone.
   const OPEN = { a: "The Pogues & Kirsty MacColl", t: "Fairytale Of New York" };
-  const ROLL = 8000, REST = 1300, FADE = 600, READ = 3200;      // ms: until that week, there, between the row and the words, for the words
+  const ROLL = 8000, REST = 1300, FADE = 600, READ = 3200;      // ms: until that week, there, between the days and the words, for the words
   let intro = null;                                             // the one that's running
   function opening() {                                          // its song, as one of the own list if it's there
     const { own, t2k } = hooks.lists(), top = t2k.songs.find((s) => s?.t.toLowerCase() === OPEN.t.toLowerCase()), mine = top && own?.songs.find((s) => s.real?.id === top.id);
@@ -306,15 +306,15 @@ window.T2kYou = (() => {
   const calendar = (year) => `<section class="leaf intro"><div class="strip" aria-hidden="true">${Array.from({ length: 12 }, (_, m) => `<b>${new Date(year, m, 1).toLocaleDateString("nl-NL", { month: "long" })}</b>${
     Array.from({ length: new Date(year, m + 1, 0).getDate() }, (_, d) => `<span${m === 11 && d > 23 ? ` class="onair"` : ""}>${d + 1}</span>`).join("")}`).join("")}</div><p>... het is weer bijna tijd ...</p></section>`;
   function roll(el) {
-    const mine = (intro = {}), row = el.firstChild, words = el.lastChild, mid = row.querySelectorAll(".onair")[3];      // the middle of that week
+    const mine = (intro = {}), days = el.firstChild, words = el.lastChild, mid = days.querySelectorAll(".onair")[3];      // the middle of that week
     let t = matchMedia("(prefers-reduced-motion: reduce)").matches ? ROLL : 0, last = null;
     const part = (from, ms) => Math.max(0, Math.min(1, (t - from) / ms)), out = ROLL + REST, end = out + FADE + READ;
     const step = (now) => {
       if (intro !== mine || !el.isConnected) return;
       t += Math.min(50, now - (last ?? now)); last = now;       // a hitch doesn't make it jump
       const u = part(0, ROLL), go = (u < .1 ? u * u / .2 : u - .05) / .95;      // it gets going first
-      row.style.transform = `translateX(${(el.clientWidth / 2 - mid.offsetLeft - mid.offsetWidth / 2) * (1 - (1 - go) ** 3)}px)`;
-      row.style.opacity = 1 - part(out, FADE);
+      days.style.transform = `translateY(${(el.clientHeight / 2 - 47 - mid.offsetTop - mid.offsetHeight / 2) * (1 - (1 - go) ** 3)}px)`;
+      days.style.opacity = 1 - part(out, FADE);
       words.style.opacity = part(out + FADE, 900);
       if (t < end) return void requestAnimationFrame(step);
       intro = null;
@@ -350,7 +350,6 @@ window.T2kYou = (() => {
         for (const l of leaves.slice(i, i + 3)) dress(l);         // this one and the two to come
         const tune = e.target.querySelector("[data-tune]"), cal = e.target.matches(".intro");
         intro = null; if (cal) roll(e.target);
-        $(".dotsv")?.classList.toggle("off", cal);               // the days run all the way to the side
         document.body.classList.toggle("tuned", Boolean(tune));  // its song bar takes the place of the player
         if (T2kEmbed.on) { T2kEmbed.card(cal ? opening() : tune && song(tune.dataset.tune), sound); continue; }
         if (cal && sound()) T2kLink.along(opening(), document.body); else if (tune && sound()) T2kLink.along(song(tune.dataset.tune), tune.querySelector(".play")); else T2kLink.along(null);

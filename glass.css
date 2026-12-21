@@ -302,9 +302,9 @@ button, select { font: inherit; color: inherit; }
 .leaf h2 { margin: 0 0 4px; font: 800 calc(min(30vw, 150vw / var(--len), 1000px / var(--len), 17vh, 180px) * var(--fit, 1))/1.12 var(--num); letter-spacing: -.02em; font-variant-numeric: tabular-nums; } .leaf h2 small { margin-left: -.5em; font-size: 24px; font-weight: 700; letter-spacing: 0; white-space: nowrap; }
 .leaf .say { max-width: 26em; line-height: 1.32; text-wrap: pretty; }
 .leaf .pickme { margin: 20px 0; } .leaf .switch { display: flex; align-items: center; gap: 14px; min-height: 48px; max-width: 420px; } .leaf .do { align-self: flex-start; } .leaf .hint { margin-top: 8px; font-size: 15px; }
-/* the page after the cover: the days of the year in one row, then the words. It doesn't count for the colours of the cards */
-.leaf.intro > .strip { --day: min((100vw - 20px) / 7, 68px); position: absolute; left: 0; top: calc(50% - 47px); translate: 0 -50%; display: flex; flex-direction: row; align-items: center; padding-left: 26px; white-space: nowrap; } .intro b { flex: none; padding: 0 30px 0 34px; font: 800 min(15vw, 72px)/1.1 var(--num); letter-spacing: -.02em; } .intro b:first-child { padding-left: 0; }
-.intro span { flex: none; width: var(--day); text-align: center; font: 700 26px/calc(var(--day) - 8px) var(--num); font-variant-numeric: tabular-nums; } .intro .onair { width: calc(var(--day) - 8px); margin: 0 4px; border-radius: 50%; background: var(--red); }
+/* the page after the cover: the days of the year in one column, then the words. It doesn't count for the colours of the cards */
+.leaf.intro > .strip { position: absolute; left: 0; right: 0; top: 0; max-height: none; align-items: center; padding-top: calc(26px + env(safe-area-inset-top)); } .intro b { padding: 34px 0 18px; font: 800 min(16.5vw, 72px)/1.1 var(--num); letter-spacing: -.02em; } .intro b:first-child { padding-top: 0; }
+.intro span { width: 52px; margin: 3px 0; text-align: center; font: 700 26px/52px var(--num); font-variant-numeric: tabular-nums; } .intro .onair { border-radius: 50%; background: var(--red); }
 .intro p { position: absolute; left: 26px; right: 26px; top: calc(50% - 47px); translate: 0 -50%; opacity: 0; font-size: min(8vw, 40px); line-height: 1.2; font-weight: 700; text-align: center; text-wrap: balance; }
 /* the songs of a card: five rows, then it scrolls */
 .leaf > div > .slab { position: relative; flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; margin: 16px -6px 0; padding: 2px 14px; border: 1px solid var(--edge); border-radius: 22px; background: var(--pane); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 -1px 0 rgba(255, 255, 255, .06), inset 0 0 16px rgba(255, 255, 255, .045); }
@@ -341,7 +341,7 @@ button, select { font: inherit; color: inherit; }
 .leaf .rows.sum { max-height: none; } .sum li { display: flex; align-items: center; justify-content: space-between; gap: 14px; font-size: 16px; } .sum em { font: 700 17px/1.2 var(--num); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .end { display: flex; gap: 10px; margin-top: 18px; } .end.whens { flex-wrap: wrap; margin-top: 10px; } .end .do { display: flex; align-items: center; gap: 9px; } .end .small { border-color: color-mix(in srgb, currentColor 34%, transparent); } .leaf:nth-child(3n + 2 of :not(.intro)) .do { background: var(--black); }
 .swipe { position: absolute; left: 50%; bottom: calc(100px + env(safe-area-inset-bottom)); width: 16px; height: 16px; border: solid currentColor; border-width: 0 3px 3px 0; transform: translateX(-50%) rotate(45deg); }
-.dotsv { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); display: grid; gap: 7px; color: var(--white); pointer-events: none; } .dotsv.ink { color: var(--black); } .dotsv.off { opacity: 0; } .dotsv i { width: 6px; height: 6px; border-radius: 3px; background: currentColor; opacity: .45; transition: height .2s; } .dotsv i.on { height: 20px; opacity: 1; }
+.dotsv { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); display: grid; gap: 7px; color: var(--white); pointer-events: none; } .dotsv.ink { color: var(--black); } .dotsv i { width: 6px; height: 6px; border-radius: 3px; background: currentColor; opacity: .45; transition: height .2s; } .dotsv i.on { height: 20px; opacity: 1; }
 .tale .tabs, .tale .np { background: rgba(18, 18, 20, .88); }
 
 /* settings */

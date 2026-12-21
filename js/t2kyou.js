@@ -254,9 +254,9 @@ window.T2kYou = (() => {
     // Only with Spotify too, instead of the two after them (flat): the covers become a wheel, that stops at the one that rose the most, the one that fell
     // the most and the highest new one, as far as you have those (wheel()).
     (f) => f.climber && (f.up.length || f.down.length || f.entered.length) > 0 && { wheel: true, top: f.climber },
-    (f) => f.climber && f.up.length > 0 && { spin: true, song: f.up[0], mine: "Jouw grootste klimmer", big: `+${num(f.step(f.up[0]))}` },
-    (f) => f.climber && f.down.length > 0 && { spin: true, song: f.down[0], mine: "Jouw grootste daler", big: `−${num(-f.step(f.down[0]))}` },
-    (f) => f.climber && f.entered.length > 0 && { spin: true, song: f.entered[0], mine: "Jouw hoogste nieuwkomer", big: `#${num(f.nl(f.entered[0]))}` },
+    (f) => f.climber && f.up.length > 0 && { spin: true, song: f.up[0], mine: "Jouw grootste klimmer", every: "Al jouw klimmers", list: f.up.map((s) => [s, signed(f.step(s))]), big: `+${num(f.step(f.up[0]))}` },
+    (f) => f.climber && f.down.length > 0 && { spin: true, song: f.down[0], mine: "Jouw grootste daler", every: "Al jouw dalers", list: f.down.map((s) => [s, signed(f.step(s))]), big: `−${num(-f.step(f.down[0]))}` },
+    (f) => f.climber && f.entered.length > 0 && { spin: true, song: f.entered[0], mine: "Jouw hoogste nieuwkomer", every: "Al jouw nieuwkomers", list: f.entered.map((s) => [s, `#${num(f.nl(s))}`]), big: `#${num(f.nl(f.entered[0]))}` },
     (f) => f.up.length > 0 && { flat: true, title: "In de lift", value: num(f.won), text: `plaatsen gewonnen door ${telt(f.up.length, "nummer", "nummers")}, dankzij jouw bijdrage. Het groepsgemiddelde is ${num(Math.round(f.meanWon))}.`,
       list: f.up.map((s) => [s, signed(f.step(s))]), song: f.up[0] },
     (f) => f.down.length > 0 && { flat: true, title: "Bergafwaarts", value: num(f.lost), text: `plaatsen verloren door ${telt(f.down.length, "nummer", "nummers")}, ondanks jouw bijdrage. Het groepsgemiddelde is ${num(Math.round(f.meanLost))}.`,
@@ -359,7 +359,7 @@ window.T2kYou = (() => {
   function walled(cards, tune) {
     const { wall } = cards[0], top = cards.find((c) => c.wheel)?.top;
     return `<div class="pair" style="--n:${cards.length}"><div class="stage walled"><div><div class="head"><p><span class="total">Ruim 6.000.000 stemmen</span><span class="yours">${wall.length === 1 ? "En eentje daarvan?<br>Die is" : `En ${num(wall.length)} daarvan?<br>Die zijn`} van jou!</span></p><p class="ask">Maar wie heeft<br>de lijst gehaald?</p><button type="button" class="share" data-share aria-label="Deel deze pagina als afbeelding" title="Deel als afbeelding" hidden>${SHARE}</button></div><div class="lower"><div class="wall"><i class="shine"></i></div><p class="which"></p></div></div>${top ? `<div class="disc"></div><div class="duel"><div><h3>Winnaars<br>en verliezers</h3><p><b>${esc(top.t)}</b> van ${esc(top.a)} is dit jaar de grootste klimmer, maar met welke van jouw stemmen is Nederland het eens?</p></div>
-      <div></div></div>` : ""}</div>
+      <div></div></div><div class="lists"></div>` : ""}</div>
       ${cards.map((c, i) => `<section class="leaf ${c.wall ? "mosaic" : c.sift ? "made" : c.wheel ? "wheel" : "spin"}" style="grid-row:${i + 1}">${tune(c.song)}</section>`).join("")}</div>`;
   }
   function covers() {                                           // -> [[address, song]], in any order; the same one until you start again
@@ -450,8 +450,8 @@ window.T2kYou = (() => {
     }
     stage.querySelector(".share").hidden = false;
   }
-  // Which of the covers made the list of that year: first light and dark jump around, faster and faster and then slower, then the votes
-  // that didn't make it go dark one by one, slower and slower.
+  // Which of the covers made the list of that year: light and dark jump around, faster and faster, and meanwhile the question comes up;
+  // then the votes that didn't make it go dark one by one, slower and slower.
   function answer({ made, fresh }) {                            // under the covers when it's done, until you look at one
     const p = made.length / fresh.length;
     return [`${num(made.length)} van de ${num(fresh.length)}`, p < .25 ? "De mainstream pakt jou mooi niet!" : p < .35 ? "Je hebt een duidelijk eigen smaak!" : p < .5 ? "Bijna de helft!" : p < .8 ? "Lekker bezig!" : "Dus jij bent die gemiddelde Nederlander ;)"];
@@ -459,7 +459,7 @@ window.T2kYou = (() => {
   let sifting = null;                                           // the one that's running
   const dim = (b, v) => { b.low = v; b.style.setProperty("--dark", v); };
   function sifted(stage, on = true) {                           // how it ends; on = false: all of them light again
-    stage.classList.toggle("asked", on); stage.classList.remove("wheeled", "spun"); stage.again = null;
+    stage.classList.toggle("asked", on); stage.classList.remove("seeking", "wheeled", "spun"); stage.again = null;
     const wall = stage.querySelector(".wall"), [b, span] = answer(told.f);
     wall.answer = on ? `<b class="told">${b}</b><span class="told">${span}</span>` : "";
     wall.classList.remove("busy"); wall.clear?.();
@@ -468,25 +468,29 @@ window.T2kYou = (() => {
   async function sift(leaf, stage) {
     const mine = (sifting = {}), wall = stage.querySelector(".wall"), over = () => sifting !== mine || !stage.isConnected;
     const pause = async (ms) => { for (let t = 0; t < ms / pace() && !over(); t += 30) await wait(30); };
-    stage.classList.add("asked"); stage.classList.remove("wheeled", "spun"); stage.again = null; wall.answer = ""; wall.clear?.();
+    stage.classList.remove("asked", "wheeled", "spun"); stage.classList.add("seeking"); stage.again = null; wall.answer = ""; wall.clear?.();
     await popUp(leaf.previousElementSibling);
     if (over()) return;
     if (leaf.matches(".calm") || matchMedia("(prefers-reduced-motion: reduce)").matches) return sifted(stage);
     const all = [...wall.querySelectorAll("button")], mix = (l) => l.map((b) => [Math.random(), b]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
-    const out = mix(all.filter((b) => !told.f.nl(song(b.dataset.vote))));
+    const out = mix(all.filter((b) => !told.f.nl(song(b.dataset.vote)))), gone = new Set();
+    const seek = (dark) => mix(all.filter((b) => !gone.has(b))).forEach((b, j, l) => { b.classList.toggle("hi", j < l.length * .2); dim(b, j < l.length * .5 ? 0 : dark); });
     wall.classList.add("busy");                                 // no looking at the covers now
-    await pause(1100);
-    const JUMPS = 24, FAST = 75;
-    for (let i = 0; i < JUMPS && !over(); i++) {                // starts slowly, races, and slows down again
-      const x = i / (JUMPS - 1);
-      mix(all).forEach((b, j) => { b.classList.toggle("hi", j < all.length * .2); dim(b, j < all.length * .5 ? 0 : .72); });
-      await pause(FAST + (x < .6 ? 420 * (1 - x / .6) ** 2 : 260 * ((x - .6) / .4) ** 2));
+    const FULL = 2600, ASK = 1300, READ = 4200;                 // ms: at full speed, the words come, and you've had the time to read them
+    for (let e = 0; e < READ && !over();) {
+      if (e >= ASK) stage.classList.add("asked");
+      seek(.72);
+      const ms = 75 + 420 * (1 - Math.min(1, e / FULL)) ** 2;
+      await pause(ms); e += ms;
     }
-    if (over()) return;
-    for (const b of all) { b.classList.remove("hi"); dim(b, 0); }
-    await pause(700);
-    const beat = Math.min(1, 15 / out.length);                  // many of them: a bit quicker
-    for (const [i, b] of out.entries()) { if (over()) return; dim(b, .8); await pause(beat * (220 + 380 * (i / out.length) ** 2)); }
+    // Now they fall out one by one, ever slower; the light goes on among the ones that are left, slower too.
+    const beat = Math.min(1, 15 / out.length), falls = out.map((_, i) => beat * (260 + 400 * (i / out.length) ** 2)), END = falls.reduce((n, ms) => n + ms, 0) + 900;
+    for (let e = 0, i = 0, drop = 300, next = 0; e < END && !over();) {
+      if (e >= next) { seek(.5); next = e + 90 + 330 * (e / END) ** 2; }
+      if (i < out.length && e >= drop) { const b = out[i]; gone.add(b); b.classList.remove("hi"); dim(b, .8); drop = e + falls[i++]; }
+      const ms = Math.max(30, Math.min(next, i < out.length ? drop : next) - e);
+      await pause(ms); e += ms;
+    }
     if (!over()) sifted(stage);
   }
   // The covers that made the list close up to a new wall, which drops and turns into a wheel of fortune with only its top on the page (.wheel). On the
@@ -537,17 +541,17 @@ window.T2kYou = (() => {
   function wheelAt(stage, d, page, t) {                         // page: which of the spins, -1 = the one before them; at time t
     const W = stage.clientWidth, H = stage.clientHeight, n = d.list.length, spin = page >= 0;
     const close = spin ? 1 : part(t, FORM, CLOSED), falls = spin ? 1 : part(t, DROP, SUNK), wins = spin ? soft(part(t, SPIN, WINS)) : 0, sheds = page > 0 ? 1 - soft(part(t, 0, 450)) : 0, light = Math.max(wins, sheds), star = d.wins[sheds ? page - 1 : page];
-    const { R, D, y } = ring(W, H, n), shape = (k) => `polygon(${piece(k, R, D, n).map(([u, v]) => `${(u * 100).toFixed(2)}% ${(v * 100).toFixed(2)}%`).join()})`, whole = shape(1);
+    const { R, D, y } = ring(W, H, n), B = D * 1.25, shape = (k) => `polygon(${piece(k, R, D, n).map(([u, v]) => `${(u * 100).toFixed(2)}% ${(v * 100).toFixed(2)}%`).join()})`, whole = shape(1);
     const x = part(t, 0, SPIN), a = .18, gone = x < a ? (x * x) / (2 * a) : a / 2 + ((1 - a) / 3) * (1 - ((1 - x) / (1 - a)) ** 3);      // speeds up for a moment, then ever slower
     const at = spin ? mid(d.stops[page], d.stops[page + 1], gone / (a / 2 + (1 - a) / 3)) : d.stops[0] - 1.4 * (1 - soft(falls));
     d.list.forEach((c, i) => {
       const from = spin ? at : d.stops[0], turned = (i / n) * 2 * Math.PI + from, angle = Math.atan2(Math.sin(turned), Math.cos(turned)) + at - from, lit = i === star ? light : 0;
       const late = (x, some) => soft(Math.max(0, Math.min(1, x * (1 + some) - some * (1 - c.gy / H)))), g = soft(close), k = spin ? 1 : late(falls, .35);      // the lowest covers go first
-      const far = R - D / 2 + .07 * D * lit, down = H * .3 * falls ** 2, size = mid(mid(c.s, c.gs, g), D, k) * (1 + .06 * lit);
+      const far = R - D / 2 + .1 * D * lit, down = H * .3 * falls ** 2, size = mid(mid(c.s, c.gs, g), D, k) * (1 + .22 * lit);
       const px = mid(mid(c.x, c.gx, g), W / 2 + far * Math.sin(angle), k), py = mid(mid(c.y, c.gy, g) + down, y - far * Math.cos(angle), k);
       c.el.classList.toggle("best", i === star);
-      c.el.style.cssText = py - size > H ? "visibility:hidden" : `width:${D}px;height:${D}px;transform:translate(${px - D / 2}px,${py - D / 2}px) rotate(${angle * k}rad) scale(${size / D});opacity:${i === star ? 1 : 1 - .62 * light}`;
-      const cut = k === 1 && !lit ? whole : k || lit ? shape(k * (1 - lit)) : "none";
+      c.el.style.cssText = py - size > H ? "visibility:hidden" : `width:${B}px;height:${B}px;transform:translate(${px - B / 2}px,${py - B / 2}px) rotate(${angle * k}rad) scale(${size / B});opacity:${i === star ? 1 : 1 - .62 * light}`;
+      const cut = k === 1 ? whole : k ? shape(k) : "none";
       if (c.cut !== cut) c.el.firstChild.style.clipPath = c.cut = cut;
     });
     const [asks, tells] = stage.querySelectorAll(".duel > div"), head = stage.querySelector(".head");
@@ -566,6 +570,11 @@ window.T2kYou = (() => {
     if (!stage.matches(".wheeled")) sifted(stage);
     let d = disc(stage), t = leaf.matches(".calm") || matchMedia("(prefers-reduced-motion: reduce)").matches ? end : 0, last = null;
     stage.classList.remove("asked"); stage.classList.add("wheeled"); stage.spin = page;
+    if (page >= 0) {
+      const lists = stage.querySelector(".lists");
+      lists.innerHTML = `<div class="slab"><ul class="rows" tabindex="0">${spins()[page].list.map(([s, v]) => `<li><span><b>${esc(s.t)}</b><small>${esc(s.a)}</small></span><em>${v}</em></li>`).join("")}</ul></div>`;
+      lists.style.top = `${stage.querySelector(".head").offsetTop + stage.querySelector(".head").offsetHeight + 10}px`; goesOn(lists.querySelector(".rows"));
+    }
     stage.again = () => { d = disc(stage); wheelAt(stage, d, page, t); };
     const step = (now) => {
       if (over()) return;
@@ -574,6 +583,46 @@ window.T2kYou = (() => {
       if (t < end) requestAnimationFrame(step);
     };
     wheelAt(stage, d, page, t); requestAnimationFrame(step);
+  }
+  // On a page where the wheel stopped, a swipe to the side brings all of them (climbers, or whatever it's about), and another one takes them
+  // away again. With a mouse: a click. No other tab from there.
+  function listed(stage, on) {
+    if (on === stage.matches(".listed")) return;
+    stage.classList.toggle("listed", on);
+    const c = spins()[stage.spin], says = stage.querySelector(".duel .mine");
+    if (c && says) says.textContent = on ? c.every : c.mine;
+  }
+  function sideways(box, stage) {
+    const lists = stage.querySelector(".lists"), here = () => box.querySelectorAll(".leaf")[told.at]?.matches(".spin");
+    let go = null, swiped = false;                              // the finger that's down: { x, y, t, dx: how far to the side }
+    if (!lists) return;
+    box.addEventListener("pointerdown", (e) => { swiped = false; go = null; if (!here() || e.pointerType === "mouse") return; e.stopPropagation(); if (stage.matches(".spun")) go = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, dx: 0 }; });
+    box.addEventListener("pointermove", (e) => {
+      if (!go || e.pointerId !== go.id) return;
+      const dx = e.clientX - go.x, dy = e.clientY - go.y;
+      if (!go.dx) {
+        if (Math.abs(dy) > 12 && Math.abs(dy) >= Math.abs(dx)) return (go = null);
+        if (Math.abs(dx) < 12 || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
+        swiped = true; lists.style.transition = "none";
+        if (!stage.matches(".listed")) stage.style.setProperty("--side", -Math.sign(dx));      // it comes from where your finger comes from
+      }
+      go.dx = dx;
+      const open = stage.matches(".listed"), W = stage.clientWidth, side = Number(getComputedStyle(stage).getPropertyValue("--side"));
+      lists.style.translate = `${open ? dx : side < 0 ? Math.min(0, dx - W) : Math.max(0, dx + W)}px`;
+    });
+    const end = (e) => {
+      if (!go || e.pointerId !== go.id) return;
+      const { dx, t } = go, open = stage.matches(".listed"), far = Math.abs(dx) > stage.clientWidth / 5 || (Math.abs(dx) > 24 && Math.abs(dx) / Math.max(1, e.timeStamp - t) > .4);
+      go = null;
+      if (!dx) return;
+      void lists.offsetWidth; lists.style.transition = "";
+      if (open && far) stage.style.setProperty("--side", Math.sign(dx));
+      lists.style.translate = "";
+      if (e.type === "pointerup" && far) listed(stage, !open);
+    };
+    for (const t of ["pointerup", "pointercancel"]) box.addEventListener(t, end);
+    stage.addEventListener("click", (e) => { if (!swiped && stage.matches(".spun") && !e.target.closest(".share, .rows")) listed(stage, !stage.matches(".listed")); });
+    box.addEventListener("keydown", (e) => { if (["ArrowLeft", "ArrowRight"].includes(e.key) && stage.matches(".spun")) listed(stage, !stage.matches(".listed")); });
   }
   // The dots are a quick scroller: drag along them (or tap one) and the page follows; nothing plays until you let go.
   let scrub = false;
@@ -607,10 +656,12 @@ window.T2kYou = (() => {
     const pair = T2kLink.linked() && told.cards[0]?.wall && told.cards[1]?.sift, list = told.cards.filter((c) => (pair ? !c.flat : c.wall || !staged(c))), acts = pair ? list.filter(staged) : [];
     const big = (t, unit) => `<h2 style="--len:${Math.max(String(t).replace(/&[^;]+;/g, "x").length, 3)}"><span class="fit">${t}</span>${unit ? ` <small>${unit}</small>` : ""}</h2>`;
     const cover = `<section class="leaf cover"><div><p>${who ? esc(hooks.lists().own.name) + (f.year === latest ? "" : ` · ${f.year}`) : "Wrapped"}</p>${big(who ? esc(who.name) : "Wie?")}${picker(who, "Wie ben je?")}
-      ${!who ? "" : skipped ? `<p class="say">Zo te zien heb je niet gestemd! Schande! Schande!</p>${other.length ? `<button type="button" class="do" data-wrapped="${go(other[0])}">Bekijk je wrapped van andere jaren</button>` : ""}` : on ? `<label class="switch"><span>Spotify speelt mee</span><input type="checkbox" role="switch" id="along"${sound() ? " checked" : ""}></label>` : `<button type="button" class="do" id="joinSp">Koppel Spotify</button><small class="hint">om je nummers onderweg te horen</small>`}</div>${list.length ? `<i class="swipe" aria-hidden="true"></i>` : ""}</section>`;
+      ${!who ? "" : on ? `<label class="switch"><span>Spotify speelt mee</span><input type="checkbox" role="switch" id="along"${sound() ? " checked" : ""}></label>` : `<button type="button" class="do" id="joinSp">Koppel Spotify</button><small class="hint">om je nummers onderweg te horen</small>`}</div>${who ? `<i class="swipe" aria-hidden="true"></i>` : ""}</section>`;
+    const years = `<div class="end whens">${other.map((y) => `<button type="button" class="small" data-wrapped="${go(y)}">${y}</button>`).join("")}</div>`;
+    const skip = `<section class="leaf skip"><div><h3>Maar jij hebt helaas niet gestemd...</h3><h3>Volgend jaar beter?</h3>${other.length ? `<p>Zie hier je Wrapped van andere jaren</p>${years}` : ""}</div></section>`;      // instead of all the cards
     const tune = (s) => s ? `<i class="tune" data-tune="${s.id}" hidden></i>` : "";      // the song that plays along; nothing to see
     const leaf = ({ title, value, unit, text, list, all, sum, art, song: s }) => `<section class="leaf"${s || art ? ` data-cover="${(s || art).id}"` : ""}><div><p class="name"><span>${title}</span>${sum ? "" : `<button type="button" class="share" data-share aria-label="Deel deze pagina als afbeelding" title="Deel als afbeelding">${SHARE}</button>`}</p>${big(value, unit)}${text ? `<p class="say">${text}</p>` : ""}${sum ? `<div class="slab"><ul class="rows sum" tabindex="0">${sum.map(([k, v]) => `<li><span>${k}</span><em>${v}</em></li>`).join("")}</ul></div><div class="end"><button type="button" class="do" data-share>${SHARE}Delen</button><button type="button" class="small" data-again>Opnieuw</button></div>${other.length ? `<div class="end whens">${other.map((y) => `<button type="button" class="small" data-wrapped="${go(y)}">Jouw ${y}</button>`).join("")}</div>` : ""}` : ""}${list ? `<div class="slab"><ul class="rows${all ? " all" : ""}"${all ? "" : ' tabindex="0"'}>${list.map(([x, r]) => `<li><button type="button" class="srow${x === s ? " on" : ""}" data-own="${x.id}"><span><b>${esc(x.t)}</b> <small>${esc(x.a)}</small></span><em>${r}</em></button></li>`).join("")}</ul></div>` : ""}</div>${tune(s)}</section>`;
-    $("#extra").innerHTML = `<div class="story${on ? " dressed" : ""}" id="leaves" tabindex="0" aria-label="Wrapped, veeg omhoog voor de volgende pagina">${cover}${list.length ? calendar(f.year) : ""}${pair ? walled(acts, tune) : ""}${list.slice(acts.length).map(leaf).join("")}</div>${list.length ? `<div class="dotsv" aria-hidden="true">${"<i></i>".repeat(list.length + 2)}</div>` : ""}${TRIAL && list.length ? `<label class="tempo"><output></output><input type="range" min="1" max="10" step="0.1" value="${tempo()}" aria-label="Snelheid van de animaties"></label><button type="button" class="reset replay" data-replay aria-label="Speel deze pagina opnieuw af" title="Speel deze pagina opnieuw af"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg></button><button type="button" class="reset" data-again aria-label="Terug naar het begin" title="Terug naar het begin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2.3 6.2M4 5.5V11h5.5"/></svg></button>` : ""}`;
+    $("#extra").innerHTML = `<div class="story${on ? " dressed" : ""}" id="leaves" tabindex="0" aria-label="Wrapped, veeg omhoog voor de volgende pagina">${cover}${who ? calendar(f.year) : ""}${skipped ? skip : ""}${pair ? walled(acts, tune) : ""}${list.slice(acts.length).map(leaf).join("")}</div>${who ? `<div class="dotsv" aria-hidden="true">${"<i></i>".repeat(2 + (skipped ? 1 : list.length))}</div>` : ""}${TRIAL && who ? `<label class="tempo"><output></output><input type="range" min="1" max="10" step="0.1" value="${tempo()}" aria-label="Snelheid van de animaties"></label><button type="button" class="reset replay" data-replay aria-label="Speel deze pagina opnieuw af" title="Speel deze pagina opnieuw af"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg></button><button type="button" class="reset" data-again aria-label="Terug naar het begin" title="Terug naar het begin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2.3 6.2M4 5.5V11h5.5"/></svg></button>` : ""}`;
     mark(); $(".tempo")?.addEventListener("pointerdown", (e) => e.stopPropagation());      // no swipe to another tab
     halt();
     seen?.disconnect();
@@ -628,7 +679,7 @@ window.T2kYou = (() => {
       const leaf = leaves[i], tune = leaf.querySelector("[data-tune]"), cal = leaf.matches(".intro");
       for (const l of leaves.slice(i, i + 3)) dress(l);         // this one and the two to come
       intro = null; if (cal) roll(leaf);
-      sifting = null;
+      sifting = null; if (stage) listed(stage, false);
       if (leaf.matches(".mosaic")) { sifted(stage, false); popUp(leaf); }
       else if (leaf.matches(".made")) { calm(i - 1); sift(leaf, stage); }
       else if (leaf.matches(".wheel, .spin")) { stage.nextElementSibling.classList.add("calm"); stage.classList.add("calm"); wheel(leaf, stage); }
@@ -653,6 +704,7 @@ window.T2kYou = (() => {
     leaves.forEach((l) => seen.observe(l));
     T2kLink.drawn();
     for (const by of [turnByTouch, turnByWheel, turnByKey]) by($("#leaves"));
+    if (stage) sideways($("#leaves"), stage);
     for (const r of document.querySelectorAll(".leaf .rows")) goesOn(r);
   }
 
@@ -702,14 +754,14 @@ window.T2kYou = (() => {
       const d = disc(leaf), win = d.wins[leaf.spin], n = d.list.length, { R: far, D, y } = ring(W, H, n), at = (i) => ((i - win) / n) * 2 * Math.PI, jump = text(".duel strong");
       leaf.again();                                             // disc() started it over
       for (const i of [...d.list.keys()].filter((i) => i !== win).concat(win)) {
-        const img = d.list[i].el.firstChild, out = i === win ? .07 * D : 0, size = i === win ? D * 1.06 : D, r = far - D / 2 + out;
+        const img = d.list[i].el.firstChild, out = i === win ? .1 * D : 0, size = i === win ? D * 1.22 : D, r = far - D / 2 + out;
         if (Math.cos(at(i)) < 0 || !img.src) continue;
         g.save(); g.translate(W / 2 + r * Math.sin(at(i)), y - r * Math.cos(at(i))); g.rotate(Math.atan2(Math.sin(at(i)), Math.cos(at(i)))); g.globalAlpha = i === win ? 1 : .38;
-        g.beginPath(); for (const [u, v] of piece(i === win ? 0 : 1, far, D, n)) g.lineTo((u - .5) * size, (v - .5) * size); g.clip();
+        g.beginPath(); for (const [u, v] of piece(1, far, D, n)) g.lineTo((u - .5) * size, (v - .5) * size); g.clip();
         g.drawImage(img, -size / 2, -size / 2, size, size); g.restore();
       }
       g.fillStyle = tones(g.createLinearGradient(0, H - 110, 0, H - 30), [[0, 0], [1, 1]], "10, 10, 11"); g.fillRect(0, H - 110, W, 110);
-      font(24, 700); put(text(".mine"), L, 54);
+      font(24, 700); put(spins()[leaf.spin].mine, L, 54);
       const big = font(120, 800) && Math.min(120, (120 * (R - L)) / wide(jump));
       font(big, 800); put(jump, L - 4, 80 + big * .8);
       font(30, 800); const name = wrap(text(".duel strong + b"), R - L).slice(0, 2); name.forEach((l, i) => put(clip(l, R - L), L, 124 + big * .8 + i * 34));

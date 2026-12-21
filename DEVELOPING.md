@@ -114,7 +114,7 @@ The redesign and its fixes are built next to the live app, not in it:
   Long lists go in groups of 50 with `content-visibility` on the group: per row it scrolled much slower.
 - **Broadcast hours** (`hours` in data/top2000.json, per edition): `last` = the last hour on air (Dutch time), `from` =
   the first position of each hour, one hour back each time. Read from the headings on nporadio2.nl/top2000 (2021-2026;
-  25 Dec 00:00 to 31 Dec 24:00, 168 hours each; NPO has none for 2020 and 2010). Every year again: they aren't in NPO's spreadsheet.
+  25 Dec 00:00 to 31 Dec 24:00, 168 hours each; NPO has none for 2020 and 2010). Every year again: they aren't in NPO's spreadsheet. Shown unless turned off in Settings (`t2k-broadcast`).
 - **Live button** (top2000.html) only shows during the broadcast. On localhost:8766 it's pretended to be 28 Dec 14:30;
   `?now=2026-12-30T08:15` = another moment, `?now=real` = the real time. Anywhere else it's always the real time.
 - **Two lists** (top2000.html): tabs at the bottom or swiping; `?list=own` is your own list, made by `Engine.t2k.own()` in
@@ -136,7 +136,7 @@ The redesign and its fixes are built next to the live app, not in it:
   address (js/engine.js hands it over). On DEV the Redirect URI is `http://127.0.0.1:8766/`: Spotify refuses "localhost".
   The play button in an opened song looks the song
   up (remembered in `t2k-spotify-tracks`) and plays it on the open Spotify app: needs Premium and two more scopes, which logins of before don't have
-  ("Connect again"). The setting "Play songs when I open them" (`t2k-play-open`, off by default) does the same for a song you tap. The song that's playing is a pill at the bottom with its position; its cover pauses and plays, its text = go there. Test only with a mocked fetch.
+  ("Connect again"). The button beside the search, "Play songs when I tap them" (`t2k-play-open`, off by default), does the same for a song you tap; while it's on the lists have no play buttons. The song that's playing is a pill at the bottom with its position; its cover pauses and plays, its text = go there. Test only with a mocked fetch.
 - **Release**: merge `dev` into `main`, run the smoke test, then step 4 above.
 
 ### Conventions on the pages

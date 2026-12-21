@@ -345,8 +345,8 @@
   // ---------------------------------------------------------------- broadcast hours
   // T.hours[year] = { last: "2026-12-31T23", from: [1, 10, …] }: the last hour on air (Dutch time) and the first
   // position of every hour, going back one hour each time. #1 is played last.
-  const HOURS = "t2k-hours";
-  let timed = localStorage.getItem(HOURS) === "1";
+  const HOURS = "t2k-broadcast";                              // ("t2k-hours" was the old button: on for everyone again)
+  let timed = localStorage.getItem(HOURS) !== "0";              // on unless you turned it off (Settings)
   function hoursOf(y) {
     const h = T.hours[y];
     if (!h) return null;
@@ -357,12 +357,10 @@
         day: new Date(t).toLocaleDateString("en-GB", { timeZone: "Europe/Amsterdam", weekday: "long", day: "numeric", month: "long" }) };
     });
   }
-  $("#hours").addEventListener("click", () => {
-    const known = Object.keys(T.hours).sort();
-    if (!hoursOf(year)) return say("No broadcast hours", known.length ? `They're only known from ${known[0]} on.` : `${esc(T.name)} isn't on the radio.`);
-    timed = !timed;
+  $("#hours").addEventListener("change", (e) => {
+    timed = e.target.checked;
     localStorage.setItem(HOURS, timed ? "1" : "0");
-    inPlace(draw, timed ? 62 : 14);
+    if (hoursOf(year) && !artist) inPlace(draw, timed ? 62 : 14); else draw();
   });
 
   // ---------------------------------------------------------------- live: the hour that's on air now
@@ -425,9 +423,7 @@
     // In groups of 50: the browser skips whole groups that are off screen (glass.css). Per row that was 4 times slower.
     let html = "";
     const blocks = !a && timed && hoursOf(year);
-    $("#hours").hidden = Boolean(a);
-    $("#hours").setAttribute("aria-pressed", Boolean(blocks));
-    $("#hours").classList.toggle("none", !hoursOf(year));
+    $("#hours").checked = timed;
     document.body.classList.toggle("timed", Boolean(blocks));
     if (blocks) {
       for (const h of blocks) {

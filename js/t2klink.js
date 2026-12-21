@@ -350,7 +350,7 @@ window.T2kLink = (() => {
     if (ahead === on || Date.now() > until) ahead = null;
     T2kYou.playing(linked() ? ahead ?? on : null);
     $("#gear").classList.toggle("warn", Boolean(now.err));
-    if ($("#settings").open) drawSpotify();
+    if ($("#settings").open) drawSpotify(); else tapPlays();
     b.hidden = !tr || !linked();
     if (b.hidden) return;
     const lists = hooks.lists(), here = hooks.kind(), year = hooks.year();
@@ -371,13 +371,19 @@ window.T2kLink = (() => {
     to.title = `${tr.t} · ${tr.as.join(", ")}`;
   }
   function beat() { clearInterval(now.timer); now.timer = linked() ? setInterval(poll, 10000) : 0; poll(); }
+  // The button beside the search: "Play songs when I tap them". On: the lists have no play buttons (glass.css).
+  function tapPlays() {
+    const b = $("#tapPlay"), can = linked() && now.guest !== false, on = can && read(AUTO) === true;
+    b.hidden = !can; b.setAttribute("aria-pressed", on);
+    document.body.classList.toggle("tapplays", on);
+  }
   function drawSpotify() {
     const on = linked(), tr = now.track;
     const html = on
       ? now.guest === false ? `<p><b>Not on the list.</b></p>` : `<p><b>Connected.</b> ${now.guest && shared() ? "You're on the list. " : ""}${tr ? `${tr.playing ? "Playing now" : "Paused"}: ${esc(tr.t)} · ${esc(tr.as.join(", "))}` : "Nothing is playing now."}</p>`
       : `<p>See where the song you're listening to stands. Spotify only lets in people who are on the list of this page. You'll see right away if you are.</p>`;
     if ($("#spText").dataset.html !== html) { $("#spText").innerHTML = html; $("#spText").dataset.html = html; }
-    $("#spAuto").hidden = !on || now.guest === false; $("#autoplay").checked = read(AUTO) === true;
+    tapPlays();
     $("#spOff").hidden = !on; $("#spOn").hidden = on && !now.again;
     $("#spOn").textContent = on ? "Connect again" : "Connect Spotify";
     if (now.err || on) $("#spMsg").textContent = now.err || (now.again ? "Playing songs needs one more permission from Spotify. Connect again to allow it." : "");
@@ -424,7 +430,10 @@ window.T2kLink = (() => {
     $("#spOn").addEventListener("click", async () => { now.err = ""; try { await login((linked() && sp.get().clientId) || CLIENT); } catch (err) { $("#spMsg").textContent = err.message; } });
     // The same switch is in the settings of share/ (share/share.js), which sends you here while this says "new".
     $("#look").addEventListener("change", () => { localStorage.removeItem("friends2000-look"); location.href = "share/"; });
-    $("#autoplay").addEventListener("change", (e) => { write(AUTO, e.target.checked); told.clear(); });
+    $("#tapPlay").addEventListener("click", () => {
+      write(AUTO, read(AUTO) !== true); told.clear(); tapPlays();
+      hooks.say(read(AUTO) ? "Tap to play" : "Tap to play off", read(AUTO) ? "A song you open plays on Spotify, in place of what's playing." : "Songs play with their play button again.");
+    });
     $("#spOff").addEventListener("click", () => {
       write(SP_STORE, null); write(SP_VERIFIER, null);
       now.track = null; now.hit = {}; now.err = ""; now.guest = null; now.again = false; now.wait = 0;
@@ -440,6 +449,7 @@ window.T2kLink = (() => {
   async function start(h) {
     hooks = h;
     wire();
+    tapPlays();
     await finish();
     beat();
   }

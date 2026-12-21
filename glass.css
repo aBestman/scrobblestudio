@@ -93,7 +93,8 @@ button, select { font: inherit; color: inherit; }
 
 /* the badges as a filter: all of them, unfolding under the search box; lines() in js/t2kyou.js decides which share a line */
 #sort { position: relative; } #sort[aria-expanded="true"] { background: rgba(255, 255, 255, .2); } #sort.lit::after { content: ""; position: absolute; right: 2px; top: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 2px var(--black); }
-.own #hours { display: none; } .own .search { flex-basis: calc(100% - 54px); max-width: calc(100% - 54px); }      /* your own list isn't on the radio */
+.bar:has(#tapPlay[hidden]) .search { flex-basis: calc(100% - 54px); max-width: calc(100% - 54px); }      /* not linked to Spotify: one button beside it */
+.tapplays .song .play { display: none; }      /* songs play when you open them (js/t2klink.js) */
 .badges { flex: 0 0 100%; min-width: 0; display: grid; gap: 5px; overflow: hidden; }
 .lines { display: grid; gap: 5px; overflow: hidden; } .lines > div { display: flex; gap: 5px; min-width: 0; } .lines button { flex: none; justify-content: center; white-space: nowrap; } .lines > div:not(.loose) button { flex-grow: 1; }
 .badge { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 36px; padding: 0 9px; border: 1px solid var(--edge); border-radius: 18px; background: rgba(255, 255, 255, .07); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22); font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; font-variant-numeric: tabular-nums; }

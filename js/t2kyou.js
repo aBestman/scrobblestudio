@@ -236,13 +236,13 @@ window.T2kYou = (() => {
   // list: [song, what's on the right]; it scrolls after five rows, unless all = true. song: what plays at this card.
   // Which votes count: all years in Votes, Go Your Own Way (the big number: this year), Loyalty and the classic; everywhere else
   // only those of this year. Musical Match and A matter of taste: only those who voted this year. "This year" is the one Story is about.
-  // fresh(list): the first song of it that no earlier card plays (or just the first); fresh(list, true): any of those, by chance.
+  // fresh(list): the first song of it that no card before it plays (or just the first; the first card picks last); fresh(list, true): any of those, by chance.
   const diff = (a, b) => `${Math.abs(a - b)}% ${a > b ? "higher" : "lower"} than`;
   const at = (f) => (s) => [s, f.nl(s) ? `#${fmt(f.nl(s))}` : "–"];
   const ranked = (f, list) => [...list].sort((a, b) => f.rank(a) - f.rank(b));          // by place in the Top 2000, the others last
   const STORY = [
     (f, fresh) => ({ title: "Votes", value: fmt(f.votes), unit: `in ${many(f.years.length, "year")}`, text: `For ${many(f.mine.length, "song")}. ${f.first.length === 1 ? "Your number one:" : `${f.first.length} of them have equal votes:`}`,
-      list: f.first.map(at(f)), song: fresh(f.first) }),
+      list: f.first.map(at(f)), song: fresh(f.first, true) }),      // picked last (pages()): one of these no other card plays
     (f, fresh) => {
       if (!f.fresh.length) return null;
       const a = Math.round((f.made.length / f.fresh.length) * 100), b = Math.round(f.groupMade * 100);
@@ -259,7 +259,7 @@ window.T2kYou = (() => {
     (f) => {
       if (!f.age) return null;
       const d = f.fav[0], far = (s) => Math.abs(s.y - f.age);
-      return { title: "Musical Age", value: String(new Date().getFullYear() - f.age), text: `Average vote age. The ${String(d).slice(2)}'s are your favorite with ${many(f.fav[1], "vote")}.`,
+      return { title: "Musical Age", value: String(new Date().getFullYear() - f.age), text: `Average vote age. The '${String(d).slice(2)}s are your favorite with ${many(f.fav[1], "vote")}.`,
         list: f.dated.filter((s) => Math.floor(s.y / 10) * 10 === d).sort((a, b) => a.y - b.y || f.rank(a) - f.rank(b)).map((s) => [s, s.y]), song: [...f.dated].sort((a, b) => far(a) - far(b) || f.rank(a) - f.rank(b))[0] };
     },
     (f, fresh) => f.loyal.length > 0 && { title: "Loyalty", value: fmt(f.loyal.length), text: `${f.loyal.length === 1 ? "Song" : "Songs"} you never skip voting for!`, list: ranked(f, f.loyal).map(at(f)), song: fresh(f.loyal, true) },
@@ -279,7 +279,9 @@ window.T2kYou = (() => {
   function pages(f) {
     const played = new Set();
     const fresh = (list, any) => { const l = list.filter((s) => !played.has(s.id)), from = l.length ? l : list; return from[any ? Math.floor(Math.random() * from.length) : 0] || null; };
-    return STORY.map((p) => { const c = p(f, fresh); if (c?.song) played.add(c.song.id); return c; }).filter(Boolean);
+    const cards = STORY.map((p, i) => { if (!i) return null; const c = p(f, fresh); for (const s of [c?.song, c?.art]) if (s) played.add(s.id); return c; });
+    cards[0] = STORY[0](f, fresh);                              // the first card picks last: by chance, a song of your most votes that's nowhere else
+    return cards.filter(Boolean);
   }
   const SHARE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8M5 12.5v7h14v-7"/></svg>`;
   const playsAlong = () => document.body.classList.toggle("auto", T2kEmbed.on || (T2kLink.linked() && sound()));      // no player or play buttons then (glass.css)

@@ -379,7 +379,8 @@ window.T2kYou = (() => {
     const pick = (b) => {
       if (b === on) return;
       on?.classList.remove("at"); on = b; on?.classList.add("at");
-      which.innerHTML = b ? `<b>${esc(song(b.dataset.own).t)}</b> - ${esc(song(b.dataset.own).a)}` : "";
+      which.innerHTML = b ? `<b>${esc(song(b.dataset.own).t)}</b><span>${esc(song(b.dataset.own).a)}</span>` : "";
+      for (const el of which.children) { const k = el.clientWidth / el.scrollWidth; if (k < 1) el.style.fontSize = `${Math.max(.6, k * .99) * parseFloat(getComputedStyle(el).fontSize)}px`; }      // a long one gets smaller
     };
     const under = (e) => document.elementFromPoint(e.clientX, e.clientY)?.closest(".wall button");
     wall.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") return; was = on; go = { x: e.clientX, y: e.clientY, t: e.timeStamp, looks: null }; pick(e.target.closest("button") || on); });
@@ -412,9 +413,10 @@ window.T2kYou = (() => {
       img.crossOrigin = "anonymous"; img.alt = `${s.t} - ${s.a}`; img.src = url;      // crossOrigin: so that it may go in the image you share
       try { await img.decode(); return [img, s]; } catch { return null; }
     }))).filter(Boolean);
-    if (!imgs.length || !leaf.isConnected) return;
+    if (!imgs.length) { delete leaf.dataset.up; told.covers = null; return; }      // Spotify gave nothing: again the next time you come here
+    if (!leaf.isConnected) return;
     const css = getComputedStyle(leaf), size = () => {
-      const room = leaf.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom) - head.offsetHeight - 18 - 38, t = tiled(imgs.length, leaf.firstChild.clientWidth, room, 4);
+      const room = leaf.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom) - head.offsetHeight - 18 - leaf.querySelector(".which").offsetHeight, t = tiled(imgs.length, leaf.firstChild.clientWidth, room, 4);
       wall.style.setProperty("--size", `${Math.floor(t.size * 10) / 10}px`); wall.style.width = `${t.cols * (Math.floor(t.size * 10) / 10 + 4)}px`;
     };
     const was = head.getBoundingClientRect().top;

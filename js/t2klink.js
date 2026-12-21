@@ -216,11 +216,14 @@ window.T2kLink = (() => {
   // Playing a song: on the Spotify app that's active, or else one that's open on this kind of device. Nothing open: a link.
   // The lists have no Spotify links, so it's looked up the first time (remembered on this device).
   const FOUND = "t2k-spotify-tracks", ODD = /\b(live|karaoke|remix|tribute|acoustic|instrumental|demo|cover|sped up|slowed)\b/i;
+  let rest = 0;                                                 // until when Spotify wants no questions
   async function ask(path, opts = {}, retry = true) {
+    if (Date.now() < rest) throw new Error("busy");             // it asked us to wait
     const key = await access();
     if (!key) throw new Error("off");
     const r = await fetch("https://api.spotify.com/v1/" + path, { ...opts, headers: { Authorization: "Bearer " + key } });
     if (r.ok) return r.status === 204 ? null : r.json().catch(() => null);
+    if (r.status === 429) rest = Date.now() + 1000 * (parseInt(r.headers.get("Retry-After") || "20", 10) || 20);
     const e = (await r.json().catch(() => ({}))).error || {}, text = `${e.reason || ""} ${e.message || ""}`;
     if (/scope|permissions missing/i.test(text)) throw new Error("again");
     if (r.status === 401 && retry) { sp.set({ ...sp.get(), until: 1 }); return ask(path, opts, false); }
@@ -234,15 +237,27 @@ window.T2kLink = (() => {
     if (!looking.has(k)) looking.set(k, search(s, k).finally(() => looking.delete(k)));
     return looking.get(k);
   }
-  // The cover of the album, for Wrapped; null when there's none to be had. Asked once per song, again if it failed; never stored.
+  // The cover of the album, for Wrapped; null when there's none to be had. Its address is remembered on this device, not the picture.
+  // First by the public link of a song (oembed), which isn't counted like the questions of ask().
   function sleeve(s) {
     const k = songKey(s);
     if (!linked()) return Promise.resolve(null);
     if (!sleeves.has(k)) sleeves.set(k, (async () => {
       const uri = await look(s);
-      return uri && (covers.get(uri) || (await ask("tracks/" + uri.split(":").pop()))?.album?.images?.[0]?.url || null);
+      if (!uri) return null;
+      const known = covers.get(uri) || read(COVERS)?.[uri];
+      return known || art(uri, (await publicArt(uri)) || (await ask("tracks/" + uri.split(":").pop()))?.album?.images?.[0]?.url || null);
     })().catch(() => { sleeves.delete(k); return null; }));
     return sleeves.get(k);
+  }
+  const COVERS = "t2k-spotify-covers";
+  function art(uri, url) { if (url) { covers.set(uri, url); write(COVERS, { ...read(COVERS), [uri]: url }); } return url; }
+  async function publicArt(uri) {
+    try {
+      const r = await fetch("https://open.spotify.com/oembed?url=" + encodeURIComponent(`https://open.spotify.com/track/${uri.split(":").pop()}`));
+      const url = r.ok && (await r.json()).thumbnail_url;
+      return url && /ab67616d00001e02/.test(url) ? url.replace("ab67616d00001e02", "ab67616d0000b273") : null;      // 640 px instead of 300
+    } catch { return null; }
   }
   async function search(s, k) {
     const all = read(FOUND) || {};
@@ -264,7 +279,7 @@ window.T2kLink = (() => {
   }
   function keep(k, hit) {                                       // a song found: kept on this device, its cover for now
     write(FOUND, { ...read(FOUND), [k]: hit.uri });
-    if (hit.album?.images?.[0]) covers.set(hit.uri, hit.album.images[0].url);
+    if (hit.album?.images?.[0]) art(hit.uri, hit.album.images[0].url);
     return hit.uri;
   }
   // The setting "Play songs when I tap them" (off unless you turn it on): only for a song you tap in the list yourself. A

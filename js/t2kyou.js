@@ -292,12 +292,16 @@ window.T2kYou = (() => {
   const playsAlong = () => document.body.classList.toggle("auto", T2kEmbed.on || (T2kLink.linked() && sound()));      // no player or play buttons then (glass.css)
   // Spotify plays this song of your own list, or nothing of it (null): the card of that song says so (js/t2klink.js).
   function playing(id) { for (const t of document.querySelectorAll("#extra .tune")) t.classList.toggle("playing", id != null && t.dataset.tune === String(id)); }
-  const sound = () => localStorage.getItem(SOUND) !== "0";
+  const sound = () => (localStorage.getItem(SOUND) ?? (TRIAL ? "0" : "1")) !== "0";      // on, unless you turned it off; while we're building: off
   // The page after the cover: the days of the year in one column, with the names of the months in between, roll by slower and
   // slower until the week of the Top 2000; then the words below it, and it goes on to the first card by itself. It stands
   // still in a background tab. Its song is OPEN, for everyone.
   const OPEN = { a: "The Pogues & Kirsty MacColl", t: "Fairytale Of New York" };
   const ROLL = 5000, WORDS = 5400, NAME = 6900, FADE = 900, END = 10000;      // ms: until that week, the words, the name below them, how long those fade in, on to the first card
+  // How fast the animations of Wrapped go: 1 (very slow) to 10 (very fast), 5 = as they were made. While we're building there's
+  // a slider for it at the top; what's chosen in the end goes in LOCKED.
+  const TEMPO = "t2k-tempo", LOCKED = 5, tempo = () => (TRIAL && Number(localStorage.getItem(TEMPO))) || LOCKED, pace = () => 2 ** ((tempo() - 5) / 2);
+  const mark = () => { $("#extra").style.setProperty("--pace", pace()); const o = $(".tempo output"); if (o) o.textContent = tempo().toLocaleString("nl-NL"); };
   let intro = null;                                             // the one that's running
   function opening() {                                          // its song, as one of the own list if it's there
     const { own, t2k } = hooks.lists(), top = t2k.songs.find((s) => s?.t.toLowerCase() === OPEN.t.toLowerCase()), mine = top && own?.songs.find((s) => s.real?.id === top.id);
@@ -305,12 +309,25 @@ window.T2kYou = (() => {
   }
   const calendar = (year) => `<section class="leaf intro"><div class="strip" aria-hidden="true">${Array.from({ length: 12 }, (_, m) => `<b>${new Date(year, m, 1).toLocaleDateString("nl-NL", { month: "long" })}</b>${
     Array.from({ length: new Date(year, m + 1, 0).getDate() }, (_, d) => `<span${m === 11 && d > 23 ? ` class="onair"` : ""}>${d + 1}</span>`).join("")}`).join("")}</div><p><span>... het is weer bijna tijd ...</span><strong>de Top2000</strong></p></section>`;
-  function place(el, t) {                                       // the calendar as it is after t ms
-    const days = el.firstChild, words = el.lastChild, week = days.querySelectorAll(".onair"), part = (from, ms) => Math.max(0, Math.min(1, (t - from) / ms));
-    const from = week[0].offsetTop, tall = week[6].offsetTop + week[6].offsetHeight - from, gap = 36;
-    const top = Math.max(16, (el.clientHeight - 94 - tall - gap - words.offsetHeight) / 2);      // the week and the words: together in the middle, above the tabs
-    days.style.transform = `translateY(${(top - from) * (1 - (1 - part(0, ROLL)) ** 4)}px)`;
-    words.style.top = `${top + tall + gap}px`;
+  // The calendar as it is after t ms: the days lie around a wheel that you see from the side it turns to. Its middle is the
+  // middle of the red week; nothing comes after that, so there's room for the words below it.
+  function place(el, t) {
+    const days = el.firstChild, words = el.lastChild, H = el.clientHeight, part = (from, ms) => Math.max(0, Math.min(1, (t - from) / ms));
+    if (el.wheel?.H !== H || el.wheel.W !== el.clientWidth) {   // where everything lies, measured once
+      const week = days.querySelectorAll(".onair"), from = week[0].offsetTop, tall = week[6].offsetTop + week[6].offsetHeight - from, gap = 36;
+      const top = Math.max(16, (H - 94 - tall - gap - words.offsetHeight) / 2);      // the week and the words: together in the middle, above the tabs
+      const all = [...days.children].map((d) => ({ d, at: d.offsetTop + d.offsetHeight / 2 }));
+      el.wheel = { H, W: el.clientWidth, all, mid: top + tall / 2, R: Math.max(tall * .72, top + tall / 2 - 8), start: all[0].at, end: from + tall / 2 };
+      words.style.top = `${top + tall + gap - 6}px`;
+    }
+    const { all, mid, R, start, end } = el.wheel, u = 1 - part(0, ROLL), now = end - (end - start) * u ** 4, speed = ((end - start) * 4 * u ** 3) / ROLL * pace();      // px per ms
+    const smear = Math.min(30, speed * 7), shade = smear < 1 ? "none" : [1, 2, 3, 4, 5, 6].map((n) => n / 6).flatMap((k) => [-1, 1].map((w) => `0 ${(w * k * smear).toFixed(1)}px rgba(255, 255, 255, ${(.36 - k * .28).toFixed(2)})`)).join(", "), ink = `rgba(255, 255, 255, ${(1 - smear / 42).toFixed(2)})`;      // fast: it blurs into streaks
+    for (const { d, at } of all) {
+      const a = (at - now) / R, on = Math.abs(a) < 1.5, c = Math.cos(a);
+      if (!on) { if (d.style.visibility) d.style.visibility = ""; continue; }
+      d.style.visibility = "visible"; d.style.opacity = Math.min(1, c * 1.25).toFixed(3); d.style.textShadow = shade; d.style.color = ink;
+      d.style.transform = `translateY(${(mid + R * Math.sin(a) - at).toFixed(2)}px) scale(${(.72 + .28 * c).toFixed(3)}, ${(c * (.72 + .28 * c) * (1 + smear / 60)).toFixed(3)})`;
+    }
     words.firstChild.style.opacity = part(WORDS, FADE);
     words.lastChild.style.opacity = part(NAME, FADE);
   }
@@ -320,7 +337,7 @@ window.T2kYou = (() => {
     let t = matchMedia("(prefers-reduced-motion: reduce)").matches ? ROLL : 0, last = null;
     const step = (now) => {
       if (intro !== mine || !el.isConnected) return;
-      t += Math.min(50, now - (last ?? now)); last = now;       // a hitch doesn't make it jump
+      t += Math.min(50, now - (last ?? now)) * pace(); last = now;       // a hitch doesn't make it jump
       place(el, t);
       if (t < END) return void requestAnimationFrame(step);
       intro = null;
@@ -331,7 +348,7 @@ window.T2kYou = (() => {
   // The first card with Spotify linked: two lines, then the covers of all your votes of this year pop up one by one (each album once).
   // They're looked up while the calendar rolls.
   function walled({ wall, song: s }, tune) {
-    return `<section class="leaf walled"><div><div class="head"><p><span class="total">Ruim 6.000.000 stemmen</span><span class="yours">${wall.length === 1 ? "Deze ene was" : `Deze ${num(wall.length)} waren`} van jou</span></p><button type="button" class="share" data-share aria-label="Deel deze pagina als afbeelding" title="Deel als afbeelding" hidden>${SHARE}</button></div><div class="wall"></div></div>${tune(s)}</section>`;
+    return `<section class="leaf walled"><div><div class="head"><p><span class="total">Ruim 6.000.000 stemmen</span><span class="yours">${wall.length === 1 ? "Deze ene was" : `Deze ${num(wall.length)} waren`} van jou</span></p><button type="button" class="share" data-share aria-label="Deel deze pagina als afbeelding" title="Deel als afbeelding" hidden>${SHARE}</button></div><div class="wall"></div><p class="which"></p></div>${tune(s)}</section>`;
   }
   function covers() {                                           // -> [[address, song]], by place in the Top 2000
     return (told.covers ||= (async () => {
@@ -350,11 +367,37 @@ window.T2kYou = (() => {
     for (let cols = 1; cols <= n; cols++) { const rows = Math.ceil(n / cols), size = Math.min((w - (cols - 1) * gap) / cols, (h - (rows - 1) * gap) / rows); if (size > best.size) best = { cols, size }; }
     return best;
   }
+  // Going over the covers with the mouse or your finger: that song below them. A quick swipe up or down still turns the page; one that
+  // starts sideways, or after a moment of rest, looks at the covers. A tap shows the song too, a second one goes there.
+  function browse(wall, which) {
+    let on = null, was = null, go = null;                       // the cover you're at, the one when your finger came down, that finger: { x, y, t, looks }
+    const pick = (b) => {
+      if (b === on) return;
+      on?.classList.remove("at"); on = b; on?.classList.add("at");
+      which.innerHTML = b ? `<b>${esc(song(b.dataset.own).t)}</b> - ${esc(song(b.dataset.own).a)}` : "";
+    };
+    const under = (e) => document.elementFromPoint(e.clientX, e.clientY)?.closest(".wall button");
+    wall.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") return; was = on; go = { x: e.clientX, y: e.clientY, t: e.timeStamp, looks: null }; pick(e.target.closest("button") || on); });
+    wall.addEventListener("pointermove", (e) => {
+      if (e.pointerType === "mouse") return pick(under(e) || on);
+      if (!go) return;
+      const dx = Math.abs(e.clientX - go.x), dy = Math.abs(e.clientY - go.y);
+      if (go.looks === null && Math.max(dx, dy) > 6) go.looks = dx > dy || e.timeStamp - go.t > 180;
+      if (go.looks) { e.stopPropagation(); pick(under(e) || on); }      // no other tab
+    });
+    wall.addEventListener("touchmove", (e) => { if (go?.looks) e.stopPropagation(); }, { passive: true });      // no other page
+    wall.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") pick(null); });
+    wall.addEventListener("focusin", (e) => { if (e.target.matches(":focus-visible")) pick(e.target); });
+    wall.addEventListener("click", (e) => {
+      if (go && (go.looks || was !== e.target.closest("button"))) e.stopPropagation();
+      go = null;
+    });
+  }
   async function popUp(leaf) {
     if (leaf.dataset.up) return;
     leaf.dataset.up = "1";
     const head = leaf.querySelector(".head"), wall = leaf.querySelector(".wall"), [total, yours] = leaf.querySelectorAll(".head span");
-    const art = covers(), calm = () => leaf.matches(".calm"), pause = async (ms) => { for (let t = 0; t < ms && !calm(); t += 50) await wait(50); };      // calm: seen before, also if you left halfway
+    const art = covers(), calm = () => leaf.matches(".calm"), pause = async (ms) => { for (let t = 0; t < ms / pace() && !calm(); t += 50) await wait(50); };      // calm: seen before, also if you left halfway
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) leaf.classList.add("calm");
     await pause(350);
     total.classList.add("on"); await pause(1500);
@@ -366,17 +409,18 @@ window.T2kYou = (() => {
     }))).filter(Boolean);
     if (!imgs.length || !leaf.isConnected) return;
     const css = getComputedStyle(leaf), size = () => {
-      const room = leaf.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom) - head.offsetHeight - 18, t = tiled(imgs.length, leaf.firstChild.clientWidth, room, 4);
+      const room = leaf.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom) - head.offsetHeight - 18 - 38, t = tiled(imgs.length, leaf.firstChild.clientWidth, room, 4);
       wall.style.setProperty("--size", `${Math.floor(t.size * 10) / 10}px`); wall.style.width = `${t.cols * (Math.floor(t.size * 10) / 10 + 4)}px`;
     };
     const was = head.getBoundingClientRect().top;
     wall.append(...imgs.map(([img, s]) => { const b = document.createElement("button"); b.type = "button"; b.dataset.own = s.id; b.append(img); return b; }));
     size(); new ResizeObserver(() => leaf.isConnected && size()).observe(leaf);
-    if (!calm()) head.animate({ translate: [`0 ${was - head.getBoundingClientRect().top}px`, "0 0"] }, { duration: 600, easing: "cubic-bezier(.3, .7, .2, 1)" });      // from the middle to above the covers
+    if (!calm()) head.animate({ translate: [`0 ${was - head.getBoundingClientRect().top}px`, "0 0"] }, { duration: 600 / pace(), easing: "cubic-bezier(.3, .7, .2, 1)" });      // from the middle to above the covers
+    browse(wall, leaf.querySelector(".which"));
     const order = [...wall.children].sort(() => Math.random() - .5);
     for (const [i, b] of order.entries()) {
       b.style.setProperty("--turn", `${Math.round(Math.random() * 50 - 25)}deg`);
-      b.style.animationDelay = `${450 + i * Math.min(90, 3200 / order.length)}ms`;
+      b.style.animationDelay = `${(450 + i * Math.min(90, 3200 / order.length)) / pace()}ms`;
     }
     leaf.querySelector(".share").hidden = false;
   }
@@ -416,7 +460,8 @@ window.T2kYou = (() => {
       ${!who ? "" : skipped ? `<p class="say">Zo te zien heb je niet gestemd! Schande! Schande!</p>${other.length ? `<button type="button" class="do" data-wrapped="${go(other[0])}">Bekijk je wrapped van andere jaren</button>` : ""}` : on ? `<label class="switch"><span>Spotify speelt mee</span><input type="checkbox" role="switch" id="along"${sound() ? " checked" : ""}></label>` : `<button type="button" class="do" id="joinSp">Koppel Spotify</button><small class="hint">om je nummers onderweg te horen</small>`}</div>${list.length ? `<i class="swipe" aria-hidden="true"></i>` : ""}</section>`;
     const tune = (s) => s ? `<aside class="tune" data-tune="${s.id}"><button type="button" class="play" data-play aria-label="Speel ${esc(s.t)} op Spotify"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="toplay" d="M5 3v10l8-5z"/><path class="topause" d="M4 3h3v10H4zM9 3h3v10H9z"/></svg></button><button type="button" class="srow" data-own="${s.id}"><span>${T2kLink.linked() && !T2kEmbed.on ? `<small class="nowp">Speelt nu</small>` : ""}<b>${esc(s.t)}</b><small>${esc(s.a)}</small></span></button></aside>` : "";
     const leaf = ({ title, value, unit, text, list, all, sum, art, song: s }) => `<section class="leaf"${s || art ? ` data-cover="${(s || art).id}"` : ""}><div><p class="name"><span>${title}</span>${sum ? "" : `<button type="button" class="share" data-share aria-label="Deel deze pagina als afbeelding" title="Deel als afbeelding">${SHARE}</button>`}</p>${big(value, unit)}${text ? `<p class="say">${text}</p>` : ""}${sum ? `<div class="slab"><ul class="rows sum" tabindex="0">${sum.map(([k, v]) => `<li><span>${k}</span><em>${v}</em></li>`).join("")}</ul></div><div class="end"><button type="button" class="do" data-share>${SHARE}Delen</button><button type="button" class="small" data-again>Opnieuw</button></div>${other.length ? `<div class="end whens">${other.map((y) => `<button type="button" class="small" data-wrapped="${go(y)}">Jouw ${y}</button>`).join("")}</div>` : ""}` : ""}${list ? `<div class="slab"><ul class="rows${all ? " all" : ""}"${all ? "" : ' tabindex="0"'}>${list.map(([x, r]) => `<li><button type="button" class="srow${x === s ? " on" : ""}" data-own="${x.id}"><span><b>${esc(x.t)}</b> <small>${esc(x.a)}</small></span><em>${r}</em></button></li>`).join("")}</ul></div>` : ""}</div>${tune(s)}</section>`;
-    $("#extra").innerHTML = `<div class="story${on ? " dressed" : ""}" id="leaves" tabindex="0" aria-label="Wrapped, veeg omhoog voor de volgende pagina">${cover}${list.length ? calendar(f.year) : ""}${list.map((c) => (c.wall && T2kLink.linked() ? walled(c, tune) : leaf(c))).join("")}</div>${list.length ? `<div class="dotsv" aria-hidden="true">${"<i></i>".repeat(list.length + 2)}</div>` : ""}${TRIAL && list.length ? `<button type="button" class="reset" data-again aria-label="Terug naar het begin" title="Terug naar het begin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2.3 6.2M4 5.5V11h5.5"/></svg></button>` : ""}`;
+    $("#extra").innerHTML = `<div class="story${on ? " dressed" : ""}" id="leaves" tabindex="0" aria-label="Wrapped, veeg omhoog voor de volgende pagina">${cover}${list.length ? calendar(f.year) : ""}${list.map((c) => (c.wall && T2kLink.linked() ? walled(c, tune) : leaf(c))).join("")}</div>${list.length ? `<div class="dotsv" aria-hidden="true">${"<i></i>".repeat(list.length + 2)}</div>` : ""}${TRIAL && list.length ? `<label class="tempo"><output></output><input type="range" min="1" max="10" step="0.5" value="${tempo()}" aria-label="Snelheid van de animaties"></label><button type="button" class="reset" data-again aria-label="Terug naar het begin" title="Terug naar het begin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2.3 6.2M4 5.5V11h5.5"/></svg></button>` : ""}`;
+    mark(); $(".tempo")?.addEventListener("pointerdown", (e) => e.stopPropagation());      // no swipe to another tab
     halt();
     seen?.disconnect();
     const leaves = [...document.querySelectorAll(".leaf")], dots = [...document.querySelectorAll(".dotsv i")];
@@ -445,6 +490,7 @@ window.T2kYou = (() => {
       }
     }, { root: $("#leaves"), threshold: 0.6 });
     if (dots.length) scrubBy($(".dotsv"), arrive);
+    if ($(".intro")) place($(".intro"), 0);
     for (const i of told.seen) if (leaves[i]) { calm(i); if (leaves[i].matches(".walled")) popUp(leaves[i]); }
     if (told.at) $("#leaves").scrollTop = told.at * $("#leaves").clientHeight;      // back from a song: the card you were at
     leaves.forEach((l) => seen.observe(l));
@@ -666,7 +712,7 @@ window.T2kYou = (() => {
     const k = all.map((el) => { const c = getComputedStyle(el.parentNode); return (el.parentNode.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight)) / el.offsetWidth; });
     all.forEach((el, i) => { if (k[i] < 1) el.parentNode.style.setProperty("--fit", (k[i] * 0.99).toFixed(3)); });
   }
-  addEventListener("resize", () => { if (view) fit(); });
+  addEventListener("resize", () => { if (view) fit(); const el = $(".intro"); if (el && !intro) place(el, el.matches(".calm") ? END : 0); });
   function wire() {
     $("#extra").addEventListener("click", (e) => {
       const part = e.target.closest(".votes [data-fate], .votes [data-year]");
@@ -689,7 +735,10 @@ window.T2kYou = (() => {
       if (e.target.closest("[data-again]")) { told = {}; return draw(); }      // from the top, with other songs where chance picks them
       if (e.target.closest("#joinSp")) T2kLink.settings();
     });
-    $("#extra").addEventListener("change", (e) => { if (e.target.id === "along") { localStorage.setItem(SOUND, e.target.checked ? "1" : "0"); playsAlong(); } });
+    $("#extra").addEventListener("input", (e) => { if (e.target.closest(".tempo")) { localStorage.setItem(TEMPO, e.target.value); mark(); } });
+    $("#extra").addEventListener("change", (e) => {
+      if (e.target.closest(".tempo")) { told.seen.delete(told.at); return draw(); }      // this page again, at the new speed
+      if (e.target.id === "along") { localStorage.setItem(SOUND, e.target.checked ? "1" : "0"); playsAlong(); } });
   }
   function leave(list, id) {                                    // to a song in one of the lists; back leads to where you were on Stats
     if (view === "you") cut.at = { page: scrollY, list: $(".votes .ten").scrollTop };

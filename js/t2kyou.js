@@ -10,7 +10,8 @@ window.T2kYou = (() => {
   const many = (n, one, more = one + "s") => `${fmt(n)} ${n === 1 ? one : more}`;
   const ME = "t2k-me", SOUND = "t2k-story-sound";              // who you are, and whether Story plays along ("0" = no); on this device only
   let hooks = null, view = null, seen = null;                   // seen: the observer of the page you're at
-  let cache = null;                                             // { own, me, f }
+  let cache = null;                                             // { own, f: Map of "name|year" -> facts }
+  let wrapped = null;                                           // the year Story is about (null: the latest)
 
   // Which buttons share a line: as few lines as possible, then evenly filled, then as close to their own order as possible.
   function pack(wide, room, gap) {                              // widths -> lines of indexes; tries every combination, so many buttons go in pieces
@@ -51,13 +52,21 @@ window.T2kYou = (() => {
 
   // ---------------------------------------------------------------- the facts
   const voters = (O) => O.people.filter((p) => O.songs.some((s) => s.by.some((b) => b.name === p.name)));
+  const closest = (a, b) => b.shared.length - a.shared.length || b.match - a.match;      // the most songs in common first; then the share of the shorter list
   function me() {
     const O = hooks.lists().own, name = localStorage.getItem(ME);
     return voters(O).find((p) => p.name === name) || null;
   }
-  function facts(who) {
-    const { own: O, t2k: R } = hooks.lists();
-    if (cache?.own === O && cache.me === who.name) return cache.f;
+  // As the list was in an earlier year: only the votes up to then.
+  const upTo = (O, y) => ({ ...O, years: O.years.filter((x) => x <= y), songs: O.songs.map((s) => {
+    const by = s.by.map((b) => ({ ...b, years: b.years.filter((x) => x <= y) })).filter((b) => b.years.length);
+    return by.length ? { ...s, by } : null;
+  }).filter(Boolean) });
+  function facts(who, y = null) {
+    const { own: whole, t2k: R } = hooks.lists(), key = `${who.name}|${y}`;
+    if (cache?.own !== whole) cache = { own: whole, f: new Map() };
+    if (cache.f.has(key)) return cache.f.get(key);
+    const O = y ? upTo(whole, y) : whole;
     const oi = O.years.length - 1, year = O.years[oi], ri = R.years.includes(year) ? R.years.indexOf(year) : R.years.length - 1;
     const nl = (s) => s.real?.p[ri] || 0, was = (s) => (ri ? s.real?.p[ri - 1] || 0 : 0);      // place in the Top 2000, now and one edition before
     const by = (s, name) => s.by.find((b) => b.name === name);
@@ -72,7 +81,7 @@ window.T2kYou = (() => {
     const others = voters(O).filter((p) => p.name !== who.name).map((p) => {
       const theirs = of(p.name), shared = mine.filter((s) => by(s, p.name));
       return { ...p, shared, match: shared.length / Math.max(1, Math.min(mine.length, theirs.length)) };   // share of the shorter list
-    }).sort((a, b) => b.match - a.match || b.shared.length - a.shared.length);
+    }).sort(closest);
     // For "Your votes": its place in the Top 2000 of a year (null: the latest), and how it got there.
     const edition = (y) => (y ? Math.max(0, R.years.findLastIndex((x) => x <= y)) : ri), place = (s, y) => s.real?.p[edition(y)] || 0;
     const fate = (s, y) => {
@@ -104,7 +113,11 @@ window.T2kYou = (() => {
         fav: [...perDecade].sort((a, b) => b[1] - a[1])[0] || null,
         ownNow: fresh.filter((s) => s.by.length === 1 && !nl(s)).length,
         shared: [...all].sort((a, b) => b.by.length - a.by.length || rank(a) - rank(b) || a.p[oi] - b.p[oi]),
-        theirs: (name) => of(name).filter((s) => nl(s) && !by(s, who.name)).sort((a, b) => nl(a) - nl(b)),      // in the Top 2000, never chosen by you
+        theirs: (name) => now(of(name), name).filter((s) => nl(s) && !by(s, who.name)).sort((a, b) => nl(a) - nl(b)),      // this year, in the Top 2000, never chosen by you
+        pairs: group.filter((p) => p.name !== who.name).map((p) => {      // Story: only this year's lists, of those who voted this year
+          const theirs = now(of(p.name), p.name), shared = fresh.filter((s) => by(s, p.name)?.years.includes(year));
+          return { ...p, theirs, shared, match: shared.length / Math.max(1, Math.min(fresh.length, theirs.length)) };
+        }).filter((p) => p.theirs.length).sort(closest),
       };
     };
     const f = {
@@ -118,7 +131,7 @@ window.T2kYou = (() => {
       solo: mine.filter((s) => s.by.length === 1),
       ...more(),
     };
-    cache = { own: O, me: who.name, f };
+    cache.f.set(key, f);
     return f;
   }
 
@@ -221,8 +234,8 @@ window.T2kYou = (() => {
 
   // ---------------------------------------------------------------- "Story"
   // list: [song, what's on the right]; it scrolls after five rows, unless all = true. song: what plays at this card.
-  // Which votes count: all years in Votes, Go Your Own Way (the big number: this year), Loyalty, the classic, Musical Match and
-  // A matter of taste; everywhere else only those of this year.
+  // Which votes count: all years in Votes, Go Your Own Way (the big number: this year), Loyalty and the classic; everywhere else
+  // only those of this year. Musical Match and A matter of taste: only those who voted this year. "This year" is the one Story is about.
   // fresh(list): the first song of it that no earlier card plays (or just the first); fresh(list, true): any of those, by chance.
   const diff = (a, b) => `${Math.abs(a - b)}% ${a > b ? "higher" : "lower"} than`;
   const at = (f) => (s) => [s, f.nl(s) ? `#${fmt(f.nl(s))}` : "–"];
@@ -252,16 +265,16 @@ window.T2kYou = (() => {
     (f, fresh) => f.loyal.length > 0 && { title: "Loyalty", value: fmt(f.loyal.length), text: `${f.loyal.length === 1 ? "Song" : "Songs"} you never skip voting for!`, list: ranked(f, f.loyal).map(at(f)), song: fresh(f.loyal, true) },
     (f) => { const s = f.shared[0]; return s.by.length > 1 && { title: esc(s.t), value: `${s.by.length}/${f.group}`, text: "of you voted for this song at some point, a classic!",
       list: f.shared.slice(0, 5).map((x) => [x, `${x.by.length}/${f.group}`]), all: true, song: s }; },
-    (f, fresh) => { const o = f.others[0]; return o?.shared.length > 0 && { title: "Musical Match", value: esc(o.name), text: `${many(o.shared.length, "song")} in common, the closest match.`, list: ranked(f, o.shared).map(at(f)), song: fresh(o.shared, true) }; },
+    (f, fresh) => { const o = f.pairs[0]; return o?.shared.length > 0 && { title: "Musical Match", value: esc(o.name), text: `${many(o.shared.length, "song")} in common, the closest match.`, list: ranked(f, o.shared).map(at(f)), song: fresh(o.shared, true) }; },
     (f, fresh) => {
-      if (f.others.length < 2) return null;
-      const o = f.others.at(-1), s = fresh(f.theirs(o.name));
+      if (f.pairs.length < 2) return null;
+      const o = f.pairs.at(-1), s = fresh(f.theirs(o.name));
       return { title: "A matter of taste", value: esc(o.name), text: `You guys have ${o.shared.length ? "almost " : ""}nothing in common!${s ? " But I'm sure you know this favorite of theirs!" : ""}`, song: s };
     },
     // The last one: everything in short, over the cover of your number one.
     (f) => ({ title: `Your ${f.year} in short`, value: esc(f.who.name), art: f.first[0], sum: [
       ["Votes", fmt(f.fresh.length)], f.fresh.length && ["Made the Top 2000", `${f.made.length} of ${f.fresh.length}`], f.fresh.length && ["Places gained", fmt(f.won)], f.fresh.length && ["Places lost", fmt(f.lost)],
-      f.age && ["Musical age", String(new Date().getFullYear() - f.age)], f.fresh.length && ["Only you chose", many(f.ownNow, "song")], f.others[0]?.shared.length && ["Musical match", esc(f.others[0].name)]].filter(Boolean) }),
+      f.age && ["Musical age", String(new Date().getFullYear() - f.age)], f.fresh.length && ["Only you chose", many(f.ownNow, "song")], f.pairs[0]?.shared.length && ["Musical match", esc(f.pairs[0].name)]].filter(Boolean) }),
   ];
   function pages(f) {
     const played = new Set();
@@ -275,15 +288,17 @@ window.T2kYou = (() => {
   const sound = () => localStorage.getItem(SOUND) !== "0";
   let told = {};                                                // the story you're in: its facts, cards (chance picks their songs only once) and where you are
   function drawStory() {
-    const who = me(), f = who && facts(who), on = T2kEmbed.on || T2kLink.linked();
+    const who = me(), f = who && facts(who, wrapped), on = T2kEmbed.on || T2kLink.linked();
+    const other = who ? facts(who).years.filter((y) => y !== f.year).reverse() : [], latest = hooks.lists().own.years.at(-1);      // the latest first
+    const skipped = who && !f.fresh.length, go = (y) => (y === latest ? "" : y);
     document.body.classList.toggle("embed", T2kEmbed.on);
     playsAlong();
-    if (told.f !== f) told = { f, cards: f ? pages(f) : [], at: 0 };
+    if (told.f !== f) told = { f, cards: f && !skipped ? pages(f) : [], at: 0 };
     const list = told.cards;
     const big = (t, unit) => `<h2 style="--len:${Math.max(String(t).replace(/&[^;]+;/g, "x").length, 3)}"><span class="fit">${t}</span>${unit ? ` <small>${unit}</small>` : ""}</h2>`;
-    const cover = `<section class="leaf cover"><div><p>${who ? esc(hooks.lists().own.name) : "Story"}</p>${big(who ? esc(who.name) : "Who?")}${picker(who)}
-      ${!who ? "" : on ? `<label class="switch"><span>Autoplay Spotify</span><input type="checkbox" role="switch" id="along"${sound() ? " checked" : ""}></label>` : `<button type="button" class="do" id="joinSp">Connect Spotify</button><small class="hint">to hear your songs along the way</small>`}</div>${who ? `<i class="swipe" aria-hidden="true"></i>` : ""}</section>`;
-    const leaf = ({ title, value, unit, text, list, all, sum, art, song: s }) => `<section class="leaf"${s || art ? ` data-cover="${(s || art).id}"` : ""}><div><p class="name"><span>${title}</span>${sum ? "" : `<button type="button" class="share" data-share aria-label="Share this page as an image" title="Share as an image">${SHARE}</button>`}</p>${big(value, unit)}${text ? `<p class="say">${text}</p>` : ""}${sum ? `<div class="slab"><ul class="rows sum" tabindex="0">${sum.map(([k, v]) => `<li><span>${k}</span><em>${v}</em></li>`).join("")}</ul></div><div class="end"><button type="button" class="do" data-share>${SHARE}Share</button><button type="button" class="small" data-again>Start again</button></div>` : ""}${list ? `<div class="slab"><ul class="rows${all ? " all" : ""}"${all ? "" : ' tabindex="0"'}>${list.map(([x, r]) => `<li><button type="button" class="srow${x === s ? " on" : ""}" data-own="${x.id}"><span><b>${esc(x.t)}</b> <small>${esc(x.a)}</small></span><em>${r}</em></button></li>`).join("")}</ul></div>` : ""}</div>${s ? `<aside class="tune" data-tune="${s.id}"><button type="button" class="play" data-play aria-label="Play ${esc(s.t)} on Spotify"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="toplay" d="M5 3v10l8-5z"/><path class="topause" d="M4 3h3v10H4zM9 3h3v10H9z"/></svg></button><button type="button" class="srow" data-own="${s.id}"><span>${T2kLink.linked() && !T2kEmbed.on ? `<small class="nowp">Now playing</small>` : ""}<b>${esc(s.t)}</b><small>${esc(s.a)}</small></span></button></aside>` : ""}</section>`;
+    const cover = `<section class="leaf cover"><div><p>${who ? esc(hooks.lists().own.name) + (f.year === latest ? "" : ` · ${f.year}`) : "Story"}</p>${big(who ? esc(who.name) : "Who?")}${picker(who)}
+      ${!who ? "" : skipped ? `<p class="say">Looks like you didn't vote! Shame! Shame!</p>${other.length ? `<button type="button" class="do" data-wrapped="${go(other[0])}">See your wrapped from other years</button>` : ""}` : on ? `<label class="switch"><span>Autoplay Spotify</span><input type="checkbox" role="switch" id="along"${sound() ? " checked" : ""}></label>` : `<button type="button" class="do" id="joinSp">Connect Spotify</button><small class="hint">to hear your songs along the way</small>`}</div>${list.length ? `<i class="swipe" aria-hidden="true"></i>` : ""}</section>`;
+    const leaf = ({ title, value, unit, text, list, all, sum, art, song: s }) => `<section class="leaf"${s || art ? ` data-cover="${(s || art).id}"` : ""}><div><p class="name"><span>${title}</span>${sum ? "" : `<button type="button" class="share" data-share aria-label="Share this page as an image" title="Share as an image">${SHARE}</button>`}</p>${big(value, unit)}${text ? `<p class="say">${text}</p>` : ""}${sum ? `<div class="slab"><ul class="rows sum" tabindex="0">${sum.map(([k, v]) => `<li><span>${k}</span><em>${v}</em></li>`).join("")}</ul></div><div class="end"><button type="button" class="do" data-share>${SHARE}Share</button><button type="button" class="small" data-again>Start again</button></div>${other.length ? `<div class="end whens">${other.map((y) => `<button type="button" class="small" data-wrapped="${go(y)}">Your ${y}</button>`).join("")}</div>` : ""}` : ""}${list ? `<div class="slab"><ul class="rows${all ? " all" : ""}"${all ? "" : ' tabindex="0"'}>${list.map(([x, r]) => `<li><button type="button" class="srow${x === s ? " on" : ""}" data-own="${x.id}"><span><b>${esc(x.t)}</b> <small>${esc(x.a)}</small></span><em>${r}</em></button></li>`).join("")}</ul></div>` : ""}</div>${s ? `<aside class="tune" data-tune="${s.id}"><button type="button" class="play" data-play aria-label="Play ${esc(s.t)} on Spotify"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="toplay" d="M5 3v10l8-5z"/><path class="topause" d="M4 3h3v10H4zM9 3h3v10H9z"/></svg></button><button type="button" class="srow" data-own="${s.id}"><span>${T2kLink.linked() && !T2kEmbed.on ? `<small class="nowp">Now playing</small>` : ""}<b>${esc(s.t)}</b><small>${esc(s.a)}</small></span></button></aside>` : ""}</section>`;
     $("#extra").innerHTML = `<div class="story${on ? " dressed" : ""}" id="leaves" tabindex="0" aria-label="Story, swipe up for the next page">${cover}${list.map(leaf).join("")}</div>${list.length ? `<div class="dotsv" aria-hidden="true">${"<i></i>".repeat(list.length + 1)}</div>` : ""}`;
     halt();
     seen?.disconnect();
@@ -522,7 +537,9 @@ window.T2kYou = (() => {
       if (one) return unfold(one);
       if (top) return leave("t2k", top.dataset.top);
       const pick = e.target.closest("[data-me]"), play = e.target.closest("[data-play]"), s = e.target.closest("[data-own]");
-      if (pick) { localStorage.setItem(ME, pick.dataset.me); return draw(); }
+      if (pick) { localStorage.setItem(ME, pick.dataset.me); wrapped = null; return draw(); }
+      const year = e.target.closest("[data-wrapped]");
+      if (year) { wrapped = Number(year.dataset.wrapped) || null; told = {}; return draw(); }      // Story of another year, from its cover
       if (play) {
         const bar = play.closest("[data-tune]");
         return bar.classList.contains("playing") ? T2kLink.hold() : T2kLink.play(song(bar.dataset.tune), play);

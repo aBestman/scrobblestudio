@@ -127,7 +127,6 @@ window.T2kYou = (() => {
         won: sum(fresh, 1), lost: sum(fresh, -1), meanWon: mean(1), meanLost: mean(-1),
         fresh, made: fresh.filter(nl).sort((a, b) => nl(a) - nl(b)), groupMade: voted.filter(nl).length / Math.max(1, voted.length),
         lost: fresh.filter((s) => was(s) && !nl(s)).sort((a, b) => was(a) - was(b)),      // in the edition before this one, not in this one
-        gone: fresh.filter((s) => s.real && !nl(s)).sort((a, b) => high(a).pos - high(b).pos),
         own: mine.filter((s) => s.by.length === 1 && !nl(s)).sort((a, b) => count(b) - count(a) || a.a.localeCompare(b.a)),
         age: dated.length ? Math.round(dated.reduce((n, s) => n + s.y, 0) / dated.length) : null, dated,
         fav: [...perDecade].sort((a, b) => b[1] - a[1])[0] || null,
@@ -280,8 +279,6 @@ window.T2kYou = (() => {
     (f) => f.down.length > 0 && { flat: true, title: "Bergafwaarts", value: num(f.lost), text: `plaatsen verloren door ${telt(f.down.length, "nummer", "nummers")}, ondanks jouw bijdrage. Het groepsgemiddelde is ${num(Math.round(f.meanLost))}.`,
       list: f.down.map((s) => [s, signed(f.step(s))]), song: f.down[0] },
     (f) => { const s = tried(f); return s && { tried: true, kind: "you tried", song: s }; },      // only if a song you voted for fell out of the list since the edition before: the one that was highest then
-    (f, fresh) => f.gone.length > 0 && { title: "Uiteindelijk...", value: num(f.gone.length), text: "Je stem deed er niet eens toe. Deze vielen net buiten de boot.",
-      list: f.gone.map((s) => [s, `#${num(f.high(s).pos)} <small>in ${f.high(s).year}</small>`]), song: fresh(f.gone) },
     (f, fresh) => f.alone.length > 0 && { title: "Eigenwijs", value: num(f.ownNow), text: `${f.ownNow === 1 ? "nummer dat" : "nummers die"} dit jaar alleen jij waardeert, ${num(f.own.length)} over alle jaren. Bijzonder sneeuwvlokje dat je bent.`,
       list: f.alone.map((s) => [s, ""]), song: fresh(f.alone, true) },
     (f, fresh) => {
@@ -397,13 +394,37 @@ window.T2kYou = (() => {
   const TEMPO = "t2k-tempo", TEMPOS = "t2k-tempos", LOCKED = { all: 5 };
   const tempos = () => { try { return (TRIAL && JSON.parse(localStorage.getItem(TEMPOS))) || {}; } catch { return {}; } };
   const tempo = (k = "all") => (k === "all" ? TRIAL && Number(localStorage.getItem(TEMPO)) : tempos()[k]) || LOCKED[k] || 5;
-  const pace = (i = told.at) => 2 ** ((tempo() - 5 + (told.kinds?.[i] ? tempo(told.kinds[i]) - 5 : 0)) / 2);
-  // Every page goes on by itself, this many seconds after its animation (0: it doesn't); how long is there by its name, like the speeds.
+  const pace = (i = told.at) => locks()[told.kinds?.[i]]?.pace || 2 ** ((tempo() - 5 + (told.kinds?.[i] ? tempo(told.kinds[i]) - 5 : 0)) / 2);
+  // A page with its lock closed (the button at the bottom) keeps its speed and its autoplay, whatever the sliders say: { pace, wait } by its name.
+  const LOCKS = "t2k-locks";
+  const locks = () => { try { return (TRIAL && JSON.parse(localStorage.getItem(LOCKS))) || {}; } catch { return {}; } };
+  function lock() {
+    const k = told.kinds[told.at], all = locks(), was = all[k], round = (x, by) => Math.round(x * by) / by;
+    if (was) {                                                  // open again: the sliders are where they were, so nothing jumps
+      delete all[k];
+      localStorage.setItem(TEMPOS, JSON.stringify({ ...tempos(), [k]: round(10 + 2 * Math.log2(was.pace) - tempo(), 10) || .1 })); localStorage.setItem(WAITS, JSON.stringify({ ...waits(), [k]: was.wait }));
+    } else all[k] = { pace: round(pace(), 1000), wait: waitOf(k) };
+    localStorage.setItem(LOCKS, JSON.stringify(all)); mark();
+  }
+  // How long the animation of page i takes at speed 5, in ms: [what doesn't change with the speed (the wheel that brakes), what does].
+  function lasts(i) {
+    const k = told.kinds[i], f = told.f, first = i === told.kinds.findIndex((x) => Object.values(COUNTRY).includes(x));
+    if (!i) return [0, 0];
+    if (k === "kalender") return [0, END];
+    if (k === "mozaïek") return [0, 7550];
+    if (k === "lijst gehaald") { const n = f.made.length, beat = Math.min(1, 15 / n); return [0, 8600 + f.made.reduce((t, _, j) => t + beat * (260 + 400 * (j / n) ** 2), 0)]; }      // as measured: sift() rounds its many short pauses up
+    if (Object.values(COUNTRY).includes(k)) return [0, (first ? TURNS : 450) + 1200];
+    if (Object.values(YOURS).includes(k)) return [(i === told.at && $(".stage")?.wheel?.stop) || 5200, PEEKS];
+    if (k === "you tried") return [0, WAIT + course(f, tried(f)).all];
+    return [0, 1200];
+  }
+  const takes = (i) => { const [still, ms] = lasts(i); return (still + ms / pace(i)) / 1000; };
+  // Every page goes on by itself, this many seconds after its animation (below 0: it doesn't, with that time kept for when it's on again); how long is there by its name, like the speeds.
   // The slider at the bottom changes it while we're building (t2k-waits); what's chosen in the end goes in AUTO.
   const WAITS = "t2k-waits", AUTO = { all: 5 };
   const waits = () => { try { return (TRIAL && JSON.parse(localStorage.getItem(WAITS))) || {}; } catch { return {}; } };
-  const waitOf = (k) => waits()[k] ?? AUTO[k] ?? AUTO.all;
-  const sec = (v) => (v ? `${v.toLocaleString("nl-NL")} s` : "uit");
+  const waitOf = (k) => locks()[k]?.wait ?? ((waits()[k] ?? AUTO[k] ?? AUTO.all) || -AUTO.all);
+  const sec = (v) => (v > 0 ? `${(v < 20 ? Math.round(v * 10) / 10 : Math.round(v)).toLocaleString("nl-NL")} s` : "uit");
   let scaling = "page";                                         // what the slider is about: this page, or all of them
   const COUNTRY = { up: "land stijgt", entered: "land nieuw", down: "land daalt" }, YOURS = { up: "jij stijgt", entered: "jij nieuw", down: "jij daalt" };
   const kindOf = (c, pair) => (pair && c.wall ? "mozaïek" : c.sift ? "lijst gehaald" : c.chose ? COUNTRY[c.of] : c.spin ? YOURS[c.of] : c.kind || c.title);
@@ -411,17 +432,22 @@ window.T2kYou = (() => {
     document.querySelectorAll(".leaf").forEach((l, i) => l.style.setProperty("--pace", pace(i)));
     $(".stage")?.style.setProperty("--pace", pace());
     const bar = $(".tempo"), k = told.kinds?.[told.at], w = $(".waits");
-    if (w && k) { w.querySelector("input").value = waitOf(k); w.querySelector("b").textContent = sec(waitOf(k)); }
+    if (w && k) {
+      const v = waitOf(k), shut = Boolean(locks()[k]), [on, range] = w.querySelectorAll("input"), b = w.querySelector("[data-lock]");
+      on.checked = v > 0; range.value = Math.abs(v); w.querySelector("b").textContent = sec(v); on.disabled = shut; range.disabled = shut || v < 0;
+      w.classList.toggle("shut", shut); b.setAttribute("aria-pressed", shut); b.title = shut ? "Slide staat vast: tik om hem weer aan te passen" : "Zet de tijden van deze slide vast";
+    }
     if (!bar || !k) return;
-    for (const b of bar.querySelectorAll("button")) { b.setAttribute("aria-pressed", b.dataset.scale === scaling); b.lastChild.textContent = tempo(b.dataset.scale === "all" ? "all" : k).toLocaleString("nl-NL"); }
-    bar.querySelector("input").value = tempo(scaling === "all" ? "all" : k);
+    for (const b of bar.querySelectorAll("button")) { b.setAttribute("aria-pressed", b.dataset.scale === scaling); b.lastChild.textContent = b.dataset.scale === "all" ? sec(told.kinds.reduce((n, _, i) => n + takes(i), 0)) : told.at ? sec(takes(told.at)) : "–"; }      // all: of all the pages together
+    const range = bar.querySelector("input"); range.value = 11 - tempo(scaling === "all" ? "all" : k); range.disabled = scaling !== "all" && Boolean(locks()[k]);      // to the left: shorter, so faster
   }
-  function setTempo(v) {
+  function setTempo(at) {                                       // at: where the slider is, 1 (short) to 10 (long)
+    const v = Math.round((11 - at) * 10) / 10;
     if (scaling === "all") localStorage.setItem(TEMPO, v);
-    else localStorage.setItem(TEMPOS, JSON.stringify({ ...tempos(), [told.kinds[told.at]]: Number(v) }));
+    else localStorage.setItem(TEMPOS, JSON.stringify({ ...tempos(), [told.kinds[told.at]]: v }));
     mark();
   }
-  const chosen = () => Object.entries({ all: tempo(), ...tempos() }).filter(([, v]) => v !== 5).map(([k, v]) => `${k === "all" ? "alles" : k} ${v}`).concat(Object.entries(waits()).map(([k, v]) => `autoplay ${k} ${sec(v)}`)).join(", ");      // to tell which ones to lock
+  const chosen = () => Object.entries({ all: tempo(), ...tempos() }).filter(([, v]) => v !== 5).map(([k, v]) => `${k === "all" ? "alles" : k} ${v}`).concat(Object.entries(waits()).map(([k, v]) => `autoplay ${k} ${sec(v)}`), Object.entries(locks()).map(([k, v]) => `op slot: ${k} ${Math.round((5 + 2 * Math.log2(v.pace)) * 10) / 10}, autoplay ${sec(v.wait)}`)).join(", ");      // to tell which ones to lock
   let intro = null;                                             // the one that's running
   function opening() {                                          // its song, as one of the own list if it's there
     const { own, t2k } = hooks.lists(), top = t2k.songs.find((s) => s?.t.toLowerCase() === OPEN.t.toLowerCase()), mine = top && own?.songs.find((s) => s.real?.id === top.id);
@@ -836,7 +862,7 @@ window.T2kYou = (() => {
     const fallen = ({ quiet, song: s }) => `<section class="leaf tried" data-cover="${s.id}"><div><p class="name"><span lang="en">you tried so hard...</span><button type="button" class="share" data-share aria-label="Deel deze pagina als afbeelding" title="Deel als afbeelding">${SHARE}</button></p>
       <h3 style="--len:${Math.max(...s.t.split(/\s+/).map((w) => w.length))};--most:${s.t.length > 28 ? 9 : s.t.length > 16 ? 10.5 : 14}vw">${esc(s.t)}</h3><p class="by">${esc(s.a)}</p><div class="graph" role="img" aria-label="${esc(laps(f, s))}"></div><p class="name"><span lang="en">it didn't even matter...</span></p><p class="say">Ondanks jouw stem viel deze topper dit jaar uit de lijst</p></div>${tune(quiet ? null : s)}</section>`;
     const leaf = ({ title, value, unit, text, list, all, sum, art, quiet, song: s }) => `<section class="leaf"${s || art ? ` data-cover="${(s || art).id}"` : ""}><div><p class="name"><span>${title}</span>${sum ? "" : `<button type="button" class="share" data-share aria-label="Deel deze pagina als afbeelding" title="Deel als afbeelding">${SHARE}</button>`}</p>${big(value, unit)}${text ? `<p class="say">${text}</p>` : ""}${sum ? `<div class="slab"><ul class="rows sum" tabindex="0">${sum.map(([k, v]) => `<li><span>${k}</span><em>${v}</em></li>`).join("")}</ul></div><div class="end"><button type="button" class="do" data-share>${SHARE}Delen</button><button type="button" class="small" data-again>Opnieuw</button></div>${other.length ? `<div class="end whens">${other.map((y) => `<button type="button" class="small" data-wrapped="${go(y)}">Jouw ${y}</button>`).join("")}</div>` : ""}` : ""}${list ? `<div class="slab"><ul class="rows${all ? " all" : ""}"${all ? "" : ' tabindex="0"'}>${list.map(([x, r]) => `<li><button type="button" class="srow${x === s ? " on" : ""}" data-own="${x.id}"><span><b>${esc(x.t)}</b> <small>${esc(x.a)}</small></span><em>${r}</em></button></li>`).join("")}</ul></div>` : ""}</div>${tune(quiet ? null : s)}</section>`;
-    $("#extra").innerHTML = `<div class="story${on ? " dressed" : ""}" id="leaves" tabindex="0" aria-label="Wrapped, veeg omhoog voor de volgende pagina">${cover}${who ? calendar(f.year) : ""}${skipped ? skip : ""}${pair ? walled(acts, tune) : ""}${list.slice(acts.length).map((c) => (c.tried ? fallen(c) : leaf(c))).join("")}</div>${who ? `<div class="dotsv" aria-hidden="true">${"<i></i>".repeat(2 + (skipped ? 1 : list.length))}</div>` : ""}${who ? `<i class="swipe goon" aria-hidden="true"></i><i class="fills" aria-hidden="true"><b></b></i>` : ""}${TRIAL && who ? `<b class="nr" aria-hidden="true"></b><label class="waits"><span>Autoplay</span><input type="range" min="0" max="15" step="0.5" aria-label="Autoplay in seconden"><b></b></label>` : ""}${TRIAL && who ? `<div class="tempo" role="group" aria-label="Snelheid van de animaties"><button type="button" data-scale="page">Slide <b></b></button><button type="button" data-scale="all">Alles <b></b></button><input type="range" min="1" max="10" step="0.1" aria-label="Snelheid"></div><button type="button" class="reset replay" data-replay aria-label="Speel deze pagina opnieuw af" title="Speel deze pagina opnieuw af"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg></button><button type="button" class="reset" data-again aria-label="Terug naar het begin" title="Terug naar het begin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2.3 6.2M4 5.5V11h5.5"/></svg></button>` : ""}`;
+    $("#extra").innerHTML = `<div class="story${on ? " dressed" : ""}" id="leaves" tabindex="0" aria-label="Wrapped, veeg omhoog voor de volgende pagina">${cover}${who ? calendar(f.year) : ""}${skipped ? skip : ""}${pair ? walled(acts, tune) : ""}${list.slice(acts.length).map((c) => (c.tried ? fallen(c) : leaf(c))).join("")}</div>${who ? `<div class="dotsv" aria-hidden="true">${"<i></i>".repeat(2 + (skipped ? 1 : list.length))}</div>` : ""}${who ? `<i class="swipe goon" aria-hidden="true"></i><i class="fills" aria-hidden="true"><b></b></i>` : ""}${TRIAL && who ? `<b class="nr" aria-hidden="true"></b><div class="waits" role="group" aria-label="Autoplay van deze slide"><label><input type="checkbox">Autoplay</label><input type="range" min="0.5" max="15" step="0.5" aria-label="Autoplay in seconden"><b></b><button type="button" data-lock aria-label="Slide op slot"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5"/></svg></button></div>` : ""}${TRIAL && who ? `<div class="tempo" role="group" aria-label="Snelheid van de animaties"><button type="button" data-scale="page">Slide <b></b></button><button type="button" data-scale="all">Alles <b></b></button><input type="range" min="1" max="10" step="0.1" aria-label="Snelheid"></div><button type="button" class="reset replay" data-replay aria-label="Speel deze pagina opnieuw af" title="Speel deze pagina opnieuw af"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg></button><button type="button" class="reset" data-again aria-label="Terug naar het begin" title="Terug naar het begin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2.3 6.2M4 5.5V11h5.5"/></svg></button>` : ""}`;
     for (const el of document.querySelectorAll(".tempo, .waits")) el.addEventListener("pointerdown", (e) => e.stopPropagation());      // no swipe to another tab
     halt(); aim = bent = null; held = false;
     seen?.disconnect();
@@ -873,7 +899,7 @@ window.T2kYou = (() => {
     let idle = 0, auto = false, from = 0, free = 0;              // from: since when the bar fills; free: not before then
     const urge = (on) => { const w = on && leaves[here].matches(".chose, .spin") && !matchMedia("(prefers-reduced-motion: reduce)").matches; stage?.classList.toggle("bounces", Boolean(w)); $(".goon")?.classList.toggle("on", on && !w); };
     const fill = (ms) => { const el = $(".fills"); from = ms ? performance.now() : 0; el?.style.setProperty("--for", `${ms}ms`); el?.classList.toggle("on", ms > 0); };
-    const by = () => (auto && here > 0 && leaves[here + 1] ? 1000 * waitOf(told.kinds?.[here]) : 0);
+    const by = () => (auto && here > 0 && leaves[here + 1] ? Math.max(0, 1000 * waitOf(told.kinds?.[here])) : 0);
     const rest = () => { idle = 0; urge(false); if (from) fill(0); }, touched = () => { free = performance.now() + QUIET; rest(); };
     const shown = (l) => (l.matches(".cover") ? false : l.matches(".intro") ? Boolean(l.done) : l.matches(".mosaic") ? l.popped !== undefined && performance.now() > l.popped
       : l.matches(".made") ? stage.matches(".asked") && Boolean(stage.querySelector(".wall").answer) : l.matches(".chose") ? Boolean(stage.wheel?.told) : l.matches(".spin") ? stage.matches(".calls:not(.listed)") : l.matches(".tried") ? Boolean(l.done) : performance.now() - since > 1200 / pace());
@@ -893,7 +919,7 @@ window.T2kYou = (() => {
     }, 100);
     for (const t of ["pointerdown", "pointerup", "touchmove", "touchend", "wheel", "keydown", "looked"]) $("#leaves").addEventListener(t, touched, { capture: true, passive: true });
     $("#leaves").addEventListener("pointermove", () => { if (!by()) rest(); }, { capture: true, passive: true });
-    $(".waits input")?.addEventListener("input", (e) => { localStorage.setItem(WAITS, JSON.stringify({ ...waits(), [told.kinds[here]]: Number(e.target.value) })); mark(); rest(); auto = true; free = performance.now() + 500; });
+    $(".waits")?.addEventListener("input", () => { const [on, range] = document.querySelectorAll(".waits input"); localStorage.setItem(WAITS, JSON.stringify({ ...waits(), [told.kinds[here]]: Number(range.value) * (on.checked ? 1 : -1) })); mark(); rest(); auto = true; free = performance.now() + 500; });
     const hear = (s, el) => (T2kEmbed.on() ? T2kEmbed.card(s, sound) : T2kLink.along(sound() ? s : null, el));
     const play = () => {
       const leaf = leaves[here], tune = leaf.querySelector("[data-tune]"), cal = leaf.matches(".intro");
@@ -1222,6 +1248,7 @@ window.T2kYou = (() => {
       const scale = e.target.closest("[data-scale]");
       if (scale) { scaling = scale.dataset.scale; return mark(); }
       if (e.target.closest("[data-speeds]")) return void navigator.clipboard.writeText(`Snelheden Wrapped: ${chosen()}`).then(() => hooks.say("Gekopieerd", chosen()), () => hooks.say("Snelheden", chosen()));
+      if (e.target.closest("[data-lock]")) return lock();
       if (e.target.closest("#joinSp")) T2kLink.settings();
       if (e.target.closest("[data-relink]")) T2kLink.relink().catch((x) => console.warn(x));
       if (e.target.closest("[data-whole]")) { T2kEmbed.again(); sayHow(); T2kEmbed.card(null, sound); }

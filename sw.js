@@ -2,11 +2,12 @@
 // The app's own files are cached; your data lives in the browser's storage, not here.
 // After changing files run tools/release.ps1: it bumps VERSION here AND the ?v= number on every script/style
 // link in the HTML pages (so a new page never runs with old cached scripts) and checks this list is complete.
-const VERSION = "ss-v106";
+const VERSION = "ss-v107";
 const FILES = [
   "./", "index.html", "settings.html", "locations.html", "top2000.html", "style.css", "glass.css",
   "js/engine.js", "js/engine-tidy.js", "js/engine-top2000.js", "js/engine-library.js", "js/app.js", "js/settings.js", "js/locations.js", "js/chart.umd.min.js",
   "js/nav.js", "js/race.js", "js/song.js", "js/songlab.js", "js/top2000.js", "js/t2klink.js", "js/t2kembed.js", "js/t2kyou.js", "js/t2klist.js", "data/top2000.json", "data/top2000_stats.json",
+  "js/t2kworld.js", "data/world.json",
   "manifest.webmanifest", "icon-192.png", "icon-512.png",
 ];
 

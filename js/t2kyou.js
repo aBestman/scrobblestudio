@@ -400,7 +400,7 @@ window.T2kYou = (() => {
   const pace = (i = told.at) => 2 ** ((tempo() - 5 + (told.kinds?.[i] ? tempo(told.kinds[i]) - 5 : 0)) / 2);
   // Every page goes on by itself, this many seconds after its animation (0: it doesn't); how long is there by its name, like the speeds.
   // The slider at the bottom changes it while we're building (t2k-waits); what's chosen in the end goes in AUTO.
-  const WAITS = "t2k-waits", AUTO = { all: 5, "jij stijgt": 0, "jij nieuw": 0, "jij daalt": 0 };
+  const WAITS = "t2k-waits", AUTO = { all: 5 };
   const waits = () => { try { return (TRIAL && JSON.parse(localStorage.getItem(WAITS))) || {}; } catch { return {}; } };
   const waitOf = (k) => waits()[k] ?? AUTO[k] ?? AUTO.all;
   const sec = (v) => (v ? `${v.toLocaleString("nl-NL")} s` : "uit");

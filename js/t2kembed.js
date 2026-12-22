@@ -1,4 +1,4 @@
-// Music in Wrapped for who hasn't linked Spotify: Spotify's own embedded player, which nobody sees. Each page puts its song in it
+// Music in Wrapped, for now also for who has linked Spotify (INSTEAD): Spotify's own embedded player, which nobody sees. Each page puts its song in it
 // and it plays along by itself, if "Spotify speelt mee" is on. No login or Client ID needed. Signed in to Spotify in this browser
 // (Premium) = whole songs, otherwise samples of 30 seconds.
 // - The addresses of the songs come with the encrypted list (T2kLink.look). A page whose song has none: what plays goes on.
@@ -11,7 +11,8 @@
 window.T2kEmbed = (() => {
   const OPEN = "spotify:track:3VTNVsTTu05dmTsVFrmGpK";          // the song of the calendar (OPEN in js/t2kyou.js), for everyone
   const forced = location.hostname === "localhost" && location.port === "8766" && new URLSearchParams(location.search).has("embed");
-  const on = () => forced || (!T2kLink.linked() && T2kLink.came());
+  const INSTEAD = true;                                         // a trial: this player with Spotify linked too; false = then the link plays (T2kLink.along)
+  const on = () => forced || (T2kLink.linked() ? INSTEAD : T2kLink.came());      // the link still finds the songs and covers
   const REFUSED = 6000;                                         // ms without a sound: the browser wants a tap in the player
   let dock = null, player = null, making = null;                // making: the promise of the player
   let turn = 0, loaded = null, timer = 0;

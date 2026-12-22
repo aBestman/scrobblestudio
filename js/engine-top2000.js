@@ -481,7 +481,7 @@
         const by = new Map(Object.entries(d.by).map(([a, ids]) => [fold(a), ids.map((i) => artists[i])])), one = new Map();
         for (const [a, list] of by) if (list.length === 1) one.set(a.replace(/^the /, ""), list);
         for (const a of artists) if (!one.has(foldArtist(a.name))) one.set(foldArtist(a.name), [a]);
-        return (origin = { source: d.source, artists, by, one });      // one: without "the", for the separate artists of a duet the list doesn't have
+        return (origin = { source: d.source, countries: d.countries, artists, by, one });      // one: without "the", for the separate artists of a duet the list doesn't have
       })
       .catch((e) => { originsLoading = null; throw new Error("Couldn't load where the artists come from (" + e.message + ")."); });
     return originsLoading;
@@ -492,19 +492,19 @@
     return [...new Set(who.map((x) => x.country).filter(Boolean))];
   }
   // /api/t2k/origins, one of:
-  //   (nothing)     everybody: { source, artists: [{ name, person, country, place, placeCountry, lat, lon, how, mbid, songs: [id] }] }
-  //   country=NL    only the artists of that country      artist=<name> or id=<song id>   only who that is: { artists }
-  // country = where the act belongs, placeCountry = where the place is (Freddie Mercury: GB, born in TZ). how: "formed" (band),
+  //   (nothing)     everybody: { source, countries, artists: [{ name, person, country, place, placeCountry, lat, lon, how, mbid, songs: [id] }] }
+  //   country=NL    only the artists of that country      artist=<name> or id=<song id>   only who that is: { countries, artists }
+  // countries: { NL: ["Nederland", "Netherlands"] }, the Dutch and the English name of every code. country = where the act belongs, placeCountry = where the place is (Freddie Mercury: GB, born in TZ). how: "formed" (band),
   // "born" (person) or "based" (all that's known). What isn't known is null.
   async function origins(q) {
     const [T, O] = await Promise.all([loadT2k(), loadOrigins()]);
     const one = q.get("id") ? T.songs[Number(q.get("id"))]?.a : q.get("artist");
     if (q.get("id") && !one) fail("That song isn't in the Top 2000 lists.");
-    if (one) return { artists: O.by.get(fold(one)) || [] };
+    if (one) return { countries: O.countries, artists: O.by.get(fold(one)) || [] };
     const songs = new Map();
     for (const s of T.songs) for (const a of O.by.get(fold(s.a)) || []) (songs.get(a) || songs.set(a, []).get(a)).push(s.id);
     const want = q.get("country")?.toUpperCase();
-    return { source: O.source, artists: O.artists.filter((a) => !want || a.country === want).map((a) => ({ ...a, songs: songs.get(a) || [] })) };
+    return { source: O.source, countries: O.countries, artists: O.artists.filter((a) => !want || a.country === want).map((a) => ({ ...a, songs: songs.get(a) || [] })) };
   }
 
   window.Engine.t2k = {

@@ -55,7 +55,8 @@ Bigger features can live in their own engine file, loaded after `engine.js`. It 
   [[name, province, [[song id, pct, men, women, other] × 10]]], ages: [[label, [[song id, pct] × 10]]], missing } } }`.
   Loaded on demand by route `t2k/stats` (`place=`, `age=` or `id=`; nothing = what there is). No page uses it yet.
   A negative song id = a song that was never in the Top 2000: -1 is `extra[0]`.
-- Where artists come from (`data/top2000_artists.json`, made with `top2000-tools/artist_origins.py`): `{ source, artists: [[name,
+- Where artists come from (`data/top2000_artists.json`, made with `top2000-tools/artist_origins.py`): `{ source, countries: { code: [Dutch
+  name, English name] }, artists: [[name,
   person 0/1, country, place, place's country, lat, lon, "formed" | "born" | "based", MusicBrainz id]], by: { "artist as in
   top2000.json": [index in artists] } }`; a duet has more than one. Route `t2k/origins` (`artist=`, `id=`, `country=`; nothing =
   everybody, with song ids). Wrapped's map counts this year's votes per country with `Engine.t2k.countries(artist)`. Artists that only got votes and never were in the Top 2000 are NOT in it (that

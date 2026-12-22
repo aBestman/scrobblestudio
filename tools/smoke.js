@@ -50,7 +50,7 @@ export async function run() {
     await check("t2k song", "/api/t2k/song?id=0", (d) => d.positions.length === d.years.length || "length mismatch");
     await check("t2k suggest", "/api/t2k/suggest?q=queen", (d) => d.artists[0]?.name === "Queen" || "Queen not first");
     // Statistics: complete, and still linked to the right songs (nearly every one is in that year's list).
-    await check("t2k origins", "/api/t2k/origins", (d) => (d.artists.length > 2000 && d.artists.every((a) => a.songs.length) && d.artists.filter((a) => a.lat !== null).length > d.artists.length * .8) || "artists, songs or places missing");
+    await check("t2k origins", "/api/t2k/origins", (d) => (d.artists.length > 2000 && d.artists.every((a) => a.songs.length && d.countries[a.country]) && d.artists.filter((a) => a.lat !== null).length > d.artists.length * .8) || "artists, songs or places missing");
     await check("t2k origins song", "/api/t2k/origins?id=0", (d) => (d.artists.length === 1 && d.artists[0].country === "GB") || "Queen should be British");
     const st = await api("/api/t2k/stats");
     await check("t2k stats", "/api/t2k/stats", (d) => (d.places.length > 300 && d.ages.length === 17) || "places / ages missing");

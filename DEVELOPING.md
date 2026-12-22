@@ -128,6 +128,8 @@ The redesign and its fixes are built next to the live app, not in it:
   The play button in an opened song uses the address that came with your list, else looks the song
   up (remembered in `t2k-spotify-tracks`) and plays it on the open Spotify app: needs Premium and two more scopes, which logins of before don't have
   ("Connect again"). The button beside the search, "Play songs when I tap them" (`t2k-play-open`, off by default), does the same for a song you tap; while it's on the lists have no play buttons. The song that's playing is a pill at the bottom with its position; its cover pauses and plays, its text = go there. Test only with a mocked fetch.
+- **"you tried so hard..."** (`tried()` in js/t2kyou.js): only for who voted for a song that was in the edition before and is out now; the one that was highest. On localhost
+  everybody else gets the song in `SAMPLE`: **take `SAMPLE` out before a release** (the yearly tool shows the live app on localhost too).
 - **Testing while building**: only the pages of Wrapped that changed, with the ones next to them, at phone size (412 × 915), with `tools/slide.js`. The complete check (every page, a small phone, desktop, without Spotify, the images to share, the smoke test) is for a release.
 - **Release**: merge `dev` into `main`, run the smoke test, then step 4 above.
 

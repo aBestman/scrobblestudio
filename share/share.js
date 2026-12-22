@@ -1083,7 +1083,7 @@
     const t = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(t.error_description || t.error || `Spotify ${r.status}`);
     const old = sp.get();
-    sp.set({ clientId, access: t.access_token, refresh: t.refresh_token || old.refresh || null, until: Date.now() + ((t.expires_in || 3600) - 60) * 1000 });
+    sp.set({ clientId, access: t.access_token, refresh: t.refresh_token || old.refresh || null, scope: t.scope || old.scope || "", until: Date.now() + ((t.expires_in || 3600) - 60) * 1000 });
   }
   // Back from Spotify's login with ?code=…&state=f2k: finish it and clean the address.
   (async () => {

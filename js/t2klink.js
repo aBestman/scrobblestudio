@@ -5,6 +5,7 @@
 window.T2kLink = (() => {
   const STORE = "friends2000-share";                            // { cur, lists: [{ id, key, title }] }: derived keys, never passwords
   const SP_STORE = "friends2000-spotify", SP_VERIFIER = "friends2000-sp-verifier", SP_SCOPE = "user-read-currently-playing";
+  const SP_SONGS = "streaming user-read-email user-read-private";      // whole songs in Wrapped (js/t2kembed.js); Spotify's player asks for all three
   const SP_PLAY = "user-read-playback-state user-modify-playback-state";        // only asked for here: the share page never plays
   const DEV = location.hostname === "localhost" && location.port === "8766";      // only there: the test list (see DEVELOPING.md)
   const $ = (s) => document.querySelector(s);
@@ -135,7 +136,7 @@ window.T2kLink = (() => {
     write(SP_VERIFIER, { verifier, clientId, view: location.search });
     location.href = "https://accounts.spotify.com/authorize?" + new URLSearchParams({
       client_id: clientId, response_type: "code", redirect_uri: redirect(), state: location.hostname === "localhost" ? "t2k-localhost" : "t2k",
-      code_challenge_method: "S256", code_challenge: challenge, scope: `${SP_SCOPE} ${SP_PLAY}`,
+      code_challenge_method: "S256", code_challenge: challenge, scope: `${SP_SCOPE} ${SP_PLAY} ${SP_SONGS}`,
     });
   }
   async function token(params, clientId) {
@@ -143,7 +144,7 @@ window.T2kLink = (() => {
       headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: clientId, ...params }) });
     const t = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(t.error_description || t.error || `Spotify ${r.status}`);
-    sp.set({ clientId, access: t.access_token, refresh: t.refresh_token || sp.get().refresh || null, until: Date.now() + ((t.expires_in || 3600) - 60) * 1000 });
+    sp.set({ clientId, access: t.access_token, refresh: t.refresh_token || sp.get().refresh || null, scope: t.scope || sp.get().scope || "", until: Date.now() + ((t.expires_in || 3600) - 60) * 1000 });
   }
   // Back from Spotify's login. The address is put right at once, before t2klist.js reads it.
   const back = (() => {
@@ -446,7 +447,7 @@ window.T2kLink = (() => {
       } catch (err) { msg.textContent = err.message; }
       b.disabled = false;
     });
-    $("#spOn").addEventListener("click", async () => { now.err = ""; try { await login((linked() && sp.get().clientId) || CLIENT); } catch (err) { $("#spMsg").textContent = err.message; } });
+    $("#spOn").addEventListener("click", async () => { now.err = ""; try { await relink(); } catch (err) { $("#spMsg").textContent = err.message; } });
     // The same switch is in the settings of share/ (share/share.js), which sends you here while this says "new".
     $("#look").addEventListener("change", () => { localStorage.removeItem("friends2000-look"); location.href = "share/"; });
     $("#tapPlay").addEventListener("click", () => {
@@ -472,5 +473,9 @@ window.T2kLink = (() => {
     await finish();
     beat();
   }
-  return { first, start, look, came: () => came.size > 0, play, hold, opened, along, sleeve, linked, settings: openSettings, rematch: () => hooks && rematch(), drawn: show };
+  // For the player in Wrapped (js/t2kembed.js): may it play whole songs, its key, and a song in it from `ms` on.
+  const whole = () => linked() && (sp.get().scope || "").split(" ").includes("streaming");
+  const playIn = (id, uri, ms) => ask("me/player/play?device_id=" + encodeURIComponent(id), { method: "PUT", body: JSON.stringify({ uris: [uri], position_ms: ms }) });
+  const relink = () => login((linked() && sp.get().clientId) || CLIENT);
+  return { first, start, whole, key: access, playIn, relink, look, came: () => came.size > 0, play, hold, opened, along, sleeve, linked, settings: openSettings, rematch: () => hooks && rematch(), drawn: show };
 })();

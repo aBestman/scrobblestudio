@@ -735,6 +735,18 @@ window.T2kYou = (() => {
     });
   }
   const TRIAL = true;                                           // Wrapped is still an experiment: on every page the speed, once more and all over
+  // Below the switch at the names: what you hear, and what to do for whole songs.
+  const HOW = {
+    whole: ["Je hoort hele nummers via jouw Spotify Premium."],
+    again: ["Nu hoor je fragmenten. Hele nummers met Premium? Log nog één keer in.", "Hele nummers aanzetten", "data-relink"],
+    clips: ["Nu hoor je fragmenten. Met Spotify Premium hoor je hele nummers.", "Koppel Spotify", "id=\"joinSp\""],
+    premium: ["Je hoort fragmenten: dit Spotify-account heeft geen Premium. Heb je een ander account?", "Ander account koppelen", "data-relink"],
+    guest: ["Je hoort fragmenten: je staat nog niet op de lijst voor hele nummers. Vraag de eigenaar om je toe te voegen."],
+    browser: ["Je hoort fragmenten: hele nummers lukken in deze browser niet. Open Wrapped in Chrome of Safari.", "Probeer opnieuw", "data-whole"],
+  };
+  const howText = () => { if (!T2kEmbed.on() || !sound()) return ""; const [text, act, at] = HOW[T2kEmbed.how()] || HOW.browser; return `<small class="hint">${text}</small>${act ? `<button type="button" class="do" ${at}>${act}</button>` : ""}`; };
+  const sayHow = () => { const el = $("#spHow"); if (el) el.innerHTML = howText(); };
+  addEventListener("t2k-how", sayHow);
   let told = {};                                                // the story you're in: its facts, cards (chance picks their songs only once) and where you are
   function drawStory() {
     const who = me(), f = who && facts(who, wrapped), on = T2kEmbed.on() || T2kLink.linked();
@@ -749,7 +761,7 @@ window.T2kYou = (() => {
     const all = who ? [...new Set([latest, f.year, ...other])].sort((a, b) => b - a) : [];
     const editions = all.length < 2 ? "" : `<div class="editions" role="group" aria-label="Welk jaar?">${all.map((y) => `<button type="button" class="hit chip${y === f.year ? " on" : ""}" data-wrapped="${go(y)}" aria-pressed="${y === f.year}">${y}</button>`).join("")}</div>`;      // the latest first
     const cover = `<section class="leaf cover"><div><p>${who ? esc(hooks.lists().own.name) : "Wrapped"}</p>${big(who ? esc(who.name) : "Wie?")}${picker(who, "Wie ben je?")}${editions}
-      ${!who ? "" : on ? `<label class="switch"><span>Spotify speelt mee</span><input type="checkbox" role="switch" id="along"${sound() ? " checked" : ""}></label>` : `<button type="button" class="do" id="joinSp">Koppel Spotify</button><small class="hint">om je nummers onderweg te horen</small>`}${TRIAL && chosen() ? `<div class="end"><button type="button" class="small" data-speeds>Kopieer snelheden</button></div>` : ""}</div>${who ? `<i class="swipe" aria-hidden="true"></i>` : ""}</section>`;
+      ${!who ? "" : on ? `<label class="switch"><span>Spotify speelt mee</span><input type="checkbox" role="switch" id="along"${sound() ? " checked" : ""}></label><div id="spHow">${howText()}</div>` : `<button type="button" class="do" id="joinSp">Koppel Spotify</button><small class="hint">om je nummers onderweg te horen</small>`}${TRIAL && chosen() ? `<div class="end"><button type="button" class="small" data-speeds>Kopieer snelheden</button></div>` : ""}</div>${who ? `<i class="swipe" aria-hidden="true"></i>` : ""}</section>`;
     const years = `<div class="end whens">${other.map((y) => `<button type="button" class="small" data-wrapped="${go(y)}">${y}</button>`).join("")}</div>`;
     const skip = `<section class="leaf skip"><div><h3>Maar jij hebt helaas niet gestemd...</h3><h3>Volgend jaar beter?</h3>${other.length ? `<p>Zie hier je Wrapped van andere jaren</p>${years}` : ""}</div></section>`;      // instead of all the cards
     const tune = (s) => s ? `<i class="tune" data-tune="${s.id}" hidden></i>` : "";      // the song that plays along; nothing to see
@@ -1111,11 +1123,13 @@ window.T2kYou = (() => {
       if (scale) { scaling = scale.dataset.scale; return mark(); }
       if (e.target.closest("[data-speeds]")) return void navigator.clipboard.writeText(`Snelheden Wrapped: ${chosen()}`).then(() => hooks.say("Gekopieerd", chosen()), () => hooks.say("Snelheden", chosen()));
       if (e.target.closest("#joinSp")) T2kLink.settings();
+      if (e.target.closest("[data-relink]")) T2kLink.relink().catch((x) => console.warn(x));
+      if (e.target.closest("[data-whole]")) { T2kEmbed.again(); sayHow(); T2kEmbed.card(null, sound); }
     });
     $("#extra").addEventListener("input", (e) => { if (e.target.closest(".tempo")) { setTempo(e.target.value); } });
     $("#extra").addEventListener("change", (e) => {
       if (e.target.closest(".tempo")) { told.seen.delete(told.at); return draw(); }      // this page again, at the new speed
-      if (e.target.id === "along") { localStorage.setItem(SOUND, e.target.checked ? "1" : "0"); if (T2kEmbed.on()) { if (sound()) T2kEmbed.card(null, sound); else T2kEmbed.stop(); } } });
+      if (e.target.id === "along") { localStorage.setItem(SOUND, e.target.checked ? "1" : "0"); sayHow(); if (T2kEmbed.on()) { if (sound()) T2kEmbed.card(null, sound); else T2kEmbed.stop(); } } });
   }
   function leave(list, id) {                                    // to a song in one of the lists; back leads to where you were on Stats
     if (view === "you") cut.at = { page: scrollY, list: $(".votes .ten").scrollTop };

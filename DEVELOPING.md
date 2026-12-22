@@ -14,7 +14,6 @@ sw.js                 service worker: offline copy of the app files (list + vers
 style.css             all styling (colours as variables, phone rules in @media blocks)
 data/top2000.json     every Top 2000 edition (made outside this repository, see "Once a year")
 data/top2000_stats.json  NPO's top 10 per municipality and age group, by song id (same)
-data/votes.enc.json   vote lists, encrypted (same)
 
 js/engine.js          the "server": data in IndexedDB, Last.fm/Spotify/weather fetching, and every
                       answer the pages need, asked as  await api("/api/<route>?…")
@@ -24,17 +23,10 @@ js/engine-tidy.js     engine add-on: one name per song / album / artist when the
 js/engine-top2000.js  engine add-on: Top 2000 lists, matching with your scrobbles, /api/t2k/* routes
 js/engine-library.js  engine add-on: data library (Last.fm tags, covers, durations, bios per artist/album/song),
                       filled in the background; /api/library/* routes, Engine.library.item(kind, key)
-js/engine-votes.js    engine add-on: Top 2000 vote lists (Settings → Top 2000 vote lists), read-only. Decrypts data/votes.enc.json
-                      with the password (WebCrypto) and keeps it in IndexedDB "votes"; songs linked with
-                      Engine.t2k.pair(artist, title). Built on the PC (see "Once a year")
-js/engine-friends.js  engine add-on: Friends2000 — groups of friends (IndexedDB "friends"), a list from the ticked
-                      people's votes (ties: the real Top 2000, latest edition), moves vs the round before, stats
 js/nav.js             the side menu (same on every page)
 js/app.js             Scrobbles page, Playlist Studio, page switching, shared helpers ($, esc, fmt, toast, …)
 js/song.js            Deep Dive page (artist ‹ song › album, skyline, year rings)
 js/top2000.js         Top 2000 page
-js/friends.js         Friends2000 page (groups, list with voter circles, Spotify, per-voter profiles); almost
-                      everything filters the list when tapped (FILTERS in friends.js)
 share/                the Friends2000 share page for friends: stand-alone (own share.css/share.js, nothing from
                       the app), not cached by sw.js. Lists are share/<id>.json, encrypted (see below)
 js/race.js            Bar race page
@@ -85,7 +77,7 @@ Bigger features can live in their own engine file, loaded after `engine.js`. It 
    ```js
    await (await import("./tools/smoke.js")).run()
    ```
-   It asks the engine everything the pages ask and checks the answers (≈37 checks, all should pass; the Friends2000 ones only run when the vote lists are loaded).
+   It asks the engine everything the pages ask and checks the answers (≈37 checks, all should pass).
    Also look at the page on a phone-sized window (375 px): nothing may stick out sideways.
 4. **Release**:
    ```powershell
@@ -97,8 +89,8 @@ Bigger features can live in their own engine file, loaded after `engine.js`. It 
 
 ### The DEV version (branch `dev`, from 2026-12-20)
 The redesign and its fixes are built next to the live app, not in it:
-- **Live** = branch `main`, the `web` folder. Keep it on `main`: publish-shares.ps1 and publish-votes.ps1 commit and
-  push whatever branch is checked out there. GitHub Pages builds from `main`. The tag `live-v85` is the way back.
+- **Live** = branch `main`, the `web` folder. Keep it on `main`: the Top 2000 tools commit and push the
+  share files there. GitHub Pages builds from `main`. The tag `live-v85` is the way back.
 - **DEV** = branch `dev`, its own folder outside OneDrive (a git worktree). Run it on its own port, from any folder:
   ```powershell
   py -m http.server 8766 --bind 127.0.0.1 --directory C:\Users\adria\ScrobbleStudio-dev
@@ -147,23 +139,13 @@ The redesign and its fixes are built next to the live app, not in it:
 - Spotify playlists report with `spotifyReport(r)` (app.js): songs really in the playlist, and bullet lists of
   songs not found, the same Spotify song as another, and added with a different title. The numbers add up.
 
-### Sharing Friends2000 lists (share/)
-Friends2000 → "Share with friends" (route `friends/share`) makes a cut-down copy of the list on screen (that group and
-those years; songs with who voted in which year, Top 2000 facts, per-voter numbers; no scrobbles) and encrypts it
-with a password. One PBKDF2-SHA256 step (600k, fixed salt) gives 64 bytes: a hash of the first half is the file
-name `share/<id>.json`, the second half the AES-GCM key. So **each password opens its own list** on the same page,
-and the file names give nothing away. `shareKey()` in engine-friends.js and share/share.js must stay the same.
-- Publish: the app saves `<id>.json` straight into `share/` when that folder is linked on the Friends2000 page
-  (File System Access, Chrome/Edge; handle in IndexedDB "shareDir"), else in Downloads (then move it into `share/`).
-  Then `powershell -File top2000-tools\publish-shares.ps1` (next to `web`) commits + pushes every new/changed/removed `share/*.json` and waits
-  until GitHub Pages serves them. Same password again = same file name, so it replaces the old version. To take a
-  list offline: delete its file and run the script.
-- The app remembers which shares it made (IndexedDB "shares", no passwords) and checks whether each is online.
-  "Keep it up to date on this device" (on by default) also keeps that share's AES key there (a non-extractable
-  CryptoKey, not the password); route `friends/refresh` then remakes every such share made from older vote lists
-  (it opens Friends2000 → saves into the linked folder, or offers a "Save them" button when the browser wants
-  permission first). Shares without a kept key show "older vote lists" until they're made again.
-- The share page ranks the list itself from the votes (same rules as `ballot()` in engine-friends.js), so its year
+### The share pages (share/ and top2000.html)
+A list is a file `share/<id>.json`: songs with who voted in which year, Top 2000 facts, per-voter numbers and Spotify links,
+encrypted with a password. One PBKDF2-SHA256 step (600k, fixed salt) gives 64 bytes: a hash of the first half is the file
+name, the second half the AES-GCM key. So **each password opens its own list** on the same page, and the file names give
+nothing away. The files are made by the Top 2000 tools, outside this repository (see "Once a year"); `shareKey()` in its
+page/shares.js, in share/share.js and in js/t2klink.js must stay the same. Taking a list offline = removing its file.
+- The share page ranks the list itself from the votes (same rules as `ballot()` in the tools' page/shares.js), so its year
   chips work. Friends can tick "Remember on this device" (keeps the derived key, never the password, in localStorage
   `friends2000-share` as `{ cur, lists: [{ id, key, title }] }`; the older `{ id, key }` is read as one list). Several
   lists can be kept: Settings (gear) → "Lists on this device" switches or forgets them, "+ Open another list" shows
@@ -193,11 +175,14 @@ and the file names give nothing away. `shareKey()` in engine-friends.js and shar
   The one exception is the Spotify Client ID in js/t2klink.js: public by design. Never a Client Secret.
 - Commits: author `aBestman <aBestman@users.noreply.github.com>`.
 
-### Once a year: outside this repository
-New Top 2000 editions, NPO's statistics, the vote lists and their Spotify links are made on the PC, in the folder
-`top2000-tools` next to `web` (its README has the steps). The apps only read what comes out:
-`data/top2000.json`, `data/top2000_stats.json`, `data/votes.enc.json` and `share/<id>.json`.
+### Once a year: the Top 2000 tools, outside this repository
+The vote lists, their Spotify links, the lists for the share pages and new editions of the Top 2000 have an app of their own,
+only on the PC: the folder `top2000-tools` next to `web` (`start.bat`; its README has the steps). This repository only gets
+what comes out: `share/<id>.json`, `data/top2000.json` and `data/top2000_stats.json`.
+- It uses js/engine.js and js/engine-top2000.js from here (`Engine.t2k.pair()` matches the votes with the Top 2000), and
+  js/t2klink.js to search Spotify (`T2kLink.look()`). Check it when those change.
 - After a new edition: set `T2K_DEFAULT_YEAR` in js/top2000.js and release.
-- A song in the vote lists is `[artist, title, free, Spotify id, cover code]` (the last two only when known); in a share
-  file they're `s: [id, code]`. So opening your list costs no searches: `came` in js/t2klink.js. Only inside the
-  encrypted files: a public list of links would show which songs were voted for.
+- A song in a share file has `s: [Spotify id, cover code]` when known, so opening your list costs no searches: `came` in
+  js/t2klink.js. Only inside the encrypted files: a public list of links would show which songs were voted for.
+- Until v99 Friends2000 was a page of the app (groups, vote lists behind a password in Settings). What it kept on a device
+  (IndexedDB "votes", "votesKey", "friends", "shares") isn't used any more.

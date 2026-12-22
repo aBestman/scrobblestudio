@@ -5,8 +5,8 @@
 const VERSION = "ss-v99";
 const FILES = [
   "./", "index.html", "settings.html", "locations.html", "top2000.html", "style.css", "glass.css",
-  "js/engine.js", "js/engine-tidy.js", "js/engine-top2000.js", "js/engine-library.js", "js/engine-friends.js", "js/engine-votes.js", "js/app.js", "js/settings.js", "js/locations.js", "js/chart.umd.min.js",
-  "js/nav.js", "js/race.js", "js/song.js", "js/songlab.js", "js/top2000.js", "js/t2klink.js", "js/t2kembed.js", "js/t2kyou.js", "js/t2klist.js", "js/friends.js", "data/top2000.json", "data/top2000_stats.json",
+  "js/engine.js", "js/engine-tidy.js", "js/engine-top2000.js", "js/engine-library.js", "js/app.js", "js/settings.js", "js/locations.js", "js/chart.umd.min.js",
+  "js/nav.js", "js/race.js", "js/song.js", "js/songlab.js", "js/top2000.js", "js/t2klink.js", "js/t2kembed.js", "js/t2kyou.js", "js/t2klist.js", "data/top2000.json", "data/top2000_stats.json",
   "manifest.webmanifest", "icon-192.png", "icon-512.png",
 ];
 

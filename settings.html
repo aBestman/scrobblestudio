@@ -111,21 +111,6 @@
       <div class="param-row"><button class="btn ghost" id="libToggle">Pause</button></div>
     </section>
 
-    <section class="card" id="votes">
-      <div class="card-head"><h2>Top 2000 vote lists</h2></div>
-      <p class="hint">Your own and your friends' NPO Top 2000 vote lists, linked to the Top 2000 lists and your scrobbles.
-        They're collected on the PC and published with the app, encrypted. Type the
-        password to load them on this device; the password isn't saved.</p>
-      <p class="hint" id="voteStatus"></p>
-      <form class="param-row" id="voteForm" autocomplete="on">
-        <input type="text" name="username" value="vote lists" autocomplete="username" hidden>
-        <input type="password" id="votePassword" class="vote-pw" autocomplete="current-password" placeholder="Password" required>
-        <button class="btn" id="voteLoad" type="submit">Load</button>
-        <label class="hint" title="Keeps a key made from the password (not the password itself) on this device, so newer vote lists load by themselves when you open Friends2000. Anyone using this browser on this device can then open them."><input type="checkbox" id="voteRemember"> Remember on this device (update automatically)</label>
-        <button class="link-btn" id="voteForget" type="button" hidden>remove from this device</button>
-      </form>
-      <div id="votePeople" class="vote-people"></div>
-    </section>
     <section class="card" id="lab">
       <div class="card-head"><h2>Experimental</h2></div>
       <label class="check-row"><input type="checkbox" id="showLab"> Show experimental pages in the menu</label>
@@ -145,7 +130,6 @@
   <script src="js/engine-tidy.js?v=99"></script>
   <script src="js/engine-top2000.js?v=99"></script>
   <script src="js/engine-library.js?v=99"></script>
-  <script src="js/engine-votes.js?v=99"></script>
   <script src="js/nav.js?v=99"></script>
   <script src="js/settings.js?v=99"></script>
   <script src="js/locations.js?v=99"></script>

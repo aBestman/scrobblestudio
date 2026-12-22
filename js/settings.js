@@ -45,62 +45,6 @@ $("#libToggle").addEventListener("click", async () => {
 showLibrary();
 setInterval(showLibrary, 2000);
 
-// ---------------------------------------------------------------- 5 · Top 2000 vote lists
-// Read-only here: the lists are built on the PC (votes_builder.py, outside this app) and published encrypted with the app.
-// With the password they're decrypted on this device; the password isn't kept.
-function showVotes(st, remote) {
-  const when = (iso) => iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }) : "?";
-  let line;
-  if (st.loaded) line = `${st.people.length} people · ${st.lists} vote lists · version of ${when(st.updated)}.`;
-  else line = "Not loaded on this device yet.";
-  if (remote && !remote.published) line += st.loaded ? "" : " (No vote lists have been published yet.)";
-  else if (remote?.newer && st.loaded) line += ` <b>A newer version (${when(remote.updated)}) is available:</b> type the password to update.`;
-  $("#voteStatus").innerHTML = line;
-  $("#voteLoad").textContent = st.loaded ? "Update" : "Load";
-  $("#voteForget").hidden = !st.loaded;
-  $("#votePeople").innerHTML = st.people.map((p) => `
-    <div class="vote-person">
-      <div class="vote-person-head"><b>${esc(p.name)}</b><span class="hint">${p.lists.length} edition${p.lists.length === 1 ? "" : "s"}</span></div>
-      ${p.lists.map((l) => `
-        <details class="vote-list">
-          <summary><span class="vote-year">${l.year}</span>
-            <span>${l.songs} songs${l.free ? ` (${l.free} free choice)` : ""}${l.source === "table" ? " · from the old table" : ""} · ${l.inT2k} ever in the Top 2000 · ${l.inScrobbles} in your scrobbles</span>
-            ${l.url ? `<a class="link-btn" href="${esc(l.url)}" target="_blank" rel="noopener">NPO page</a>` : ""}</summary>
-          <ol class="vote-tracks">${l.tracks.map((t) => `<li>${esc(t.artist)} – ${esc(t.title)}${t.free ? ' <span class="hint">(free choice)</span>' : ""}
-            ${t.t2k !== null ? ` <a class="t2k-chip${t.t2kLatest ? "" : " old"}" href="./#top2000=${t.t2k}" title="Top 2000${t.t2kLatest ? `: #${t.t2kLatest} in the latest edition` : " (earlier editions)"} · open it on the Top 2000 page">T2K${t.t2kLatest ? ` #${t.t2kLatest}` : ""}</a>` : ""}${t.plays ? ` <span class="tag-mini" title="Your plays">♪ ${fmt(t.plays)}</span>` : ""}</li>`).join("")}</ol>
-        </details>`).join("")}
-    </div>`).join("");
-}
-let voteRemote = null;
-async function refreshVotes(checkRemote) {
-  try {
-    if (checkRemote) $("#voteRemember").checked = (await api("/api/votes/remembered").catch(() => ({}))).remembered || false;
-    if (checkRemote &&(await api("/api/votes/auto").catch(() => ({}))).updated) toast("Vote lists updated to the newest version.", 5000);
-    if (checkRemote) voteRemote = await api("/api/votes/remote").catch(() => voteRemote);
-    showVotes(await api("/api/votes/state"), voteRemote);
-  } catch (e) { $("#voteStatus").textContent = e.message; }
-}
-$("#voteForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const btn = $("#voteLoad"), pw = $("#votePassword");
-  btn.disabled = true; $("#voteStatus").textContent = "Unlocking…";
-  try {
-    const st = await api("/api/votes/sync", { method: "POST", body: JSON.stringify({ password: pw.value, remember: $("#voteRemember").checked }) });
-    pw.value = "";
-    voteRemote = await api("/api/votes/remote").catch(() => null);
-    showVotes(st, voteRemote);
-    toast(`Loaded: ${st.people.length} people, ${st.lists} vote lists.${st.remembered ? " Newer versions now load by themselves." : ""}`, 5000);
-  } catch (err) { toast(err.message, 6000); refreshVotes(false); }
-  btn.disabled = false;
-});
-$("#voteForget").addEventListener("click", async () => {
-  if (confirm("Remove the vote lists from this device? You can load them again with the password.")) showVotes(await api("/api/votes/forget"), voteRemote);
-});
-// Another tab loaded them, or you come back to this tab / the app.
-if ("BroadcastChannel" in window) new BroadcastChannel("ss-votes").addEventListener("message", () => refreshVotes(false));
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refreshVotes(false); });
-refreshVotes(true);
-
 // ---------------------------------------------------------------- 2 · Tidy names (engine-tidy.js)
 async function showTidy() {
   let r;

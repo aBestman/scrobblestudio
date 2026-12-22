@@ -370,52 +370,6 @@
     </main>
   </div>
 
-  <!-- ============================================================ Friends2000: your own Top 2000 from friends' votes -->
-  <div class="page" data-page="friends" hidden>
-    <main class="page-main">
-      <section class="card fr-groups" id="frGroups"></section>
-      <div id="frBody">
-        <section class="stats fr-cards" id="frCards"></section>
-        <div class="fr-grid">
-          <section class="card fr-listcard" id="frListCard">
-            <div class="card-head"><h2 id="frTitle">Your list</h2></div>
-            <div class="fr-years" id="frYears" title="All years by default; tap years to use only those"></div>
-            <p class="hint fr-info" id="frInfo"></p>
-            <div class="fr-filter" id="frFilter"></div>
-            <ol class="t2k-list fr-list" id="frList"></ol>
-            <div id="frDropped"></div>
-          </section>
-          <aside class="fr-side">
-            <section class="card fr-spotify">
-              <h2>Spotify playlist</h2>
-              <p class="hint">The list in this order. Songs are looked up one by one; afterwards you see how many were added. Or export it to Soundiiz, which makes the playlist for you.</p>
-              <label class="fr-field">Name <input type="text" id="frPlName"></label>
-              <label class="fr-field">Songs <select id="frPlSize"></select></label>
-              <button type="button" class="btn spotify" id="frPlCreate">Create on Spotify</button>
-              <button type="button" class="btn ghost" id="frPlSoundiiz" title="Download a file to import on soundiiz.com: Soundiiz makes the playlist on Spotify or another service">Export to Soundiiz</button>
-              <p class="msg" id="frPlMsg"></p>
-            </section>
-            <section class="card fr-share">
-              <h2>Share with friends</h2>
-              <p class="hint">A read-only page with this list (these people and years) for friends: <a href="share/" target="_blank" rel="noopener">the share page</a>.
-                They type the password; <b>each password opens its own list</b>, so give each group its own. Your scrobbles stay out.</p>
-              <label class="fr-field">Title <input type="text" id="frShTitle"></label>
-              <label class="fr-field"><span>Spotify playlist link <small>(optional)</small></span> <input type="url" id="frShPlaylist" placeholder="https://open.spotify.com/playlist/…"></label>
-              <label class="fr-field"><span>Password <small>(10+ characters; a short sentence works well)</small></span> <input type="password" id="frShPw" autocomplete="new-password"></label>
-              <label class="fr-field">Password again <input type="password" id="frShPw2" autocomplete="new-password"></label>
-              <label class="fr-field fr-check" title="Keeps a key made from the password (not the password itself) on this device, so the share is remade by itself whenever the vote lists change."><input type="checkbox" id="frShKeep" checked> Keep it up to date on this device</label>
-              <button type="button" class="btn" id="frShMake">Make share file</button>
-              <div class="msg" id="frShMsg"></div>
-              <div id="frShares"></div>
-            </section>
-            <section class="card fr-extra" id="frExtra"></section>
-          </aside>
-        </div>
-        <section class="card"><div class="card-head"><h2>Per voter</h2></div><div id="frPeople"></div></section>
-      </div>
-    </main>
-  </div>
-
   <!-- ============================================================ Deep Dive (artist ‹ song › album) -->
   <div class="page" data-page="song" hidden>
     <main class="page-main">
@@ -515,14 +469,11 @@
   <script src="js/engine-tidy.js?v=99"></script>
   <script src="js/engine-top2000.js?v=99"></script>
   <script src="js/engine-library.js?v=99"></script>
-  <script src="js/engine-votes.js?v=99"></script>
-  <script src="js/engine-friends.js?v=99"></script>
   <script src="js/nav.js?v=99"></script>
   <script src="js/app.js?v=99"></script>
   <script src="js/race.js?v=99"></script>
   <script src="js/song.js?v=99"></script>
   <script src="js/top2000.js?v=99"></script>
-  <script src="js/friends.js?v=99"></script>
   <script src="js/songlab.js?v=99"></script>
 </body>
 </html>

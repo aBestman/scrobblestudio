@@ -78,13 +78,6 @@ export async function run() {
         (d) => d.items.some((i) => i.artist === other) || `${other} missing`);
     }
   }
-  // Friends2000 (only when the vote lists are loaded on this device)
-  if (window.Engine && (await api("/api/friends/state").catch(() => ({}))).loaded) {
-    await check("friends list", "/api/friends/list", (d) => d.rows.every((r, k) => k === 0 || r.votes <= d.rows[k - 1].votes)
-      && d.rows.reduce((n, r) => n + r.votes, 0) === d.stats.votes || "not sorted / votes don't add up");
-    await check("friends one year", "/api/friends/list?years=2025", (d) => !d.years.length || (d.years.length === 1 && d.single) || "years ignored");
-    await check("friends song", "/api/friends/song?t2k=1", (d) => Array.isArray(d.voters) || "bad shape");
-  }
   const failed = results.filter((r) => !r.ok);
   console.table(results);
   console.log(failed.length ? `❌ ${failed.length} of ${results.length} failed` : `✅ all ${results.length} passed`);

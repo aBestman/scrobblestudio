@@ -234,7 +234,7 @@ function t2kChip(f) {
   const tip = `Top 2000: ${f.latest ? `#${f.latest} in ${f.latestYear}, ` : ""}best #${f.best} (${f.bestYear}), in ${f.editions} edition${f.editions === 1 ? "" : "s"}. Tap to open it on the Top 2000 page.`;
   return ` <button type="button" class="t2k-chip${f.latest ? "" : " old"}" data-t2k="${f.id}" title="${esc(tip)}">T2K${f.latest ? ` #${f.latest}` : ""}</button>`;
 }
-// After making a Spotify playlist (Playlist Studio, Friends2000): how many songs it really holds, and every song
+// After making a Spotify playlist (Playlist Studio): how many songs it really holds, and every song
 // that isn't in it (or is in it differently), as bullet lists. The numbers always add up to the songs asked for.
 function spotifyReport(r) {
   const list = (items, line) => `<ul class="sp-list">${items.map((x) => `<li>${line(x)}</li>`).join("")}</ul>`;
@@ -254,7 +254,7 @@ function spotifyReport(r) {
     ${list(r.approx, (a) => `${esc(a.song)} <span class="hint">→ ${esc(a.found)}</span>`)}</div>`);
   return parts.join("<br>");
 }
-// Export to Soundiiz (Playlist Studio, Friends2000): a CSV file in Soundiiz's own playlist format, to import there
+// Export to Soundiiz (Playlist Studio): a CSV file in Soundiiz's own playlist format, to import there
 // ("Import playlist" → "From file"); Soundiiz then makes the playlist on Spotify (or elsewhere) with its own
 // matching, so Spotify's limit for this app doesn't matter. Songs this device already found on Spotify carry their
 // Spotify link, so Soundiiz matches those exactly. (Soundiiz's import API can't be called from a web page: no CORS.)
@@ -882,7 +882,7 @@ async function loadPlaylistsPage() {
 }
 
 // ---------------------------------------------------------------- pages (#scrobbles, #trends, #playlists)
-const PAGES = { scrobbles: "", song: "· Deep Dive", top2000: "· Top 2000", friends: "· Friends2000", lab: "· Song visual test", race: "· Bar race", playlists: "· Playlist Studio" };
+const PAGES = { scrobbles: "", song: "· Deep Dive", top2000: "· Top 2000", lab: "· Song visual test", race: "· Bar race", playlists: "· Playlist Studio" };
 let currentPage = null;
 
 function pageFromHash() {
@@ -898,7 +898,6 @@ async function refreshPage() {
   if (currentPage === "song") return window.loadSong?.();
   if (currentPage === "lab") return window.loadLab?.();
   if (currentPage === "top2000") return window.loadTop2000?.();
-  if (currentPage === "friends") return window.loadFriends?.();
   if (currentPage === "playlists") return loadPlaylistsPage();
 }
 function showPage() {

@@ -344,9 +344,33 @@
     return { artists, songs };
   }
 
+  // ------------------------------------------------------------------ voters: a circle per name
+  const PALETTE = ["#d51007", "#2f6fdf", "#1a9e48", "#e8a317", "#8e44ad", "#16a3a3", "#e0567a", "#6b8e23",
+    "#c0662b", "#4a5bd4", "#b03aa0", "#2c8c6c", "#a07a10", "#5d6d7e", "#d14f2a", "#3b9bd9"];
+  // Two letters per person, different for everyone: "Anne-Fleur" -> "AF", "Karel" -> "Ka", else a later letter.
+  function initials(names) {
+    const out = new Map(), used = new Set();
+    for (const n of names) {
+      const parts = n.split(/[-\s]+/).filter(Boolean);
+      const tries = [parts.length > 1 ? parts[0][0] + parts[1][0] : "", n.slice(0, 2),
+        ...[...n.slice(2)].filter((c) => /[a-z]/i.test(c)).map((c) => n[0] + c)]
+        .filter((x) => x.length === 2).map((x) => x[0].toUpperCase() + x[1].toLowerCase());
+      const pick = tries.find((x) => !used.has(x.toLowerCase())) || n.slice(0, 2);
+      used.add(pick.toLowerCase());
+      out.set(n, pick.length === 2 && parts.length > 1 ? pick.toUpperCase() : pick);
+    }
+    return out;
+  }
+
+  // All names -> the same circle everywhere: { name, initials, color }.
+  const peopleOf = (all) => {
+    const names = [...all].sort((a, b) => a.localeCompare(b)), ini = initials(names);
+    return names.map((name, i) => ({ name, initials: ini.get(name), color: PALETTE[i % PALETTE.length] }));
+  };
+
   // Your own list from vote lists, in the same shape as the Top 2000 (data()), so a page can show either one.
   // { name, people, lists: [{ who, year, tracks: [[artist, title, free, Spotify id, cover], …] }] } (the last three may be left out; people: Engine.people(names)): one vote per song per list. The edition of a year counts all
-  // votes up to and including that year. Most votes first; equal votes like ballot() in engine-friends.js: the order of
+  // votes up to and including that year. Most votes first; equal votes like ballot() in top2000-tools/page/shares.js: the order of
   // that year's Top 2000, then the best position ever, then the title.
   function ownList({ name, people, lists }) {
     const R = T2K.data, ix = t2kIndex(), years = [...new Set(lists.map((l) => l.year))].sort((a, b) => a - b), byKey = new Map();
@@ -440,6 +464,7 @@
     who: t2kWho, artists: t2kArtists,                          // "Queen & David Bowie" -> ["queen", "david bowie"]; key -> { name, songs }
     data: () => T2K.data,                                      // { years, songs: [{ a, t, y, p: [position per edition] }] } once loaded
   };
+  window.Engine.people = peopleOf;
   window.Engine.route("t2k/list", t2kList);
   window.Engine.route("t2k/song", t2kSong);
   window.Engine.route("t2k/suggest", t2kSuggest);

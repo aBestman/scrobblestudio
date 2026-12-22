@@ -311,6 +311,55 @@ window.T2kYou = (() => {
     return real ? songs().find((s) => s?.real?.id === real.id) || { ...SAMPLE, id: "sample", y: real.y, real, by: [] } : null;
   }
   const tried = (f) => f.lost[0] || sample();
+  // Its way through the list, on the page .tried: a line that you follow year by year. The dot stays where it is, the years scroll by below
+  // it. At every year the line is at its real place; in between it dives towards the edge of the list a few times (DODGES, years before the
+  // end) and gets away, only for show. In the last year it's nearly out twice, and then it is. SPAN: no more years than this.
+  const SPAN = 12, DODGES = [2, 4, 7], WAIT = 2300, YEAR = 330, LAST = 2700, FALLS = .8;      // ms: the words before it, a year, the last one; the part of it after which it goes under
+  function course(f, s) {
+    const R = hooks.lists().t2k, end = R.years.includes(f.year) ? R.years.indexOf(f.year) : R.years.length - 1, from = Math.max(0, end - SPAN, Math.min(end - 4, s.real.p.findIndex(Boolean) - 1));
+    const p = s.real.p.slice(from, end), years = R.years.slice(from, end + 1), n = p.length, OUT = 1.3, top = Math.min(1200, ...p.filter(Boolean));      // 0: its best place, 1: the edge of the list
+    const v = [...p.map((x) => (x ? (x - top) / (2000 - top) : OUT)), OUT], ease = (a, b, u) => a + (b - a) * (1 - Math.cos(Math.PI * u)) / 2, END = [[0, v[n - 1]], [.28, .94], [.44, .66], [.6, .95], [.72, .82], [1, OUT]];
+    const at = (t) => {
+      const i = Math.min(n - 1, Math.floor(t)), u = Math.min(1, t - i);
+      if (i === n - 1) { const k = Math.max(1, END.findIndex(([x]) => u <= x)), [a, x] = END[k - 1], [b, y] = END[k]; return ease(x, y, (u - a) / (b - a)); }
+      const base = ease(v[i], v[i + 1], u);
+      return DODGES.includes(n - i) && p[i] && p[i + 1] ? base + Math.max(0, .94 - base) * Math.sin(Math.PI * u) ** 2 : base;
+    };
+    const when = (ms) => (ms < (n - 1) * YEAR ? ms / YEAR : n - 1 + Math.min(1, (ms - (n - 1) * YEAR) / LAST));      // ms on its way -> how many years far
+    return { p, years, n, at, when, all: (n - 1) * YEAR + LAST, falls: (n - 1) * YEAR + FALLS * LAST };
+  }
+  // Where it all goes in a box of W by H: the dot at X, a year GAP wide, the edge of the list at y(1).
+  const chart = (W, H) => ({ X: W * .54, GAP: Math.max(58, Math.min(76, W * .16)), y: (v) => 9 + (v / 1.3) * (H - 42), axis: H - 7 });
+  const trace = (c, { GAP, y }) => Array.from({ length: c.n * 24 + 1 }, (_, i) => [(i / 24) * GAP, y(c.at(i / 24))]);
+  function draws(leaf, ms) {                                    // the chart after ms on its way
+    const box = leaf.querySelector(".graph"), W = box.clientWidth, H = box.clientHeight, c = (box.course ??= course(told.f, song(leaf.dataset.cover))), g = chart(W, H), edge = g.y(1);
+    if (box.size !== `${W} ${H}`) {
+      box.size = `${W} ${H}`;
+      box.innerHTML = `<svg viewBox="0 0 ${W} ${H}"><clipPath id="sofar"><rect width="${g.X}" height="${H}"/></clipPath><path class="edge" d="M0 ${edge}H${W}"/><text class="edge" x="28" y="${edge + 17}">plek ${num(2000)}</text>
+        <g clip-path="url(#sofar)"><path class="line" d="M${trace(c, g).map((q) => q.map((x) => x.toFixed(1)).join(" ")).join("L")}"/></g><g class="when">${c.years.map((x, i) => `<text x="${i * g.GAP}" y="${g.axis}">${x}</text>`).join("")}</g><circle r="6.5" cx="${g.X}"/></svg><p class="now"><b></b><small>laatste plek in ${c.years[c.n - 1]}</small></p>`;
+    }
+    const t = c.when(ms), y = g.y(c.at(t)), i = Math.min(c.n - 1, Math.round(t)), move = `translate(${(g.X - t * g.GAP).toFixed(1)} 0)`, now = box.querySelector(".now");
+    box.querySelector(".line").setAttribute("transform", move); box.querySelector(".when").setAttribute("transform", move); box.querySelector("circle").setAttribute("cy", y.toFixed(1));
+    box.querySelectorAll(".when text").forEach((el, k) => el.classList.toggle("on", k === Math.round(t)));
+    now.style.translate = `${g.X + 16}px ${Math.max(0, Math.min(edge - 50, y - 14)).toFixed(1)}px`;
+    now.firstChild.textContent = c.p[i] ? `#${num(c.p[i])}` : "";
+    box.classList.toggle("last", t >= c.n - 1); leaf.classList.toggle("out", ms >= c.falls);
+    return ms >= c.all;
+  }
+  const laps = (f, s) => { const c = course(f, s); return `Laatste plek: ${num(c.p[c.n - 1])} in ${c.years[c.n - 1]}, in ${c.years[c.n]} uit de lijst`; };
+  let falling = null;                                           // the page where it's on its way
+  function falls(leaf) {
+    if (falling === leaf) return;
+    falling = leaf;
+    if (leaf.matches(".calm") || matchMedia("(prefers-reduced-motion: reduce)").matches) { draws(leaf, 1e6); return; }
+    let ms = -WAIT, before = performance.now();
+    const step = (now) => {
+      if (falling !== leaf || !leaf.isConnected) return;
+      ms += Math.max(0, now - before) * pace(); before = now;
+      if (!draws(leaf, leaf.matches(".calm") ? 1e6 : Math.max(0, ms))) requestAnimationFrame(step);
+    };
+    draws(leaf, 0); requestAnimationFrame(step);
+  }
   function pages(f) {
     // Taken from the start: the songs of the pages that are about one song, and what the country chose. The others play something else.
     const own = songs(), home = (id) => own.find((s) => s?.real?.id === id)?.id;
@@ -775,7 +824,7 @@ window.T2kYou = (() => {
     const skip = `<section class="leaf skip"><div><h3>Maar jij hebt helaas niet gestemd...</h3><h3>Volgend jaar beter?</h3>${other.length ? `<p>Zie hier je Wrapped van andere jaren</p>${years}` : ""}</div></section>`;      // instead of all the cards
     const tune = (s) => s ? `<i class="tune" data-tune="${s.id}" hidden></i>` : "";      // the song that plays along; nothing to see
     const fallen = ({ quiet, song: s }) => `<section class="leaf tried" data-cover="${s.id}"><div><p class="name"><span lang="en">you tried so hard...</span><button type="button" class="share" data-share aria-label="Deel deze pagina als afbeelding" title="Deel als afbeelding">${SHARE}</button></p>
-      <h3 style="--len:${Math.max(...s.t.split(/\s+/).map((w) => w.length))};--most:${s.t.length > 28 ? 9 : 14}vw">${esc(s.t)}</h3><p class="by">${esc(s.a)}</p><p class="name"><span lang="en">it didn't even matter...</span></p><p class="say">Ondanks jouw stem viel deze topper dit jaar uit de lijst</p></div>${tune(quiet ? null : s)}</section>`;
+      <h3 style="--len:${Math.max(...s.t.split(/\s+/).map((w) => w.length))};--most:${s.t.length > 28 ? 9 : s.t.length > 16 ? 10.5 : 14}vw">${esc(s.t)}</h3><p class="by">${esc(s.a)}</p><div class="graph" role="img" aria-label="${esc(laps(f, s))}"></div><p class="name"><span lang="en">it didn't even matter...</span></p><p class="say">Ondanks jouw stem viel deze topper dit jaar uit de lijst</p></div>${tune(quiet ? null : s)}</section>`;
     const leaf = ({ title, value, unit, text, list, all, sum, art, quiet, auto, song: s }) => `<section class="leaf"${auto ? ` data-auto="${auto}"` : ""}${s || art ? ` data-cover="${(s || art).id}"` : ""}><div><p class="name"><span>${title}</span>${sum ? "" : `<button type="button" class="share" data-share aria-label="Deel deze pagina als afbeelding" title="Deel als afbeelding">${SHARE}</button>`}</p>${big(value, unit)}${text ? `<p class="say">${text}</p>` : ""}${sum ? `<div class="slab"><ul class="rows sum" tabindex="0">${sum.map(([k, v]) => `<li><span>${k}</span><em>${v}</em></li>`).join("")}</ul></div><div class="end"><button type="button" class="do" data-share>${SHARE}Delen</button><button type="button" class="small" data-again>Opnieuw</button></div>${other.length ? `<div class="end whens">${other.map((y) => `<button type="button" class="small" data-wrapped="${go(y)}">Jouw ${y}</button>`).join("")}</div>` : ""}` : ""}${list ? `<div class="slab"><ul class="rows${all ? " all" : ""}"${all ? "" : ' tabindex="0"'}>${list.map(([x, r]) => `<li><button type="button" class="srow${x === s ? " on" : ""}" data-own="${x.id}"><span><b>${esc(x.t)}</b> <small>${esc(x.a)}</small></span><em>${r}</em></button></li>`).join("")}</ul></div>` : ""}</div>${tune(quiet ? null : s)}</section>`;
     $("#extra").innerHTML = `<div class="story${on ? " dressed" : ""}" id="leaves" tabindex="0" aria-label="Wrapped, veeg omhoog voor de volgende pagina">${cover}${who ? calendar(f.year) : ""}${skipped ? skip : ""}${pair ? walled(acts, tune) : ""}${list.slice(acts.length).map((c) => (c.tried ? fallen(c) : leaf(c))).join("")}</div>${who ? `<div class="dotsv" aria-hidden="true">${"<i></i>".repeat(2 + (skipped ? 1 : list.length))}</div>` : ""}${who ? `<i class="swipe goon" aria-hidden="true"></i>` : ""}${TRIAL && who ? `<div class="tempo" role="group" aria-label="Snelheid van de animaties"><button type="button" data-scale="page">Slide <b></b></button><button type="button" data-scale="all">Alles <b></b></button><input type="range" min="1" max="10" step="0.1" aria-label="Snelheid"></div><button type="button" class="reset replay" data-replay aria-label="Speel deze pagina opnieuw af" title="Speel deze pagina opnieuw af"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg></button><button type="button" class="reset" data-again aria-label="Terug naar het begin" title="Terug naar het begin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2.3 6.2M4 5.5V11h5.5"/></svg></button>` : ""}`;
     $(".tempo")?.addEventListener("pointerdown", (e) => e.stopPropagation());      // no swipe to another tab
@@ -787,6 +836,7 @@ window.T2kYou = (() => {
     const calm = (i) => {
       const l = leaves[i]; l.classList.add("calm");
       if (l.matches(".intro")) place(l, END); else if (l.matches(".mosaic")) stage.classList.add("calm"); else if (l.matches(".made") && l.previousElementSibling.up) sifted(stage);
+      else if (l.matches(".tried")) draws(l, 1e6);
     };      // as it ends, also while it slides in
     const arrive = (i) => {
       if (here === i) return;
@@ -795,6 +845,7 @@ window.T2kYou = (() => {
       here = told.at = i; since = performance.now(); mark(); rest(); auto = onward;
       const leaf = leaves[i], cal = leaf.matches(".intro");
       for (const l of leaves.slice(i, i + 3)) dress(l);         // this one and the two to come
+      falling = null; if (leaf.matches(".tried")) falls(leaf);
       intro = null; if (cal) roll(leaf, onward);
       sifting = null; if (stage) listed(stage, false);
       if (leaf.matches(".mosaic")) { sifted(stage, false); popUp(leaf); }
@@ -810,7 +861,7 @@ window.T2kYou = (() => {
     const urge = (on) => { const w = on && leaves[here].matches(".chose, .spin") && !matchMedia("(prefers-reduced-motion: reduce)").matches; stage?.classList.toggle("bounces", Boolean(w)); $(".goon")?.classList.toggle("on", on && !w); };
     const rest = () => { idle = 0; urge(false); };
     const shown = (l) => (l.matches(".cover") ? false : l.matches(".intro") ? l.matches(".calm") : l.matches(".mosaic") ? l.popped !== undefined && performance.now() > l.popped
-      : l.matches(".made") ? stage.matches(".asked") && Boolean(stage.querySelector(".wall").answer) : l.matches(".chose") ? Boolean(stage.wheel?.turns) : l.matches(".spin") ? stage.matches(".calls:not(.listed)") : l.matches(".tried") ? l.matches(".calm") || performance.now() - since > TRIED / pace() : true);
+      : l.matches(".made") ? stage.matches(".asked") && Boolean(stage.querySelector(".wall").answer) : l.matches(".chose") ? Boolean(stage.wheel?.turns) : l.matches(".spin") ? stage.matches(".calls:not(.listed)") : l.matches(".tried") ? l.matches(".out") : true);
     clearInterval(waiting);
     waiting = setInterval(() => {
       if (!leaves[0].isConnected) return clearInterval(waiting);
@@ -935,9 +986,20 @@ window.T2kYou = (() => {
     }
     const parts = [];                                           // from top to bottom: [height, (y) => draw]
     const lines = (t, size, weight, lh) => { font(size, weight); const l = wrap(t, R - L); parts.push([l.length * lh, (y) => { font(size, weight); l.forEach((s, i) => put(s, L, y + size + i * lh)); }]); };
+    const way = (top, h) => {                                   // KEEP IN STEP with draws() and .graph in glass.css
+      const k = course(told.f, song(leaf.dataset.cover)), q = chart(W, h), left = q.X - k.n * q.GAP, edge = top + q.y(1), end = top + q.y(k.at(k.n)), tag = top + Math.max(0, Math.min(q.y(1) - 50, q.y(k.at(k.n)) - 14));
+      g.save(); g.strokeStyle = g.fillStyle = ink; g.lineJoin = g.lineCap = "round";
+      g.globalAlpha = .6; g.lineWidth = 1.5; g.setLineDash([2, 6]); g.beginPath(); g.moveTo(0, edge); g.lineTo(W, edge); g.stroke(); g.setLineDash([]);
+      g.globalAlpha = .75; font(13, 600); put(`plek ${num(2000)}`, L, edge + 17);
+      k.years.forEach((x, i) => { g.globalAlpha = i === k.n ? 1 : .6; font(14, i === k.n ? 800 : 600); put(String(x), left + i * q.GAP, top + q.axis, "center"); });
+      g.globalAlpha = 1; g.lineWidth = 3.5; g.beginPath(); for (const [x, y] of trace(k, q)) g.lineTo(left + x, top + y); g.stroke();
+      g.beginPath(); g.arc(q.X, end, 6.5, 0, 7); g.fill();
+      font(26, 800); put(`#${num(k.p[k.n - 1])}`, q.X + 16, tag + 22); font(13, 600); put(`laatste plek in ${k.years[k.n - 1]}`, q.X + 16, tag + 40);
+      g.restore();
+    };
     if (leaf.matches(".tried")) {
       const gap = (h) => parts.push([h, () => {}]), [a, b] = leaf.querySelectorAll(".name span");
-      lines(a.textContent, 30, 700, 36); gap(26); lines(text("h3"), text("h3").length > 28 ? 38 : 56, 800, text("h3").length > 28 ? 42 : 60); gap(6); lines(text(".by"), 24, 600, 30); gap(26);
+      lines(a.textContent, 30, 700, 36); gap(26); const long = text("h3").length, size = long > 28 ? 38 : long > 16 ? 44 : 56; lines(text("h3"), size, 800, size + 4); gap(6); lines(text(".by"), 24, 600, 30); gap(14); parts.push([190, (y) => way(y, 190)]); gap(18);
       lines(b.textContent, 30, 700, 36); gap(14); lines(text(".say"), 17, 600, 23);
     } else lines(text(".name span"), 24, 700, 29);
     if (text(".fit")) {
@@ -999,7 +1061,6 @@ window.T2kYou = (() => {
   // a time. The pages that share a stage don't move, so there the stage gives along a bit (bend()), like the first and last page at
   // their end. A list in a card keeps you there: a swipe that scrolls it never turns the page, only a new one at its end (or start).
   // The wheel of a mouse takes two notches, after a list also a short rest.
-  const TRIED = 6000;                                           // ms: then the last words of .tried are there (glass.css)
   const FLICK = .3, FAR = .28, SPRING = .0115, CALM = .0062, URGE = 4500;      // px per ms; part of the page; how tight the spring is, by hand and by itself; ms until the sign that there's more
   const ended = (r, way) => (way > 0 ? r.scrollTop + r.clientHeight >= r.scrollHeight - 2 : r.scrollTop <= 1);
   const leafAt = (i) => document.querySelectorAll(".leaf")[i];
@@ -1119,7 +1180,7 @@ window.T2kYou = (() => {
     const k = all.map((el) => { const c = getComputedStyle(el.parentNode); return (el.parentNode.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight)) / el.offsetWidth; });
     all.forEach((el, i) => { if (k[i] < 1) el.parentNode.style.setProperty("--fit", (k[i] * 0.99).toFixed(3)); });
   }
-  addEventListener("resize", () => { if (view) fit(); const el = $(".intro"); if (el && !intro) place(el, el.matches(".calm") ? END : 0); });
+  addEventListener("resize", () => { if (view) fit(); const el = $(".intro"); if (el && !intro) place(el, el.matches(".calm") ? END : 0); const l = $(".tried"); if (l?.matches(".calm, .out")) draws(l, 1e6); });
   function wire() {
     $("#extra").addEventListener("click", (e) => {
       const part = e.target.closest(".votes [data-fate], .votes [data-year]");

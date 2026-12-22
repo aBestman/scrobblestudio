@@ -325,8 +325,13 @@ window.T2kYou = (() => {
       const base = ease(v[i], v[i + 1], u);
       return DODGES.includes(n - i) && p[i] && p[i + 1] ? base + ((Math.max(v[i], v[i + 1]) > NEAR ? .3 : .94) - base) * Math.sin(Math.PI * u) ** 2 : base;      // NEAR the edge already: a jump away from it instead
     };
-    const when = (ms) => (ms < (n - 1) * YEAR ? ms / YEAR : n - 1 + Math.min(1, (ms - (n - 1) * YEAR) / LAST));      // ms on its way -> how many years far
-    return { p, years, n, at, when, all: (n - 1) * YEAR + LAST, falls: (n - 1) * YEAR + FALLS * LAST };
+    // ms on its way -> how many years far. It gets going, rolls on, slows down bit by bit until it's in the last year, goes on slowly there
+    // and comes to rest: [ms, the speed at the start, at the end], without a jolt from one to the next.
+    const v0 = 1 / YEAR, v1 = 1 / LAST, far = ([d, a, b]) => d * (a + b) / 2, brake = Math.min(1900, (n - 1) / (v0 + v1) * 1.6), slow = [brake, v0, v1], start = [350, 0, v0], rest = [900, v1, 0];
+    const into = .12, cruise = Math.max(0, (n - 1 + into - far(start) - far(slow)) / v0), left = n - far(start) - cruise * v0 - far(slow) - far(rest), parts = [start, [cruise, v0, v0], slow, [left / v1, v1, v1], rest];
+    const when = (ms) => { let t = 0; for (const [d, a, b] of parts) { const s = d ? Math.min(1, ms / d) : 1; t += d * (a * s + (b - a) * (s ** 3 - s ** 4 / 2)); ms -= d; if (ms <= 0) break; } return Math.min(n, t); };
+    const all = parts.reduce((x, [d]) => x + d, 0); let falls = 0; while (falls < all && when(falls) < n - 1 + FALLS) falls += 20;
+    return { p, years, n, at, when, all, falls };
   }
   // Where it all goes in a box of W by H: the dot at X, a year GAP wide, the edge of the list at y(1).
   const chart = (W, H) => ({ X: W * .54, GAP: Math.max(58, Math.min(76, W * .16)), y: (v) => 9 + (v / 1.3) * (H - 42), axis: H - 7 });

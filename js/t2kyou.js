@@ -1125,6 +1125,7 @@ window.T2kYou = (() => {
   function show(v, h) {
     if (!hooks) { hooks = h; wire(); }
     seen?.disconnect();
+    if (view === "story" && v !== view) T2kEmbed.stop();        // to Stats: nobody sees the player, so no music there
     view = v;
     draw();
     const at = v === "you" && $(".votes") && cut.at;

@@ -318,12 +318,12 @@ window.T2kYou = (() => {
   function course(f, s) {
     const R = hooks.lists().t2k, end = R.years.includes(f.year) ? R.years.indexOf(f.year) : R.years.length - 1, from = Math.max(0, end - SPAN, Math.min(end - 4, s.real.p.findIndex(Boolean) - 1));
     const p = s.real.p.slice(from, end), years = R.years.slice(from, end + 1), n = p.length, OUT = 1.3, top = Math.min(1200, ...p.filter(Boolean));      // 0: its best place, 1: the edge of the list
-    const v = [...p.map((x) => (x ? (x - top) / (2000 - top) : OUT)), OUT], ease = (a, b, u) => a + (b - a) * (1 - Math.cos(Math.PI * u)) / 2, END = [[0, v[n - 1]], [.28, .94], [.44, .66], [.6, .95], [.72, .82], [1, OUT]];
+    const v = [...p.map((x) => (x ? (x - top) / (2000 - top) : OUT)), OUT], ease = (a, b, u) => a + (b - a) * (1 - Math.cos(Math.PI * u)) / 2, NEAR = .6, END = [[0, v[n - 1]], ...(v[n - 1] > NEAR ? [[.14, .45]] : []), [.28, .94], [.44, .66], [.6, .95], [.72, .82], [1, OUT]];
     const at = (t) => {
       const i = Math.min(n - 1, Math.floor(t)), u = Math.min(1, t - i);
       if (i === n - 1) { const k = Math.max(1, END.findIndex(([x]) => u <= x)), [a, x] = END[k - 1], [b, y] = END[k]; return ease(x, y, (u - a) / (b - a)); }
       const base = ease(v[i], v[i + 1], u);
-      return DODGES.includes(n - i) && p[i] && p[i + 1] ? base + Math.max(0, .94 - base) * Math.sin(Math.PI * u) ** 2 : base;
+      return DODGES.includes(n - i) && p[i] && p[i + 1] ? base + ((Math.max(v[i], v[i + 1]) > NEAR ? .3 : .94) - base) * Math.sin(Math.PI * u) ** 2 : base;      // NEAR the edge already: a jump away from it instead
     };
     const when = (ms) => (ms < (n - 1) * YEAR ? ms / YEAR : n - 1 + Math.min(1, (ms - (n - 1) * YEAR) / LAST));      // ms on its way -> how many years far
     return { p, years, n, at, when, all: (n - 1) * YEAR + LAST, falls: (n - 1) * YEAR + FALLS * LAST };
@@ -724,7 +724,7 @@ window.T2kYou = (() => {
     stage.again = () => { d = disc(stage); wheelAt(stage, d, m, t); };
     const step = (now) => {
       if (over()) return;
-      const ms = Math.min(50, now - (last ?? now)) * pace(); last = now; t += ms;
+      const ms = Math.min(50, now - (last ?? now)); last = now; t += own && t < m.stop ? ms : ms * pace();      // the slider is about the words: the wheel itself always turns and brakes at the same speed
       if (own) { const at = plan.where(t); if (ms) m.speed = Math.min(FULL, Math.max(0, (at - m.at) / ms)); m.at = at; }
       else if (!still && !(m.first && t < TURNS)) { m.speed = Math.min(FULL, m.speed + (FULL * ms) / 1000); m.at += m.speed * ms; }
       wheelAt(stage, d, m, t); m.turns = !own && (still || calm || !m.first || t >= TURNS);

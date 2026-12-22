@@ -363,9 +363,9 @@ button, select { font: inherit; color: inherit; }
 @media (max-height: 500px) { .stage { padding-bottom: 92px; } }
 /* Wrapped plays along by itself: no player */
 .tale .np { display: none; } .tale .tip { bottom: calc(100px + env(safe-area-inset-bottom)); }
-/* trial: Spotify's embedded player in Wrapped (js/t2kembed.js) */
-.dock { display: none; } .tale .dock { display: block; position: fixed; z-index: 3; left: 50%; bottom: calc(94px + env(safe-area-inset-bottom)); width: min(600px, calc(100vw - 2 * var(--gap))); transform: translateX(-50%); } .dock iframe { display: block; border: 0; border-radius: 12px; } .dock small { position: absolute; right: 4px; bottom: calc(100% + 5px); font-size: 13px; }
-.tale.embed :is(.leaf.leaf, .stage.stage) { padding-bottom: calc(206px + env(safe-area-inset-bottom)); }
+/* Spotify's embedded player in Wrapped (js/t2kembed.js): there, but not to be seen; .ask: only when the browser wants a tap in it */
+.dock { position: fixed; z-index: -1; left: 50%; bottom: calc(94px + env(safe-area-inset-bottom)); width: min(340px, calc(100vw - 2 * var(--gap))); height: 80px; transform: translateX(-50%); opacity: 0; pointer-events: none; }
+.dock.ask { z-index: 3; opacity: 1; pointer-events: auto; transition: opacity .4s; } .dock iframe { display: block; border: 0; border-radius: 12px; } .dock small { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); text-align: center; color: var(--white); font-size: 14px; text-shadow: 0 1px 6px #000; }
 /* sharing a page, and the last one: everything in short */
 .leaf .name { display: flex; align-items: center; justify-content: space-between; gap: 12px; } :is(.leaf, .stage) .share { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -8px 0; padding: 0; border: 1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 50%; background: color-mix(in srgb, currentColor 9%, transparent); color: inherit; cursor: pointer; } .share:active { opacity: .6; }
 .share svg, .end svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

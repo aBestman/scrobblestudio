@@ -246,6 +246,7 @@ window.T2kLink = (() => {
   function look(s) {                                            // the song's Spotify address, or null
     const k = songKey(s);
     if (came.has(k)) return Promise.resolve(came.get(k).uri);
+    if (!linked()) return Promise.resolve(null);
     if (!looking.has(k)) looking.set(k, search(s, k).finally(() => looking.delete(k)));
     return looking.get(k);
   }
@@ -253,8 +254,8 @@ window.T2kLink = (() => {
   // First by the public link of a song (oembed), which isn't counted like the questions of ask().
   function sleeve(s) {
     const k = songKey(s);
+    if (came.get(k)?.cover) return Promise.resolve(came.get(k).cover);      // came with the list: also without a link
     if (!linked()) return Promise.resolve(null);
-    if (came.get(k)?.cover) return Promise.resolve(came.get(k).cover);
     if (!sleeves.has(k)) sleeves.set(k, (async () => {
       const uri = await look(s);
       if (!uri) return null;
@@ -471,5 +472,5 @@ window.T2kLink = (() => {
     await finish();
     beat();
   }
-  return { first, start, look, play, hold, opened, along, sleeve, linked, settings: openSettings, rematch: () => hooks && rematch(), drawn: show };
+  return { first, start, look, came: () => came.size > 0, play, hold, opened, along, sleeve, linked, settings: openSettings, rematch: () => hooks && rematch(), drawn: show };
 })();

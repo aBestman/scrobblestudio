@@ -355,7 +355,7 @@ window.T2kYou = (() => {
   let intro = null;                                             // the one that's running
   function opening() {                                          // its song, as one of the own list if it's there
     const { own, t2k } = hooks.lists(), top = t2k.songs.find((s) => s?.t.toLowerCase() === OPEN.t.toLowerCase()), mine = top && own?.songs.find((s) => s.real?.id === top.id);
-    return { ...OPEN, id: mine ? mine.id : "opening", top: top?.id };
+    return { ...OPEN, opens: true, id: mine ? mine.id : "opening", top: top?.id };
   }
   const calendar = (year) => `<section class="leaf intro"><div class="strip" aria-hidden="true">${Array.from({ length: 12 }, (_, m) => new Date(year, m, 1).toLocaleDateString("nl-NL", { month: "long" })).map((name, m) => `<b style="--len:${name.length}">${name}</b>${
     Array.from({ length: new Date(year, m + 1, 0).getDate() }, (_, d) => `<span${m === 11 && d > 23 ? ` class="onair"` : ""}>${d + 1}</span>`).join("")}`).join("")}</div><p><span>het is weer bijna tijd voor ...</span><strong>de Top2000</strong></p></section>`;
@@ -737,10 +737,10 @@ window.T2kYou = (() => {
   const TRIAL = true;                                           // Wrapped is still an experiment: on every page the speed, once more and all over
   let told = {};                                                // the story you're in: its facts, cards (chance picks their songs only once) and where you are
   function drawStory() {
-    const who = me(), f = who && facts(who, wrapped), on = T2kEmbed.on || T2kLink.linked();
+    const who = me(), f = who && facts(who, wrapped), on = T2kEmbed.on() || T2kLink.linked();
     const other = who ? facts(who).wraps.filter((y) => y !== f.year).reverse() : [], latest = hooks.lists().own.years.at(-1);      // the latest first
     const skipped = who && !f.fresh.length, go = (y) => (y === latest ? "" : y);
-    document.body.classList.toggle("embed", T2kEmbed.on);
+    if (!T2kEmbed.on()) T2kEmbed.stop();                        // Spotify was linked just now
     if (told.f !== f) told = { f, cards: f && !skipped ? pages(f) : [], at: 0, seen: new Set(told.seen?.has(1) ? [1] : []) };      // seen: the pages you've been at, without animations from then on
     const pair = T2kLink.linked() && told.cards[0]?.wall && told.cards[1]?.sift, list = told.cards.filter((c) => (pair ? !c.flat : c.wall || !staged(c))), acts = pair ? list.filter(staged) : [];
     noRepeats(list, pair);
@@ -800,7 +800,7 @@ window.T2kYou = (() => {
     }, 250);
     for (const t of ["pointerdown", "touchmove", "wheel", "keydown"]) $("#leaves").addEventListener(t, () => { auto = false; rest(); }, { capture: true, passive: true });
     $("#leaves").addEventListener("pointermove", rest, { capture: true, passive: true });
-    const hear = (s, el) => (T2kEmbed.on ? T2kEmbed.card(s, sound) : T2kLink.along(sound() ? s : null, el));
+    const hear = (s, el) => (T2kEmbed.on() ? T2kEmbed.card(s, sound) : T2kLink.along(sound() ? s : null, el));
     const play = () => {
       const leaf = leaves[here], tune = leaf.querySelector("[data-tune]"), cal = leaf.matches(".intro");
       if (cal) hear(opening(), document.body); else hear(tune && song(tune.dataset.tune), tune);
@@ -830,7 +830,7 @@ window.T2kYou = (() => {
   async function dress(leaf) {
     if (!leaf.dataset.cover || leaf.dataset.dress) return;
     leaf.dataset.dress = "1";
-    const url = await (T2kEmbed.on ? T2kEmbed : T2kLink).sleeve(song(leaf.dataset.cover));
+    const url = await T2kLink.sleeve(song(leaf.dataset.cover));
     if (!url) { delete leaf.dataset.dress; return; }
     const img = new Image();
     img.crossOrigin = "anonymous";                              // so that it may go in the image you share
@@ -1115,7 +1115,7 @@ window.T2kYou = (() => {
     $("#extra").addEventListener("input", (e) => { if (e.target.closest(".tempo")) { setTempo(e.target.value); } });
     $("#extra").addEventListener("change", (e) => {
       if (e.target.closest(".tempo")) { told.seen.delete(told.at); return draw(); }      // this page again, at the new speed
-      if (e.target.id === "along") { localStorage.setItem(SOUND, e.target.checked ? "1" : "0"); } });
+      if (e.target.id === "along") { localStorage.setItem(SOUND, e.target.checked ? "1" : "0"); if (T2kEmbed.on()) { if (sound()) T2kEmbed.card(null, sound); else T2kEmbed.stop(); } } });
   }
   function leave(list, id) {                                    // to a song in one of the lists; back leads to where you were on Stats
     if (view === "you") cut.at = { page: scrollY, list: $(".votes .ten").scrollTop };
@@ -1132,6 +1132,6 @@ window.T2kYou = (() => {
     cut.at = null; $(".votes .ten").scrollTop = at.list;
     return at.page;
   }
-  function hide() { if (view === "story") told.seen?.add(told.at); intro = null; clearInterval(waiting); halt(); if (T2kEmbed.on) T2kEmbed.stop(); seen?.disconnect(); seen = null; view = null; $("#extra").innerHTML = ""; }
+  function hide() { if (view === "story") told.seen?.add(told.at); intro = null; clearInterval(waiting); halt(); T2kEmbed.stop(); seen?.disconnect(); seen = null; view = null; $("#extra").innerHTML = ""; }
   return { show, hide, lines, redraw: () => view && draw() };
 })();

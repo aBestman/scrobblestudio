@@ -187,5 +187,8 @@ what comes out: `share/<id>.json`, `data/top2000.json` and `data/top2000_stats.j
   them for the voter whose Stats or Wrapped is open. Comparing with others always goes by the list's own years.
 - A song in a share file has `s: [Spotify id, cover code]` when known, so opening your list costs no searches: `came` in
   js/t2klink.js. Only inside the encrypted files: a public list of links would show which songs were voted for.
-- Until v99 Friends2000 was a page of the app (groups, vote lists behind a password in Settings). What it kept on a device
-  (IndexedDB "votes", "votesKey", "friends", "shares") isn't used any more.
+- **Archived: the Friends2000 page** (in the app until v100): git tag `archive/friends2000`, files js/friends.js, js/engine-friends.js,
+  js/engine-votes.js, `#friends` in index.html, `.fr-*` in style.css. It may come back in another form. Worth keeping: tick any
+  people (and years) and the list is worked out on the spot. Not coming back: making and publishing lists, that's in the Top
+  2000 tools. The calculation itself lives on in the tools' page/shares.js (`list(names, years)`). What the page kept on a
+  device (IndexedDB "votes", "votesKey", "friends", "shares") is still there but unused.

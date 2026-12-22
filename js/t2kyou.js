@@ -73,6 +73,7 @@ window.T2kYou = (() => {
       return ys ? { ...s, by: [...s.by.filter((b) => b !== had), { ...p, years: [...(had?.years || []), ...ys].sort((a, b) => a - b) }] } : s;
     }).filter((s) => s.by.length) };
   };
+  const mixed = (s) => [...s.t + s.a].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9973, 7);
   // O: the list with all your own votes. G: the list as everybody sees it; what compares you with the group goes by that one.
   function facts(who, y = null) {
     const { own: whole, t2k: R } = hooks.lists(), key = `${who.name}|${y}`;
@@ -130,8 +131,8 @@ window.T2kYou = (() => {
         age: dated.length ? Math.round(dated.reduce((n, s) => n + s.y, 0) / dated.length) : null, dated,
         fav: [...perDecade].sort((a, b) => b[1] - a[1])[0] || null,
         ownNow: fresh.filter((s) => s.by.length === 1 && !nl(s)).length,
-        // This year's that aren't in the Top 2000, but that others voted for this year too: [song, those others]; the most of them first.
-        nearly: fresh.filter((s) => !nl(s)).map((s) => [s, s.by.filter((b) => b.name !== who.name && b.years.includes(year))]).filter(([, w]) => w.length).sort((a, b) => b[1].length - a[1].length || a[0].t.localeCompare(b[0].t)),
+        // This year's that aren't in the Top 2000, but that others voted for this year too: [song, those others]; the most of them first, then in no order (but always the same one).
+        nearly: fresh.filter((s) => !nl(s)).map((s) => [s, s.by.filter((b) => b.name !== who.name && b.years.includes(year))]).filter(([, w]) => w.length).sort((a, b) => b[1].length - a[1].length || mixed(a[0]) - mixed(b[0])),
         shared: [...all].sort((a, b) => b.by.length - a.by.length || rank(a) - rank(b) || a.p[oi] - b.p[oi]),
         theirs: (name) => now(of(name), name).filter((s) => nl(s) && !by(s, who.name)).sort((a, b) => nl(a) - nl(b)),      // this year, in the Top 2000, never chosen by you
         pairs: group.filter((p) => p.name !== who.name).map((p) => {      // Wrapped: only this year's lists, of those who voted this year
@@ -1075,11 +1076,11 @@ window.T2kYou = (() => {
         if (img) {
           const w = wide2 * .62, cut = img.naturalWidth * (h / w), a = g.createLinearGradient(X, 0, X + w, 0);
           g.drawImage(img, 0, (img.naturalHeight - cut) / 2, img.naturalWidth, cut, X, top, w, h);
-          for (const [at, o] of [[0, 0], [.16, 0], [.38, .6], [.7, .84], [1, 1]]) a.addColorStop(at, `rgba(16, 16, 18, ${o})`);
+          for (const [at, o] of [[0, 0], [.1, 0], [.27, .58], [.6, .74], [1, 1]]) a.addColorStop(at, `rgba(16, 16, 18, ${o})`);
           g.fillStyle = a; g.fillRect(X, top, w + 1, h);
         }
         g.restore(); box(); g.lineWidth = 1; g.strokeStyle = "rgba(255, 255, 255, .24)"; g.stroke();
-        font(16, 700); const left = img ? 84 : 22, at = X + left, room = wide2 - left - 112, name = wrap(text("b", li), room), t = name.length > 2 ? [name[0], name.slice(1).join(" ")] : name, mid2 = top + h / 2 - (t.length * 19 + 18) / 2;
+        font(16, 700); const left = img ? 60 : 22, at = X + left, room = wide2 - left - 112, name = wrap(text("b", li), room), t = name.length > 2 ? [name[0], name.slice(1).join(" ")] : name, mid2 = top + h / 2 - (t.length * 19 + 18) / 2;
         t.forEach((l, k) => put(clip(l, room), at, mid2 + 15 + k * 19));
         font(14, 400); put(clip(text("small", li), room), at, mid2 + t.length * 19 + 14);
       }), 1]);

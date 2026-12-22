@@ -63,25 +63,37 @@ window.T2kYou = (() => {
     const by = s.by.map((b) => ({ ...b, years: b.years.filter((x) => x <= y) })).filter((b) => b.years.length);
     return by.length ? { ...s, by } : null;
   }).filter(Boolean) });
+  // The list as it is for one person: with their votes of the years that aren't in it (own.more). Its years and places stay the list's.
+  const withMore = (O, name) => {
+    const m = O.more?.get(name);
+    if (!m) return O;
+    const p = O.people.find((x) => x.name === name);
+    return { ...O, songs: [...O.songs, ...O.extra].map((s) => {
+      const ys = m.get(s.id), had = s.by.find((b) => b.name === name);
+      return ys ? { ...s, by: [...s.by.filter((b) => b !== had), { ...p, years: [...(had?.years || []), ...ys].sort((a, b) => a - b) }] } : s;
+    }).filter((s) => s.by.length) };
+  };
+  // O: the list with all your own votes. G: the list as everybody sees it; what compares you with the group goes by that one.
   function facts(who, y = null) {
     const { own: whole, t2k: R } = hooks.lists(), key = `${who.name}|${y}`;
     if (cache?.own !== whole) cache = { own: whole, f: new Map() };
     if (cache.f.has(key)) return cache.f.get(key);
-    const O = y ? upTo(whole, y) : whole;
+    const G = y ? upTo(whole, y) : whole, wide = withMore(whole, who.name), O = wide === whole ? G : y ? upTo(wide, y) : wide;
     const oi = O.years.length - 1, year = O.years[oi], ri = R.years.includes(year) ? R.years.indexOf(year) : R.years.length - 1;
     const nl = (s) => s.real?.p[ri] || 0, was = (s) => (ri ? s.real?.p[ri - 1] || 0 : 0);      // place in the Top 2000, now and one edition before
     const by = (s, name) => s.by.find((b) => b.name === name);
-    const of = (name) => O.songs.filter((s) => by(s, name)).sort((a, b) => a.p[oi] - b.p[oi]);
+    const of = (name) => O.songs.filter((s) => by(s, name)).sort((a, b) => (a.p[oi] || 1e6) - (b.p[oi] || 1e6));      // (0: only in your own lists)
     const mine = of(who.name), years = [...new Set(mine.flatMap((s) => by(s, who.name).years))].sort();
-    const all = O.songs, top = R.songs.filter((s) => s && s.p[ri]);
+    const all = G.songs, top = R.songs.filter((s) => s && s.p[ri]);
     const decades = (list) => {                                 // share per decade, of the songs whose year we know
       const known = list.filter((s) => s.y), n = new Map();
       for (const s of known) { const d = Math.floor(s.y / 10) * 10; n.set(d, (n.get(d) || 0) + 1 / known.length); }
       return n;
     };
-    const others = voters(O).filter((p) => p.name !== who.name).map((p) => {
-      const theirs = of(p.name), shared = mine.filter((s) => by(s, p.name));
-      return { ...p, shared, match: shared.length / Math.max(1, Math.min(mine.length, theirs.length)) };   // share of the shorter list
+    const ours = all.filter((s) => by(s, who.name)).sort((a, b) => a.p[oi] - b.p[oi]);
+    const others = voters(G).filter((p) => p.name !== who.name).map((p) => {
+      const theirs = of(p.name), shared = ours.filter((s) => by(s, p.name));
+      return { ...p, shared, match: shared.length / Math.max(1, Math.min(ours.length, theirs.length)) };   // share of the shorter list
     }).sort(closest);
     // For "Your votes": its place in the Top 2000 of a year (null: the latest), and how it got there.
     const edition = (y) => (y ? Math.max(0, R.years.findLastIndex((x) => x <= y)) : ri), place = (s, y) => s.real?.p[edition(y)] || 0;
@@ -97,7 +109,7 @@ window.T2kYou = (() => {
     // What is about the Top 2000 of this year only counts the votes of this year, for you and for the others.
     const now = (list, name) => list.filter((s) => by(s, name).years.includes(year)), fresh = now(mine, who.name), voted = all.filter((s) => s.by.some((b) => b.years.includes(year)));
     const more = () => {
-      const group = voters(O), lists = group.map((p) => now(of(p.name), p.name)).filter((l) => l.length), mean = (way) => lists.reduce((n, l) => n + sum(l, way), 0) / Math.max(1, lists.length);
+      const group = voters(G), lists = group.map((p) => now(of(p.name), p.name)).filter((l) => l.length), mean = (way) => lists.reduce((n, l) => n + sum(l, way), 0) / Math.max(1, lists.length);
       const most = Math.max(0, ...mine.map(count)), dated = fresh.filter((s) => s.y);
       const perDecade = new Map();
       for (const s of dated) { const d = Math.floor(s.y / 10) * 10; perDecade.set(d, (perDecade.get(d) || 0) + 1); }
@@ -129,7 +141,7 @@ window.T2kYou = (() => {
       };
     };
     const f = {
-      who, year, years, mine, nl, oi, place, fate, in: (s, y) => by(s, who.name).years.includes(y), others, list: O.name,
+      who, year, years, wraps: years.filter((x) => O.years.includes(x)), mine, nl, oi, place, fate, in: (s, y) => by(s, who.name).years.includes(y), others, list: O.name,
       votes: mine.reduce((n, s) => n + by(s, who.name).years.length, 0),
       listed,
       share: listed.length / Math.max(1, mine.length),
@@ -202,7 +214,8 @@ window.T2kYou = (() => {
     }
     cut.song = old === li ? null : id;
     if (cut.song !== null) {
-      li.classList.add("unfolded"); li.insertAdjacentHTML("beforeend", about(facts(me()), song(id))); b.setAttribute("aria-expanded", true);
+      const f = facts(me());
+      li.classList.add("unfolded"); li.insertAdjacentHTML("beforeend", about(f, f.mine.find((s) => s.id === id))); b.setAttribute("aria-expanded", true);
       const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", box = list.getBoundingClientRect(), r = li.getBoundingClientRect();
       const inside = Math.max(0, Math.min(r.bottom - box.bottom, r.top - box.top));      // all of it in the list, and then above the tabs
       if (r.top < box.top) list.scrollBy({ top: r.top - box.top, behavior }); else if (inside) list.scrollBy({ top: inside, behavior });
@@ -291,7 +304,7 @@ window.T2kYou = (() => {
   ];
   function pages(f) {
     // Taken from the start: the songs of the pages that are about one song, and what the country chose. The others play something else.
-    const own = hooks.lists().own.songs, home = (id) => own.find((s) => s?.real?.id === id)?.id;
+    const own = songs(), home = (id) => own.find((s) => s?.real?.id === id)?.id;
     const played = new Set([opening().id, f.up[0]?.id, f.entered[0]?.id, f.down[0]?.id, f.shared[0]?.id, ...Object.values(f.country || {}).map((x) => x && home(x.id))]);
     const fresh = (list, any) => { const l = list.filter((s) => !played.has(s.id)), from = l.length ? l : list; return from[any ? Math.floor(Math.random() * from.length) : 0] || null; };
     const cards = STORY.map((p, i) => { if (!i) return null; const c = p(f, fresh); for (const s of [c?.song, c?.art]) if (s) played.add(s.id); return c; });
@@ -725,7 +738,7 @@ window.T2kYou = (() => {
   let told = {};                                                // the story you're in: its facts, cards (chance picks their songs only once) and where you are
   function drawStory() {
     const who = me(), f = who && facts(who, wrapped), on = T2kEmbed.on || T2kLink.linked();
-    const other = who ? facts(who).years.filter((y) => y !== f.year).reverse() : [], latest = hooks.lists().own.years.at(-1);      // the latest first
+    const other = who ? facts(who).wraps.filter((y) => y !== f.year).reverse() : [], latest = hooks.lists().own.years.at(-1);      // the latest first
     const skipped = who && !f.fresh.length, go = (y) => (y === latest ? "" : y);
     document.body.classList.toggle("embed", T2kEmbed.on);
     if (told.f !== f) told = { f, cards: f && !skipped ? pages(f) : [], at: 0, seen: new Set(told.seen?.has(1) ? [1] : []) };      // seen: the pages you've been at, without animations from then on
@@ -1066,7 +1079,8 @@ window.T2kYou = (() => {
   }
 
   // ---------------------------------------------------------------- both
-  const song = (id) => hooks.lists().own.songs[id];
+  const songs = () => { const { own } = hooks.lists(); return [...own.songs, ...(own.extra || [])]; };
+  const song = (id) => songs()[id];
   const draw = () => { $("#extra").lang = view === "story" ? "nl" : "en"; view === "story" ? drawStory() : drawYou(); fit(); };
   // The big values never break: one that's wider than the page gets a font that's just small enough (--fit in glass.css).
   function fit() {
@@ -1088,7 +1102,7 @@ window.T2kYou = (() => {
       const year = e.target.closest("[data-wrapped]");
       if (year) { wrapped = Number(year.dataset.wrapped) || null; told = {}; return draw(); }      // Wrapped of another year, from its cover
       const real = s?.closest(".leaf") && song(s.dataset.own).real;      // from Wrapped to the Top 2000, if it was ever in it
-      if (s) return real ? leave("t2k", real.id) : leave("own", s.dataset.own);
+      if (s) return real ? leave("t2k", real.id) : hooks.lists().own.songs[s.dataset.own] && leave("own", s.dataset.own);      // (a wildcard of another year is in no list)
       const out = e.target.closest("[data-share]");
       if (out) return share(out.closest(".leaf, .stage"), out);
       if (e.target.closest("[data-replay]")) { told.seen.delete(told.at); return draw(); }      // while we're building: this page once more

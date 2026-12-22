@@ -372,7 +372,9 @@
   // { name, people, lists: [{ who, year, tracks: [[artist, title, free, Spotify id, cover], …] }] } (the last three may be left out; people: Engine.people(names)): one vote per song per list. The edition of a year counts all
   // votes up to and including that year. Most votes first; equal votes like ballot() in top2000-tools/page/shares.js: the order of
   // that year's Top 2000, then the best position ever, then the title.
-  function ownList({ name, people, lists }) {
+  // more: lists of other years that only count for that person's own numbers (js/t2kyou.js), never for this list. They come back
+  // as `more`: name -> Map(song id -> years), with the songs that aren't in the list in `extra` (their ids go on after songs).
+  function ownList({ name, people, lists, more = [] }) {
     const R = T2K.data, ix = t2kIndex(), years = [...new Set(lists.map((l) => l.year))].sort((a, b) => a - b), byKey = new Map();
     for (const l of lists) {
       const seen = new Set();
@@ -387,6 +389,20 @@
         by.has(l.who) ? by.get(l.who).push(l.year) : by.set(l.who, [l.year]);
       }
     }
+    const apart = new Map(), own = new Map(), keys = [...byKey.keys()];
+    for (const l of more) {
+      const mine = own.get(l.who) || own.set(l.who, new Map()).get(l.who), seen = new Set();
+      for (const [a, t, , track, cover] of l.tracks) {
+        const hit = findTyped(ix, a, t), key = hit ? hit.id : foldArtist(a) + "|" + titleKeys(t)[0];
+        if (seen.has(key)) continue;
+        seen.add(key);
+        if (!byKey.has(key) && !apart.has(key)) apart.set(key, { a: hit ? hit.a : a, t: hit ? hit.t : t, y: hit ? hit.y : null, real: hit });
+        if (track) (byKey.get(key) || apart.get(key)).spotify ||= [track, cover];
+        mine.has(key) ? mine.get(key).push(l.year) : mine.set(key, [l.year]);
+      }
+    }
+    const idOf = new Map([...keys, ...apart.keys()].map((k, i) => [k, i]));
+    const extra = [...apart.values()].map((s, i) => ({ ...s, id: keys.length + i, p: years.map(() => 0), by: [] }));
     const songs = [...byKey.values()].map((s, id) => ({ id, a: s.a, t: s.t, y: s.y, p: years.map(() => 0), find: fold(s.t + " " + s.a), votes: s.votes, real: s.real, by: s.by, spotify: s.spotify }));
     const byYear = years.map((y, yi) => {
       const ri = R.years.findLastIndex((x) => x <= y), now = (s) => (s.real ? s.real.p[ri] || 1e5 : 1e6), best = (s) => (s.real ? Math.min(...s.real.p.filter(Boolean)) : 1e6);
@@ -401,7 +417,8 @@
         .sort((a, b) => b.years.length - a.years.length);
     }
     const voters = new Map(songs.filter((s) => s.real).map((s) => [s.real.id, s.by]));
-    return { name, size, jump: Math.round(size / 8), years, songs, byYear, voters, people, hours: {} };
+    return { name, size, jump: Math.round(size / 8), years, songs, byYear, voters, people, hours: {}, extra,
+      more: new Map([...own].map(([who, m]) => [who, new Map([...m].map(([k, ys]) => [idOf.get(k), ys]))])) };
   }
 
   // data/top2000_stats.json: NPO's top 10 per municipality and per age group, per edition, with the song ids of

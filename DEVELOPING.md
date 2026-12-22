@@ -106,7 +106,7 @@ The redesign and its fixes are built next to the live app, not in it:
   Long lists go in groups of 50 with `content-visibility` on the group: per row it scrolled much slower.
 - **Broadcast hours** (`hours` in data/top2000.json, per edition): `last` = the last hour on air (Dutch time), `from` =
   the first position of each hour, one hour back each time. Read from the headings on nporadio2.nl/top2000 (2021-2026;
-  25 Dec 00:00 to 31 Dec 24:00, 168 hours each; NPO has none for 2020 and 2010). Every year again: they aren't in NPO's spreadsheet. Shown unless turned off in Settings (`t2k-broadcast`).
+  25 Dec 00:00 to 31 Dec 24:00, 168 hours each; NPO has none for 2020 and 2010). They come along when the Top 2000 tools read the list from nporadio2.nl; NPO's spreadsheet doesn't have them. Shown unless turned off in Settings (`t2k-broadcast`).
 - **Live button** (top2000.html) only shows during the broadcast. On localhost:8766 it's pretended to be 28 Dec 14:30;
   `?now=2026-12-30T08:15` = another moment, `?now=real` = the real time. Anywhere else it's always the real time.
 - **Two lists** (top2000.html): tabs at the bottom or swiping; `?list=own` is your own list, made by `Engine.t2k.own()` in
@@ -182,6 +182,9 @@ what comes out: `share/<id>.json`, `data/top2000.json` and `data/top2000_stats.j
 - It uses js/engine.js and js/engine-top2000.js from here (`Engine.t2k.pair()` matches the votes with the Top 2000), and
   js/t2klink.js to search Spotify (`T2kLink.look()`). Check it when those change.
 - After a new edition: set `T2K_DEFAULT_YEAR` in js/top2000.js and release.
+- A list can have some of the years while a voter's own numbers count all of them: their other votes are in the share file's
+  `more` (same shape as `songs`), which the list never uses. `ownList()` gives them back as `more` and `extra`; js/t2kyou.js adds
+  them for the voter whose Stats or Wrapped is open. Comparing with others always goes by the list's own years.
 - A song in a share file has `s: [Spotify id, cover code]` when known, so opening your list costs no searches: `came` in
   js/t2klink.js. Only inside the encrypted files: a public list of links would show which songs were voted for.
 - Until v99 Friends2000 was a page of the app (groups, vote lists behind a password in Settings). What it kept on a device

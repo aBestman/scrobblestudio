@@ -55,17 +55,20 @@ window.T2kLink = (() => {
   function listed(x) {
     const list = Engine.t2k.own(x);
     came.clear(); sleeves.clear();
-    for (const s of list.songs) if (s.spotify) came.set(songKey(s), { uri: "spotify:track:" + s.spotify[0], cover: s.spotify[1] && "https://i.scdn.co/image/" + s.spotify[1] });
+    for (const s of [...list.songs, ...list.extra]) if (s.spotify) came.set(songKey(s), { uri: "spotify:track:" + s.spotify[0], cover: s.spotify[1] && "https://i.scdn.co/image/" + s.spotify[1] });
     return list;
   }
   function toOwn(snap, title) {                                 // a shared list -> the shape of the Top 2000
-    const by = new Map();
-    for (const s of snap.songs) for (const [who, years] of s.v) for (const year of years) {
-      const k = who + "|" + year;
-      if (!by.has(k)) by.set(k, { who, year, tracks: [] });
-      by.get(k).tracks.push([s.a, s.t, 0, ...(s.s || [])]);
-    }
-    return listed({ name: title || snap.title || "My list", people: snap.people.map(({ name, initials, color }) => ({ name, initials, color })), lists: [...by.values()] });
+    const lists = (songs) => {
+      const by = new Map();
+      for (const s of songs) for (const [who, years] of s.v) for (const year of years) {
+        const k = who + "|" + year;
+        if (!by.has(k)) by.set(k, { who, year, tracks: [] });
+        by.get(k).tracks.push([s.a, s.t, 0, ...(s.s || [])]);
+      }
+      return [...by.values()];
+    };                                                          // snap.more: other years, only for someone's own numbers
+    return listed({ name: title || snap.title || "My list", people: snap.people.map(({ name, initials, color }) => ({ name, initials, color })), lists: lists(snap.songs), more: lists(snap.more || []) });
   }
   async function testList() {
     if (!DEV) return null;

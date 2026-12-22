@@ -311,7 +311,7 @@ window.T2kYou = (() => {
   // Its way through the list, on the page .tried: a line that you follow year by year. The dot stays where it is, the years scroll by below
   // it. At every year the line is at its real place; in between it dives towards the edge of the list a few times (DODGES, years before the
   // end) and gets away, only for show. In the last year it's nearly out twice, and then it is. SPAN: no more years than this.
-  const SPAN = 12, DODGES = [2, 4, 7], WAIT = 2300, YEAR = 330, LAST = 2700, FALLS = .8;      // ms: the words before it, a year, the last one; the part of it after which it goes under
+  const SPAN = 12, DODGES = [2, 4, 7], WAIT = 300, YEAR = 330, LAST = 2700, FALLS = .8;      // ms: the chart comes up (the words follow half a second after it starts, in glass.css), a year, the last one; the part of it after which it goes under
   function course(f, s) {
     const R = hooks.lists().t2k, end = R.years.includes(f.year) ? R.years.indexOf(f.year) : R.years.length - 1, from = Math.max(0, end - SPAN, Math.min(end - 4, s.real.p.findIndex(Boolean) - 1));
     const p = s.real.p.slice(from, end), years = R.years.slice(from, end + 1), n = p.length, OUT = 1.3, top = Math.min(1200, ...p.filter(Boolean));      // 0: its best place, 1: the edge of the list

@@ -1,18 +1,20 @@
 // The world in Wrapped: a searchlight goes over a dark map, looks at a few countries and finds yours. The map is data/world.json
 // (made with tools/world.py). No page needs it until search() is called; then it's fetched once.
-//   T2kWorld.search(canvas, { home: "GB", stops: ["US", "SE"], style, pace: () => 1, found }) -> { end(), stop(), style(name), done }
+//   T2kWorld.search(canvas, { home: "GB", stops: ["US", "SE"], close, style, pace: () => 1, found }) -> { end(), stop(), style(name), done }
+//     close: zoomed in, the light stands still in the middle and the world slides by below it (otherwise the light goes over the whole map)
 //     found() is called when the light has it, before it zooms in; end(): everything at once, as it ends; stop(): no more drawing
 //   T2kWorld.STYLES   how the land looks: { key: name }        T2kWorld.name("GB")   "Verenigd Koninkrijk"
-//   T2kWorld.lasts(home, stops)   ms at pace 1 (a guess until the map is there)
+//   T2kWorld.lasts(home, stops, close)   ms at pace 1 (a guess until the map is there)
 window.T2kWorld = (() => {
   const STYLES = { lijnen: "Lijnen", vlak: "Vlak", stippen: "Stippen", strepen: "Strepen" };
   const BACK = "#0a0a0b", RED = "#dc141c";
   const WIDE = .62, MOST = 9, R = 96;                           // the height of the map on the screen; how far it zooms in at most; the light, px
+  const CLOSE = .75, SLOW = 1.45;                               // zoomed in: px per unit; and how much longer the light takes then
   const LEG = 620, PER = .34, LOOK = 380, FOUND = 500, ZOOM = 1700;      // ms: from one country to the next (and per unit of distance), a look at it, still at the last one, zooming in
   const names = new Intl.DisplayNames("nl", { type: "region" }), name = (code) => { try { return names.of(code); } catch { return code; } };
   const mid = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), ease = (t) => (t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
   let here = null;                                              // the map, once it's there
-  const lasts = (home, stops) => (here?.land[home] ? route(here, home, stops).all + ZOOM : 1e4);
+  const lasts = (home, stops, close) => (here?.land[home] ? route(here, home, stops, close).all + ZOOM : 1e4);
 
   let world = null;
   function load() {
@@ -61,13 +63,13 @@ window.T2kWorld = (() => {
   }
 
   // Where the light is after t ms: past the stops, over yours, and back to it.
-  function route(w, home, stops) {
-    const at = (c) => w.land[c]?.at, h = at(home), list = stops.filter((c) => c !== home && at(c)).map(at), last = list.at(-1) || [h[0] - 500, h[1] + 200];
+  function route(w, home, stops, close) {
+    const slow = close ? SLOW : 1, at = (c) => w.land[c]?.at, h = at(home), list = stops.filter((c) => c !== home && at(c)).map(at), last = list.at(-1) || [h[0] - 500, h[1] + 200];
     const first = list[0] || last, from = [clamp(first[0] + (first[0] > w.w / 2 ? -700 : 700), 200, w.w - 200), clamp(first[1] + 420, 0, w.h)], dx = h[0] - last[0], dy = h[1] - last[1], far = Math.hypot(dx, dy) || 1;
     const past = [h[0] + (dx / far) * Math.min(240, far * .3), h[1] + (dy / far) * Math.min(140, far * .3)], legs = [];
     let p = from, t = 0;
     for (const [q, look, bend] of [...list.map((q, i) => [q, LOOK, i % 2 ? -.16 : .16]), [past, 40, .1], [h, FOUND, 0]]) {
-      const d = Math.hypot(q[0] - p[0], q[1] - p[1]), ms = (q === h ? LEG * .7 : LEG) + PER * d;
+      const d = Math.hypot(q[0] - p[0], q[1] - p[1]), ms = ((q === h ? LEG * .7 : LEG) + PER * d) * slow;
       legs.push({ p, q, t, ms, bend }); t += ms + look; p = q;
     }
     return { all: t, at: (ms) => {
@@ -76,7 +78,7 @@ window.T2kWorld = (() => {
     } };
   }
 
-  function search(canvas, { home, stops = [], style = "lijnen", pace = () => 1, found = () => {} }) {
+  function search(canvas, { home, stops = [], close = false, style = "lijnen", pace = () => 1, found = () => {} }) {
     const it = { done: false }, g = canvas.getContext("2d"), lit = document.createElement("canvas"), x = lit.getContext("2d");
     let w = null, way = null, ms = 0, told = false, stopped = false, frame = 0, before = 0;
     let sheet = null;                                           // the whole map as a picture: all it takes until it zooms in
@@ -91,14 +93,14 @@ window.T2kWorld = (() => {
       const W = canvas.clientWidth, H = canvas.clientHeight, dpr = Math.min(2.5, devicePixelRatio || 1);
       if (!W || !H) return;
       for (const c of [canvas, lit]) if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
-      const spot = w.land[home].at, z = ease(clamp((ms - way.all) / ZOOM)), k0 = (WIDE * H) / w.h, k1 = Math.max(k0, Math.min(k0 * MOST, (.36 * W) / spot[2], (.15 * H) / spot[3])), k = k0 * (k1 / k0) ** z;
-      const sway = 9 * (1 - z), [lx, ly] = way.at(Math.min(ms, way.all)), half = W / 2 / k0, cx0 = clamp(lx, half * .8, w.w - half * .8), done = z ? (1 / k0 - 1 / k) / (1 / k0 - 1 / k1 || 1) : 0;
-      const cx = mid(cx0, spot[0], done), cy = mid(w.h / 2, spot[1], done), Y = H * mid(.46, .38, z);
+      const spot = w.land[home].at, z = ease(clamp((ms - way.all) / ZOOM)), k0 = close ? CLOSE : (WIDE * H) / w.h, k1 = close ? Math.min(CLOSE * 4, (.3 * W) / spot[2], (.25 * H) / spot[3]) : Math.max(k0, Math.min(k0 * MOST, (.36 * W) / spot[2], (.15 * H) / spot[3])), k = k0 * (k1 / k0) ** z;
+      const sway = close ? 0 : 9 * (1 - z), [lx, ly] = way.at(Math.min(ms, way.all)), half = W / 2 / k0, cx0 = close ? lx : clamp(lx, half * .8, w.w - half * .8), done = z ? (1 / k0 - 1 / k) / (1 / k0 - 1 / k1 || 1) : 0;
+      const cx = mid(cx0, spot[0], done), cy = mid(close ? ly : w.h / 2, spot[1], done), Y = H * (close ? .5 : mid(.46, .38, z));
       const X = (v) => (v - cx) * k + W / 2 + sway * Math.sin(ms / 410), Q = (v) => (v - cy) * k + Y + sway * Math.cos(ms / 530), px = X(lx), py = Q(ly);
       const put = (c) => c.setTransform(dpr * k, 0, 0, dpr * k, dpr * (W / 2 - cx * k), dpr * (Y - cy * k)), near = clamp((z - .15) / .4), view = [cx - W / 2 / k, cy - Y / k, cx + W / 2 / k, cy + (H - Y) / k];
-      const world = (c) => (z ? land(c, w, style, k, near, view) : c.drawImage(flat(k0, dpr), -100, 0, w.w + 200, w.h));
+      const world = (c) => (z || close ? land(c, w, style, k, near, view) : c.drawImage(flat(k0, dpr), -100, 0, w.w + 200, w.h));
       g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = BACK; g.fillRect(0, 0, canvas.width, canvas.height);
-      put(g); g.globalAlpha = .09; world(g);      // the dark: you can just see there's a world
+      put(g); g.globalAlpha = close ? .15 : .09; world(g);      // the dark: you can just see there's a world
       x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = "source-over"; x.globalAlpha = 1; x.clearRect(0, 0, lit.width, lit.height);
       x.fillStyle = `rgba(255, 255, 255, ${.075 * (1 - z)})`; x.fillRect(0, 0, lit.width, lit.height);
       put(x); x.globalAlpha = mid(1, .6, z); world(x);
@@ -107,7 +109,7 @@ window.T2kWorld = (() => {
         const shape = w.of(home); x.globalAlpha = on; x.fillStyle = RED; x.fill(shape, "evenodd"); x.strokeStyle = "#fff"; x.lineWidth = 1.6 / k; x.stroke(shape);
         if (spot[2] * k < 7) { x.beginPath(); x.arc(spot[0], spot[1], 7 / k, 0, 7); x.fill(); x.stroke(); }      // an island you'd hardly see
       }
-      const r = mid(R * (1 + .04 * Math.sin(ms / 300)), Math.hypot(W, H), z * z), light = x.createRadialGradient(px, py, 0, px, py, r);
+      const r = mid(R * (close ? 1.06 : 1 + .04 * Math.sin(ms / 300)), Math.hypot(W, H), z * z), light = x.createRadialGradient(px, py, 0, px, py, r);
       light.addColorStop(0, "#000"); light.addColorStop(.86, "#000"); light.addColorStop(1, "transparent");
       x.setTransform(dpr, 0, 0, dpr, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = "destination-in"; x.fillStyle = light; x.fillRect(0, 0, W, H);
       g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.drawImage(lit, 0, 0);
@@ -126,7 +128,7 @@ window.T2kWorld = (() => {
     it.style = (s) => { style = s; if (w) draw(); };
     it.ready = load().then((d) => {
       if (!d.land[home]) throw new Error(`No country ${home} on the map`);
-      w = d; way = route(w, home, stops); size.observe(canvas);
+      w = d; way = route(w, home, stops, close); size.observe(canvas);
       if (it.done) return draw();
       if (stopped) return;
       if (matchMedia("(prefers-reduced-motion: reduce)").matches) return it.end();

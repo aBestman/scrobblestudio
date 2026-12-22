@@ -302,7 +302,7 @@ window.T2kYou = (() => {
       ["Stemmen", num(f.fresh.length)], f.fresh.length && ["Haalde de Top 2000", `${f.made.length} van ${f.fresh.length}`], f.fresh.length && ["Plaatsen gewonnen", num(f.won)], f.fresh.length && ["Plaatsen verloren", num(f.lost)],
       f.age && ["Muzikale leeftijd", String(f.year - f.age)], f.fresh.length && ["Alleen jij koos", telt(f.ownNow, "nummer", "nummers")], f.pairs[0]?.shared.length && ["Muzikale match", esc(f.pairs[0].name)]].filter(Boolean) }),
   ];
-  const TRYOUT = location.hostname === "localhost" && window.T2kWorld ? { home: "GB", homes: ["GB", "NL", "US", "SE", "AU"], stops: ["AU", "US", "SE"], style: "lijnen" } : null;      // only on localhost
+  const TRYOUT = window.T2kWorld ? { home: "GB", homes: ["GB", "NL", "US", "SE", "AU"], stops: ["AU", "US", "SE"], style: "lijnen", close: true, votes: { GB: 14, NL: 9, US: 11, SE: 3, AU: 2 } } : null;      // made up: the page says so itself
   // The page .missed: the songs slide in one by one, then the words below them, then the names of who voted along are stamped on (glass.css).
   const BARS = 7, IN = 500, NEXT = 380, STAMP = 320;            // how many at most; ms: the first song, from one to the next, from one stamp to the next
   const missing = (list) => { const words = IN + list.length * NEXT + 500, names = words + 1000; return { words, names, all: names + list.reduce((n, [, w]) => n + w.length, 0) * STAMP + 200 }; };
@@ -422,7 +422,7 @@ window.T2kYou = (() => {
     if (Object.values(COUNTRY).includes(k)) return [0, (first ? TURNS : 450) + 1200];
     if (Object.values(YOURS).includes(k)) return [(i === told.at && $(".stage")?.wheel?.stop) || 5200, PEEKS];
     if (k === "niet gehaald") return [0, missing(f.nearly.slice(0, BARS)).all];
-    if (k === "wereldkaart") return [0, T2kWorld.lasts(TRYOUT.home, TRYOUT.stops)];
+    if (k === "wereldkaart") return [0, T2kWorld.lasts(TRYOUT.home, TRYOUT.stops, TRYOUT.close)];
     if (k === "you tried") return [0, WAIT + course(f, tried(f)).all];
     return [0, 1200];
   }
@@ -859,8 +859,9 @@ window.T2kYou = (() => {
     if (at === "end" && lamp?.leaf === leaf) return lamp.end();
     lamp?.stop();
     const name = T2kWorld.name(TRYOUT.home), el = leaf.querySelector("strong"); el.textContent = name; el.style.setProperty("--len", Math.max(...name.split(" ").map((x) => x.length), 6));
-    leaf.classList.remove("found");
-    lamp = T2kWorld.search(leaf.querySelector("canvas"), { ...TRYOUT, pace, found: () => leaf.classList.add("found") }); lamp.leaf = leaf; lamp.ready.then(mark);      // how long it takes is known by then
+    leaf.querySelector(".home p").textContent = telt(TRYOUT.votes[TRYOUT.home], "stem", "stemmen"); leaf.classList.toggle("close", TRYOUT.close);
+    leaf.classList.remove("pinned");
+    lamp = T2kWorld.search(leaf.querySelector("canvas"), { ...TRYOUT, pace, found: () => leaf.classList.add("pinned") }); lamp.leaf = leaf; lamp.ready.then(mark);      // how long it takes is known by then
     if (at === "end" || leaf.matches(".calm")) lamp.end();
   }
   // The colour of each page: black, red or dark red (.t-black, .t-red, .t-wine), never the same twice in a row. Some have their own (TONE); the
@@ -901,7 +902,7 @@ window.T2kYou = (() => {
     };
     const globe = () => {
       const chips = (at, list, on) => list.map(([k, t]) => `<button type="button" class="hit chip${k === on ? " on" : ""}" data-${at}="${k}" aria-pressed="${k === on}">${t}</button>`).join("");
-      return `<section class="leaf world"><canvas aria-hidden="true"></canvas><div><p class="name"><span>Waar komt jouw muziek vandaan?</span></p><div class="home" aria-live="polite"><small>Jouw favoriete land</small><strong></strong></div><div class="trying"><div>${chips("land", Object.entries(T2kWorld.STYLES), TRYOUT.style)}</div><div>${chips("home", TRYOUT.homes.map((c) => [c, c]), TRYOUT.home)}</div></div></div></section>`;
+      return `<section class="leaf world${TRYOUT.close ? " close" : ""}"><canvas aria-hidden="true"></canvas><div><p class="name"><span>Welk land is jouw favoriet?</span></p><div class="home" aria-live="polite"><strong></strong><p></p></div><details class="trying"><summary>Test met voorbeeldcijfers</summary><div>${chips("near", [["", "Hele kaart"], ["1", "Ingezoomd"]], TRYOUT.close ? "1" : "")}</div><div>${chips("land", Object.entries(T2kWorld.STYLES), TRYOUT.style)}</div><div>${chips("home", TRYOUT.homes.map((c) => [c, c]), TRYOUT.home)}</div></details></div></section>`;
     };
     const leaf = ({ title, value, unit, text, list, all, sum, art, quiet, song: s }) => `<section class="leaf"${s || art ? ` data-cover="${(s || art).id}"` : ""}><div><p class="name"><span>${title}</span>${sum ? "" : `<button type="button" class="share" data-share aria-label="Deel deze pagina als afbeelding" title="Deel als afbeelding">${SHARE}</button>`}</p>${big(value, unit)}${text ? `<p class="say">${text}</p>` : ""}${sum ? `<div class="slab"><ul class="rows sum" tabindex="0">${sum.map(([k, v]) => `<li><span>${k}</span><em>${v}</em></li>`).join("")}</ul></div><div class="end"><button type="button" class="do" data-share>${SHARE}Delen</button><button type="button" class="small" data-again>Opnieuw</button></div>${other.length ? `<div class="end whens">${other.map((y) => `<button type="button" class="small" data-wrapped="${go(y)}">Jouw ${y}</button>`).join("")}</div>` : ""}` : ""}${list ? `<div class="slab"><ul class="rows${all ? " all" : ""}"${all ? "" : ' tabindex="0"'}>${list.map(([x, r]) => `<li><button type="button" class="srow${x === s ? " on" : ""}" data-own="${x.id}"><span><b>${esc(x.t)}</b> <small>${esc(x.a)}</small></span><em>${r}</em></button></li>`).join("")}</ul></div>` : ""}</div>${tune(quiet ? null : s)}</section>`;
     $("#extra").innerHTML = `<div class="story${on ? " dressed" : ""}" id="leaves" tabindex="0" aria-label="Wrapped, veeg omhoog voor de volgende pagina">${cover}${who ? calendar(f.year) : ""}${skipped ? skip : ""}${pair ? walled(acts, tune) : ""}${list.slice(acts.length).map((c) => (c.tried ? fallen(c) : c.missed ? missed(c) : c.world ? globe() : leaf(c)).replace('class="leaf', `class="leaf t-${c.tone}`)).join("")}</div>${who ? `<div class="dotsv" aria-hidden="true">${"<i></i>".repeat(2 + (skipped ? 1 : list.length))}</div>` : ""}${who ? `<i class="swipe goon" aria-hidden="true"></i><i class="fills" aria-hidden="true"><b></b></i>` : ""}${TRIAL && who ? `<b class="nr" aria-hidden="true"></b><div class="waits" role="group" aria-label="Autoplay van deze slide"><label><input type="checkbox">Autoplay</label><input type="range" min="0.5" max="15" step="0.5" aria-label="Autoplay in seconden"><b></b><button type="button" data-lock aria-label="Slide op slot"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5"/></svg></button></div>` : ""}${TRIAL && who ? `<div class="tempo" role="group" aria-label="Snelheid van de animaties"><button type="button" data-scale="page">Slide <b></b></button><button type="button" data-scale="all">Alles <b></b></button><input type="range" min="1" max="10" step="0.1" aria-label="Snelheid"></div><button type="button" class="reset replay" data-replay aria-label="Speel deze pagina opnieuw af" title="Speel deze pagina opnieuw af"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg></button><button type="button" class="reset" data-again aria-label="Terug naar het begin" title="Terug naar het begin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2.3 6.2M4 5.5V11h5.5"/></svg></button>` : ""}`;
@@ -1323,11 +1324,12 @@ window.T2kYou = (() => {
       if (scale) { scaling = scale.dataset.scale; return mark(); }
       if (e.target.closest("[data-speeds]")) return void navigator.clipboard.writeText(`Snelheden Wrapped: ${chosen()}`).then(() => hooks.say("Gekopieerd", chosen()), () => hooks.say("Snelheden", chosen()));
       if (e.target.closest("[data-lock]")) return lock();
-      const look = e.target.closest("[data-land], [data-home]");      // the page to try the map with
+      const look = e.target.closest("[data-land], [data-home], [data-near]");      // the page to try the map with
       if (look) {
         for (const b of look.parentNode.children) { b.classList.toggle("on", b === look); b.setAttribute("aria-pressed", b === look); }
         if (look.dataset.land) { TRYOUT.style = look.dataset.land; return lamp?.style(TRYOUT.style); }
-        TRYOUT.home = look.dataset.home; const l = look.closest(".leaf"); l.classList.remove("calm"); told.seen.delete(told.at); mark(); return shine(l);
+        if (look.dataset.home) TRYOUT.home = look.dataset.home; else TRYOUT.close = Boolean(look.dataset.near);
+        const l = look.closest(".leaf"); l.classList.remove("calm"); told.seen.delete(told.at); mark(); return shine(l);
       }
       if (e.target.closest("#joinSp")) T2kLink.settings();
       if (e.target.closest("[data-relink]")) T2kLink.relink().catch((x) => console.warn(x));

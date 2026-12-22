@@ -50,21 +50,29 @@ window.T2kLink = (() => {
     if (snap.v !== 1 || !Array.isArray(snap.songs)) throw new Error("This list looks damaged.");
     return snap;
   }
+  // The list, and what came with it from Spotify: by song name, so the same song in the Top 2000 has it too. Others are looked up.
+  const came = new Map();
+  function listed(x) {
+    const list = Engine.t2k.own(x);
+    came.clear(); sleeves.clear();
+    for (const s of list.songs) if (s.spotify) came.set(songKey(s), { uri: "spotify:track:" + s.spotify[0], cover: s.spotify[1] && "https://i.scdn.co/image/" + s.spotify[1] });
+    return list;
+  }
   function toOwn(snap, title) {                                 // a shared list -> the shape of the Top 2000
     const by = new Map();
     for (const s of snap.songs) for (const [who, years] of s.v) for (const year of years) {
       const k = who + "|" + year;
       if (!by.has(k)) by.set(k, { who, year, tracks: [] });
-      by.get(k).tracks.push([s.a, s.t]);
+      by.get(k).tracks.push([s.a, s.t, 0, ...(s.s || [])]);
     }
-    return Engine.t2k.own({ name: title || snap.title || "My list", people: snap.people.map(({ name, initials, color }) => ({ name, initials, color })), lists: [...by.values()] });
+    return listed({ name: title || snap.title || "My list", people: snap.people.map(({ name, initials, color }) => ({ name, initials, color })), lists: [...by.values()] });
   }
   async function testList() {
     if (!DEV) return null;
     const r = await fetch("data/own-test.json");
     if (!r.ok) return null;
     const f = await r.json();
-    return Engine.t2k.own({ ...f, people: Engine.people(f.people) });
+    return listed({ ...f, people: Engine.people(f.people) });
   }
   // The list to start with: the one that was open last, if it's remembered.
   async function first() {
@@ -214,7 +222,7 @@ window.T2kLink = (() => {
     } finally { now.asking = false; }
   }
   // Playing a song: on the Spotify app that's active, or else one that's open on this kind of device. Nothing open: a link.
-  // The lists have no Spotify links, so it's looked up the first time (remembered on this device).
+  // The lists come with Spotify's address of each song (came); any other song is looked up the first time (remembered on this device).
   const FOUND = "t2k-spotify-tracks", ODD = /\b(live|karaoke|remix|tribute|acoustic|instrumental|demo|cover|sped up|slowed)\b/i;
   let rest = 0;                                                 // until when Spotify wants no questions
   async function ask(path, opts = {}, retry = true) {
@@ -234,6 +242,7 @@ window.T2kLink = (() => {
   const looking = new Map(), sleeves = new Map(), covers = new Map();      // per song: the search that's running, its cover; per Spotify address: the cover
   function look(s) {                                            // the song's Spotify address, or null
     const k = songKey(s);
+    if (came.has(k)) return Promise.resolve(came.get(k).uri);
     if (!looking.has(k)) looking.set(k, search(s, k).finally(() => looking.delete(k)));
     return looking.get(k);
   }
@@ -242,6 +251,7 @@ window.T2kLink = (() => {
   function sleeve(s) {
     const k = songKey(s);
     if (!linked()) return Promise.resolve(null);
+    if (came.get(k)?.cover) return Promise.resolve(came.get(k).cover);
     if (!sleeves.has(k)) sleeves.set(k, (async () => {
       const uri = await look(s);
       if (!uri) return null;

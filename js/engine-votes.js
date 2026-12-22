@@ -1,5 +1,5 @@
 // Scrobble Studio engine add-on: Top 2000 vote lists ("stemlijsten") of you and your friends.
-// The lists are collected on the PC with tools/votes_builder.py (historical table, WhatsApp export, NPO links) and
+// The lists are collected on the PC with votes_builder.py, outside this app (historical table, WhatsApp export, NPO links) and
 // published as data/votes.enc.json, encrypted (AES-256-GCM, key from your password with PBKDF2-SHA256). The app
 // only reads that file: with the password it is decrypted here and kept on this device (IndexedDB "votes");
 // the password itself is never stored. Each song is linked to the Top 2000 lists and your scrobbles (Engine.t2k.pair).
@@ -11,7 +11,7 @@
   const FILE = "data/votes.enc.json";
 
   // ------------------------------------------------------------------ storage
-  // { v: 1, updated, people: [{ id, name }], lists: { <id>: { id, person, year, url, npoName, tracks: [[artist, title, free]], source } } }
+  // { v: 1, updated, people: [{ id, name }], lists: { <id>: { id, person, year, url, npoName, tracks: [[artist, title, free, Spotify id, cover]], source } } }
   async function load() {
     const s = await Engine.db.get("votes");
     return s && s.v === 1 && s.updated ? s : null;              // older, hand-made lists (before v43) are not used

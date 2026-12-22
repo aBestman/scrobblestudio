@@ -46,7 +46,7 @@ showLibrary();
 setInterval(showLibrary, 2000);
 
 // ---------------------------------------------------------------- 5 · Top 2000 vote lists
-// Read-only here: the lists are built on the PC (tools/votes_builder.py) and published encrypted with the app.
+// Read-only here: the lists are built on the PC (votes_builder.py, outside this app) and published encrypted with the app.
 // With the password they're decrypted on this device; the password isn't kept.
 function showVotes(st, remote) {
   const when = (iso) => iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }) : "?";

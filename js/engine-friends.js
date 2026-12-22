@@ -54,13 +54,14 @@
       const who = byId.get(l.person);
       if (!who || !l.tracks?.length) continue;
       const picks = [], seen = new Set();
-      for (const [artist, title, free] of l.tracks) {
+      for (const [artist, title, free, track, cover] of l.tracks) {
         const m = pair ? pair(artist, title) : { t2k: null, key: null, plays: 0 };
         const id = m.t2k ? "t" + m.t2k.id : "x" + plain(artist) + "|" + plain(title);
         if (seen.has(id)) continue;
         seen.add(id);
         if (!songs.has(id)) songs.set(id, { id, artist: m.t2k?.artist || artist, title: m.t2k?.title || title,
           t2k: m.t2k?.id ?? null, facts: m.t2k || null, released: m.t2k?.released || null, key: m.key, plays: m.plays || 0 });
+        if (track) songs.get(id).spotify ||= [track, cover];      // looked up once, when the lists were made (top2000-tools)
         picks.push({ song: id, free: !!free });
       }
       lists.set(who + "|" + l.year, picks);
@@ -206,7 +207,7 @@
     const before = prevYears.length ? ballot(v, ticked, prevYears, t2k) : [];
     const prevRank = new Map(before.map((e, i) => [e.song, i + 1]));
     const last = t2k ? edIndex(t2k, latest) : -1;           // the Top 2000 that goes with the latest of these years
-    const songOut = (s) => ({ id: s.id, artist: s.artist, title: s.title, released: s.released, key: s.key, plays: s.plays, t2k: s.facts,
+    const songOut = (s) => ({ id: s.id, artist: s.artist, title: s.title, released: s.released, key: s.key, plays: s.plays, spotify: s.spotify, t2k: s.facts,
       real: s.t2k !== null && t2k ? t2k.songs[s.t2k].p[last] || null : null });
     const votersOut = (e) => [...e.by].map(([name, ys]) => ({ name, years: ys, free: e.free.has(name) }));
     const rows = now.map((e, i) => {
@@ -298,7 +299,8 @@
       twins: d.stats.twins.filter((t) => t.common),
       songs: d.rows.map((r) => ({ a: r.artist, t: r.title, y: r.released || null,
         c: r.t2k ? { l: r.t2k.latest || null, ly: r.t2k.latestYear || null, b: r.t2k.best, by: r.t2k.bestYear, e: r.t2k.editions } : null,
-        r: r.real || null, v: r.voters.map((x) => [x.name, x.years]), f: r.voters.filter((x) => x.free).map((x) => x.name) })),
+        r: r.real || null, v: r.voters.map((x) => [x.name, x.years]), f: r.voters.filter((x) => x.free).map((x) => x.name),
+        ...(r.spotify && { s: r.spotify }) })),                   // [Spotify's id of the song, code of its cover]: then nobody's app has to search
     };
   }
   const loadShares = async () => (await Engine.db.get("shares")) || [];

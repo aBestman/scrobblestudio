@@ -12,9 +12,9 @@ settings.html         Last.fm / Spotify details, import, experimental pages swit
 locations.html        forwards to settings.html#weather (old links); weather locations are a Settings section
 sw.js                 service worker: offline copy of the app files (list + version number)
 style.css             all styling (colours as variables, phone rules in @media blocks)
-data/top2000.json     every Top 2000 edition (built by tools/top2000_import.py)
-data/top2000_stats.json  NPO's top 10 per municipality and age group, by song id (built by tools/top2000_stats.py)
-data/votes.enc.json   vote lists, encrypted (built by tools/votes_builder.py publish)
+data/top2000.json     every Top 2000 edition (made outside this repository, see "Once a year")
+data/top2000_stats.json  NPO's top 10 per municipality and age group, by song id (same)
+data/votes.enc.json   vote lists, encrypted (same)
 
 js/engine.js          the "server": data in IndexedDB, Last.fm/Spotify/weather fetching, and every
                       answer the pages need, asked as  await api("/api/<route>?…")
@@ -26,7 +26,7 @@ js/engine-library.js  engine add-on: data library (Last.fm tags, covers, duratio
                       filled in the background; /api/library/* routes, Engine.library.item(kind, key)
 js/engine-votes.js    engine add-on: Top 2000 vote lists (Settings → Top 2000 vote lists), read-only. Decrypts data/votes.enc.json
                       with the password (WebCrypto) and keeps it in IndexedDB "votes"; songs linked with
-                      Engine.t2k.pair(artist, title). Built on the PC with tools/votes_builder.py (see below)
+                      Engine.t2k.pair(artist, title). Built on the PC (see "Once a year")
 js/engine-friends.js  engine add-on: Friends2000 — groups of friends (IndexedDB "friends"), a list from the ticked
                       people's votes (ties: the real Top 2000, latest edition), moves vs the round before, stats
 js/nav.js             the side menu (same on every page)
@@ -134,7 +134,7 @@ The redesign and its fixes are built next to the live app, not in it:
   secret). Spotify allows the app's owner (needs Premium) + 5 people, added in the Dashboard under User Management; others can log
   in but get a 403, and the page tells them. Or with their own Client ID. The share page's storage, login with `state=t2k` through the app's
   address (js/engine.js hands it over). On DEV the Redirect URI is `http://127.0.0.1:8766/`: Spotify refuses "localhost".
-  The play button in an opened song looks the song
+  The play button in an opened song uses the address that came with your list, else looks the song
   up (remembered in `t2k-spotify-tracks`) and plays it on the open Spotify app: needs Premium and two more scopes, which logins of before don't have
   ("Connect again"). The button beside the search, "Play songs when I tap them" (`t2k-play-open`, off by default), does the same for a song you tap; while it's on the lists have no play buttons. The song that's playing is a pill at the bottom with its position; its cover pauses and plays, its text = go there. Test only with a mocked fetch.
 - **Testing while building**: only the pages of Wrapped that changed, with the ones next to them, at phone size (412 × 915), with `tools/slide.js`. The complete check (every page, a small phone, desktop, without Spotify, the images to share, the smoke test) is for a release.
@@ -155,7 +155,7 @@ name `share/<id>.json`, the second half the AES-GCM key. So **each password open
 and the file names give nothing away. `shareKey()` in engine-friends.js and share/share.js must stay the same.
 - Publish: the app saves `<id>.json` straight into `share/` when that folder is linked on the Friends2000 page
   (File System Access, Chrome/Edge; handle in IndexedDB "shareDir"), else in Downloads (then move it into `share/`).
-  Then `powershell -File tools\publish-shares.ps1` commits + pushes every new/changed/removed `share/*.json` and waits
+  Then `powershell -File top2000-tools\publish-shares.ps1` (next to `web`) commits + pushes every new/changed/removed `share/*.json` and waits
   until GitHub Pages serves them. Same password again = same file name, so it replaces the old version. To take a
   list offline: delete its file and run the script.
 - The app remembers which shares it made (IndexedDB "shares", no passwords) and checks whether each is online.
@@ -193,56 +193,11 @@ and the file names give nothing away. `shareKey()` in engine-friends.js and shar
   The one exception is the Spotify Client ID in js/t2klink.js: public by design. Never a Client Secret.
 - Commits: author `aBestman <aBestman@users.noreply.github.com>`.
 
-### Yearly: new Top 2000 edition
-After the broadcast (late December), once Wikipedia's "Lijst van Radio 2-Top 2000's" is updated:
-```powershell
-curl.exe -s -o list.wiki "https://nl.wikipedia.org/w/index.php?title=Lijst_van_Radio_2-Top_2000%27s&action=raw"
-py -I tools\top2000_import.py list.wiki data\top2000.json
-```
-The script prints a check per edition (2000 entries, no doubles or gaps). Then release as usual.
-Careful: that rebuilds the whole file, so song ids (the index) can shift. Since 2026 new editions are ADDED from
-NPO Radio 2's spreadsheet instead (ids stay, new songs go at the end):
-```powershell
-py -I tools\top2000_npo.py NPORADIO2TOP2000-2027.xlsx data\top2000.json --suggest            # report only
-py -I tools\top2000_npo.py NPORADIO2TOP2000-2027.xlsx data\top2000.json --pair 405:406 --write  # after checking
-```
-Read the report (next to the xlsx) and compare with nporadio2.nl/top2000, which shows last year's position or
-"Nieuw" for every song: every song with a last-year position must be matched to the song that had that position.
-NPO spells differently ("(Albumversie)", "(Live)", "Jimi Hendrix" vs "Jimi Hendrix Experience"); `--pair POS:ID`
-fixes what the steps miss. Then set `T2K_DEFAULT_YEAR` in js/top2000.js.
-
-Statistics per municipality and age group: collect them in the browser (`../npo-stats/README.md`), then
-```powershell
-py -I tools\top2000_stats.py ..\npo-stats\raw 2027            # report: read how each spelling was linked
-py -I tools\top2000_stats.py ..\npo-stats\raw 2027 --write    # adds the edition to data/top2000_stats.json
-```
-They point at song ids: if `top2000.json` is rebuilt with other ids, run this again for every edition.
-
-### Vote lists (stemlijsten): building and publishing
-The vote lists are built on the PC, not in the app. The working database is `ScrobblerStudio/votes-db/votes.json`
-(next to `web`, so it is never in git). Only songs, names, years and the NPO links are kept.
-```powershell
-py -I tools\votes_builder.py table lijst.tsv              # Year, Name, Artist, Title (tab or ;) for old editions
-py -I tools\votes_builder.py whatsapp "Chat.zip"          # NPO links from a WhatsApp export (read in memory, ZIP untouched)
-py -I tools\votes_builder.py url <npo link> <name> [year] # one link
-py -I tools\votes_builder.py fetch                        # read the new links' songs from npo.nl (+ duplicate check)
-py -I tools\votes_builder.py people                       # who has which editions; names seen per person
-py -I tools\votes_builder.py alias "Chat name" Person     # merge names (e.g. a WhatsApp name with the table name)
-py -I tools\votes_builder.py dupes                        # songs spelled more than one way (the app would count them twice)
-py -I tools\votes_builder.py same "Wrong|Title" "Right|Title"   # rewrite a spelling, now and in later lists
-py -I tools\votes_builder.py different "A|Title" "B|Title"      # two real songs: stop warning
-py -I tools\votes_builder.py publish                      # duplicate check, asks the password, writes data/votes.enc.json
-```
-**The whole round in one go** (after `fetch`, `same`, a rename, ...):
-```powershell
-powershell -File tools\publish-votes.ps1
-```
-It publishes (password typed in the terminal), pushes `data/votes.enc.json`, waits until it's online, opens
-Friends2000 (which loads it with the remembered key and remakes the kept-up-to-date shares into `share/`), then runs
-`publish-shares.ps1`. `-SkipPublish` starts after the publish step. One-time setup on the PC: Settings → vote lists
-→ "Remember on this device"; Friends2000 → link the share folder; make each share once with "Keep it up to date".
-Encryption: AES-256-GCM, key = PBKDF2-SHA256 (600,000 rounds) of the password with the database's own salt
-(votes.json "salt", made once, so the same password gives the same key and the app can remember the key), fresh iv
-per publish. The password is never stored; "Remember on this device" keeps only the derived, non-extractable key
-(IndexedDB "votesKey"; "remove from this device" forgets it). A new password means a new key: type it once in Settings.
-Each year: `url` (or a new `whatsapp` export) → `fetch` → `people` → `publish-votes.ps1`.
+### Once a year: outside this repository
+New Top 2000 editions, NPO's statistics, the vote lists and their Spotify links are made on the PC, in the folder
+`top2000-tools` next to `web` (its README has the steps). The apps only read what comes out:
+`data/top2000.json`, `data/top2000_stats.json`, `data/votes.enc.json` and `share/<id>.json`.
+- After a new edition: set `T2K_DEFAULT_YEAR` in js/top2000.js and release.
+- A song in the vote lists is `[artist, title, free, Spotify id, cover code]` (the last two only when known); in a share
+  file they're `s: [id, code]`. So opening your list costs no searches: `came` in js/t2klink.js. Only inside the
+  encrypted files: a public list of links would show which songs were voted for.

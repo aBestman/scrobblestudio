@@ -484,7 +484,7 @@ $("#frShMake").addEventListener("click", async () => {
     msg.innerHTML = `<b>Saved ${esc(r.name)}</b> (${fmt(r.share.songs)} songs) ${how === "folder" ? "in the share folder" : "in your downloads"}.`
       + (r.replaced ? `<br>This password was already used for “${esc(r.replaced.title)}”: this file replaces that one.` : "")
       + (r.share.auto ? "<br>Kept up to date: when the vote lists change, it's remade by itself here." : "")
-      + `<br>Next: ${how === "folder" ? "push it (<code>tools\\publish-shares.ps1</code>, or ask Claude)" : "put it in the <code>share</code> folder of the website and push it (or ask Claude)"}, then send friends the link and the password.`;
+      + `<br>Next: ${how === "folder" ? "push it (<code>top2000-tools\\publish-shares.ps1</code>, or ask Claude)" : "put it in the <code>share</code> folder of the website and push it (or ask Claude)"}, then send friends the link and the password.`;
   } catch (e) { msg.className = "msg err"; msg.textContent = e.message; }
   btn.disabled = false; btn.textContent = "Make share file";
   frShares();

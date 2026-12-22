@@ -9,7 +9,7 @@
   const { E, intArg, fail } = window.Engine;
   const songs = window.Engine.songs;
   // data/top2000.json: every song that was ever in the list, with its position in each edition (0 = not in it).
-  // Source: nl.wikipedia.org "Lijst van Radio 2-Top 2000's" (imported with tools/top2000_import.py).
+  // Source: nl.wikipedia.org "Lijst van Radio 2-Top 2000's" (brought in on the PC, outside this app).
   // Each Top 2000 song gets an id (its index); songs in your scrobbles are linked to it by artist + title.
   const T2K = { data: null, loading: null, match: null };
   function loadT2k() {
@@ -345,24 +345,25 @@
   }
 
   // Your own list from vote lists, in the same shape as the Top 2000 (data()), so a page can show either one.
-  // { name, people, lists: [{ who, year, tracks: [[artist, title], …] }] } (people: Engine.people(names)): one vote per song per list. The edition of a year counts all
+  // { name, people, lists: [{ who, year, tracks: [[artist, title, free, Spotify id, cover], …] }] } (the last three may be left out; people: Engine.people(names)): one vote per song per list. The edition of a year counts all
   // votes up to and including that year. Most votes first; equal votes like ballot() in engine-friends.js: the order of
   // that year's Top 2000, then the best position ever, then the title.
   function ownList({ name, people, lists }) {
     const R = T2K.data, ix = t2kIndex(), years = [...new Set(lists.map((l) => l.year))].sort((a, b) => a - b), byKey = new Map();
     for (const l of lists) {
       const seen = new Set();
-      for (const [a, t] of l.tracks) {
+      for (const [a, t, , track, cover] of l.tracks) {
         const hit = findTyped(ix, a, t), key = hit ? hit.id : foldArtist(a) + "|" + titleKeys(t)[0];
         if (seen.has(key)) continue;
         seen.add(key);
         if (!byKey.has(key)) byKey.set(key, { a: hit ? hit.a : a, t: hit ? hit.t : t, y: hit ? hit.y : null, real: hit, votes: years.map(() => 0), by: new Map() });
+        if (track) byKey.get(key).spotify ||= [track, cover];
         years.forEach((y, yi) => { if (l.year <= y) byKey.get(key).votes[yi]++; });
         const by = byKey.get(key).by;
         by.has(l.who) ? by.get(l.who).push(l.year) : by.set(l.who, [l.year]);
       }
     }
-    const songs = [...byKey.values()].map((s, id) => ({ id, a: s.a, t: s.t, y: s.y, p: years.map(() => 0), find: fold(s.t + " " + s.a), votes: s.votes, real: s.real, by: s.by }));
+    const songs = [...byKey.values()].map((s, id) => ({ id, a: s.a, t: s.t, y: s.y, p: years.map(() => 0), find: fold(s.t + " " + s.a), votes: s.votes, real: s.real, by: s.by, spotify: s.spotify }));
     const byYear = years.map((y, yi) => {
       const ri = R.years.findLastIndex((x) => x <= y), now = (s) => (s.real ? s.real.p[ri] || 1e5 : 1e6), best = (s) => (s.real ? Math.min(...s.real.p.filter(Boolean)) : 1e6);
       const list = songs.filter((s) => s.votes[yi]).sort((a, b) => b.votes[yi] - a.votes[yi] || now(a) - now(b) || best(a) - best(b) || a.t.localeCompare(b.t));

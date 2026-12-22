@@ -58,7 +58,7 @@ Bigger features can live in their own engine file, loaded after `engine.js`. It 
 - Where artists come from (`data/top2000_artists.json`, made with `top2000-tools/artist_origins.py`): `{ source, artists: [[name,
   person 0/1, country, place, place's country, lat, lon, "formed" | "born" | "based", MusicBrainz id]], by: { "artist as in
   top2000.json": [index in artists] } }`; a duet has more than one. Route `t2k/origins` (`artist=`, `id=`, `country=`; nothing =
-  everybody, with song ids). No page uses it yet. Artists that only got votes and never were in the Top 2000 are NOT in it (that
+  everybody, with song ids). Wrapped's map counts this year's votes per country with `Engine.t2k.countries(artist)`. Artists that only got votes and never were in the Top 2000 are NOT in it (that
   would show the votes): those are in `votes-db/artist_origins.json`, outside this repository.
 - Data library (IndexedDB key "library"): `{ artist: {name: rec}, album: {"artist\x1falbum": rec}, song: {key: rec} }`.
   Each rec has `t` (fetched at), `ok` (found on Last.fm), `tags`, `img` (Last.fm image code: any size via

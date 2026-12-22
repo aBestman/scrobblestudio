@@ -1003,8 +1003,9 @@
     simulate();
     year = T.years.at(-1); since = before(year);                // also when the address opens your own list
     // Your own list first, the Top 2000 shows who voted. On a slow connection it comes a moment later.
-    const own = T2kLink.first();
+    const own = T2kLink.first(), origins = wait ? Engine.t2k.origins() : own.then((l) => l && Engine.t2k.origins());      // for the map in Wrapped
     const list = await Promise.race([own, new Promise((r) => setTimeout(r, wait ? 6000 : 800))]);
+    if (list && wait) await Promise.race([origins, new Promise((r) => setTimeout(r, 3000))]);
     if (list) offer(list);
     const v = asked();
     readAddress();

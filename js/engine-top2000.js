@@ -4,7 +4,7 @@
 //   t2k/song    ?id                       one song: positions and labels per edition, your plays
 //   t2k/suggest ?q                        artists and songs for the search box
 //   t2k/stats   ?year&place=|age=|id=     NPO's top 10 per municipality and per age group (no page uses it yet)
-//   t2k/origins ?artist=|id=|country=     where the artists come from, with coordinates (no page uses it yet)
+//   t2k/origins ?artist=|id=|country=     where the artists come from, with coordinates (Wrapped's map asks countries(), below)
 // It also tells the engine which of your songs are in the Top 2000 (Engine.t2k), for the chips on other pages.
 (() => {
   const { E, intArg, fail } = window.Engine;
@@ -472,16 +472,24 @@
 
   // data/top2000_artists.json: where the artists of the Top 2000 come from (made with top2000-tools/artist_origins.py).
   // by = an artist as the list spells it -> its artists (a duet has more). Only fetched when something asks for it.
-  let originsLoading = null;
+  let originsLoading = null, origin = null;                     // origin: once it's there
   function loadOrigins() {
     originsLoading ||= fetch(new URL("data/top2000_artists.json", location.href.replace(/[#?].*$/, "")))
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
       .then((d) => {
         const artists = d.artists.map(([name, person, country, place, placeCountry, lat, lon, how, mbid]) => ({ name, person: !!person, country, place, placeCountry, lat, lon, how, mbid }));
-        return { source: d.source, artists, by: new Map(Object.entries(d.by).map(([a, ids]) => [fold(a), ids.map((i) => artists[i])])) };
+        const by = new Map(Object.entries(d.by).map(([a, ids]) => [fold(a), ids.map((i) => artists[i])])), one = new Map();
+        for (const [a, list] of by) if (list.length === 1) one.set(a.replace(/^the /, ""), list);
+        for (const a of artists) if (!one.has(foldArtist(a.name))) one.set(foldArtist(a.name), [a]);
+        return (origin = { source: d.source, artists, by, one });      // one: without "the", for the separate artists of a duet the list doesn't have
       })
       .catch((e) => { originsLoading = null; throw new Error("Couldn't load where the artists come from (" + e.message + ")."); });
     return originsLoading;
+  }
+  // The countries an artist belongs to, each once: two for a duet across a border. Empty: not known (an artist who was never in the Top 2000), or not loaded yet.
+  function countries(a) {
+    const who = !origin ? [] : origin.by.get(fold(a)) || origin.one.get(foldArtist(a)) || artistParts(a).flatMap((p) => origin.one.get(p) || []);
+    return [...new Set(who.map((x) => x.country).filter(Boolean))];
   }
   // /api/t2k/origins, one of:
   //   (nothing)     everybody: { source, artists: [{ name, person, country, place, placeCountry, lat, lon, how, mbid, songs: [id] }] }
@@ -509,6 +517,7 @@
     own: ownList,                                              // vote lists -> the same shape as data(); labels, artists and suggest take it as last argument
     suggest: suggestIn,                                        // (text, list) -> { artists, songs }
     who: t2kWho, artists: t2kArtists,                          // "Queen & David Bowie" -> ["queen", "david bowie"]; key -> { name, songs }
+    countries, origins: () => loadOrigins().catch((e) => { console.warn(e.message); return null; }),      // countries(artist) -> ["GB"], once origins() is there
     data: () => T2K.data,                                      // { years, songs: [{ a, t, y, p: [position per edition] }] } once loaded
   };
   window.Engine.people = peopleOf;

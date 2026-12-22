@@ -4,6 +4,7 @@
 //   t2k/song    ?id                       one song: positions and labels per edition, your plays
 //   t2k/suggest ?q                        artists and songs for the search box
 //   t2k/stats   ?year&place=|age=|id=     NPO's top 10 per municipality and per age group (no page uses it yet)
+//   t2k/origins ?artist=|id=|country=     where the artists come from, with coordinates (no page uses it yet)
 // It also tells the engine which of your songs are in the Top 2000 (Engine.t2k), for the chips on other pages.
 (() => {
   const { E, intArg, fail } = window.Engine;
@@ -469,6 +470,35 @@
     return { year, years, source: S.source, places: ed.places.map(([name, province]) => ({ name, province })), ages: ed.ages.map((a) => a[0]), missing: ed.missing };
   }
 
+  // data/top2000_artists.json: where the artists of the Top 2000 come from (made with top2000-tools/artist_origins.py).
+  // by = an artist as the list spells it -> its artists (a duet has more). Only fetched when something asks for it.
+  let originsLoading = null;
+  function loadOrigins() {
+    originsLoading ||= fetch(new URL("data/top2000_artists.json", location.href.replace(/[#?].*$/, "")))
+      .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+      .then((d) => {
+        const artists = d.artists.map(([name, person, country, place, placeCountry, lat, lon, how, mbid]) => ({ name, person: !!person, country, place, placeCountry, lat, lon, how, mbid }));
+        return { source: d.source, artists, by: new Map(Object.entries(d.by).map(([a, ids]) => [fold(a), ids.map((i) => artists[i])])) };
+      })
+      .catch((e) => { originsLoading = null; throw new Error("Couldn't load where the artists come from (" + e.message + ")."); });
+    return originsLoading;
+  }
+  // /api/t2k/origins, one of:
+  //   (nothing)     everybody: { source, artists: [{ name, person, country, place, placeCountry, lat, lon, how, mbid, songs: [id] }] }
+  //   country=NL    only the artists of that country      artist=<name> or id=<song id>   only who that is: { artists }
+  // country = where the act belongs, placeCountry = where the place is (Freddie Mercury: GB, born in TZ). how: "formed" (band),
+  // "born" (person) or "based" (all that's known). What isn't known is null.
+  async function origins(q) {
+    const [T, O] = await Promise.all([loadT2k(), loadOrigins()]);
+    const one = q.get("id") ? T.songs[Number(q.get("id"))]?.a : q.get("artist");
+    if (q.get("id") && !one) fail("That song isn't in the Top 2000 lists.");
+    if (one) return { artists: O.by.get(fold(one)) || [] };
+    const songs = new Map();
+    for (const s of T.songs) for (const a of O.by.get(fold(s.a)) || []) (songs.get(a) || songs.set(a, []).get(a)).push(s.id);
+    const want = q.get("country")?.toUpperCase();
+    return { source: O.source, artists: O.artists.filter((a) => !want || a.country === want).map((a) => ({ ...a, songs: songs.get(a) || [] })) };
+  }
+
   window.Engine.t2k = {
     ready: () => loadT2k().catch((e) => { console.warn(e.message); return null; }),   // fine without the lists
     ofSong: (key) => { const m = t2kMatch(); const id = m && m.keyToId.get(key); return id === undefined ? null : t2kFacts(id); },
@@ -486,4 +516,5 @@
   window.Engine.route("t2k/song", t2kSong);
   window.Engine.route("t2k/suggest", t2kSuggest);
   window.Engine.route("t2k/stats", npoStats);
+  window.Engine.route("t2k/origins", origins);
 })();

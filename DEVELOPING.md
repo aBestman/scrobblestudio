@@ -14,6 +14,7 @@ sw.js                 service worker: offline copy of the app files (list + vers
 style.css             all styling (colours as variables, phone rules in @media blocks)
 data/top2000.json     every Top 2000 edition (made outside this repository, see "Once a year")
 data/top2000_stats.json  NPO's top 10 per municipality and age group, by song id (same)
+data/top2000_artists.json  where the artists of the Top 2000 come from (same)
 
 js/engine.js          the "server": data in IndexedDB, Last.fm/Spotify/weather fetching, and every
                       answer the pages need, asked as  await api("/api/<route>?…")
@@ -54,6 +55,11 @@ Bigger features can live in their own engine file, loaded after `engine.js`. It 
   [[name, province, [[song id, pct, men, women, other] × 10]]], ages: [[label, [[song id, pct] × 10]]], missing } } }`.
   Loaded on demand by route `t2k/stats` (`place=`, `age=` or `id=`; nothing = what there is). No page uses it yet.
   A negative song id = a song that was never in the Top 2000: -1 is `extra[0]`.
+- Where artists come from (`data/top2000_artists.json`, made with `top2000-tools/artist_origins.py`): `{ source, artists: [[name,
+  person 0/1, country, place, place's country, lat, lon, "formed" | "born" | "based", MusicBrainz id]], by: { "artist as in
+  top2000.json": [index in artists] } }`; a duet has more than one. Route `t2k/origins` (`artist=`, `id=`, `country=`; nothing =
+  everybody, with song ids). No page uses it yet. Artists that only got votes and never were in the Top 2000 are NOT in it (that
+  would show the votes): those are in `votes-db/artist_origins.json`, outside this repository.
 - Data library (IndexedDB key "library"): `{ artist: {name: rec}, album: {"artist\x1falbum": rec}, song: {key: rec} }`.
   Each rec has `t` (fetched at), `ok` (found on Last.fm), `tags`, `img` (Last.fm image code: any size via
   `https://lastfm.freetls.fastly.net/i/u/<64s|174s|300x300|ar0>/<code>`), and per kind: song `dur listeners plays

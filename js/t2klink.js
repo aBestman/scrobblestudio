@@ -64,7 +64,7 @@ window.T2kLink = (() => {
       for (const s of songs) for (const [who, years] of s.v) for (const year of years) {
         const k = who + "|" + year;
         if (!by.has(k)) by.set(k, { who, year, tracks: [] });
-        by.get(k).tracks.push([s.a, s.t, 0, ...(s.s || [])]);
+        by.get(k).tracks.push([s.a, s.t, 0, s.s?.[0], s.s?.[1], s.x]);
       }
       return [...by.values()];
     };                                                          // snap.more: other years, only for someone's own numbers

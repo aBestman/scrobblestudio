@@ -369,7 +369,7 @@
   };
 
   // Your own list from vote lists, in the same shape as the Top 2000 (data()), so a page can show either one.
-  // { name, people, lists: [{ who, year, tracks: [[artist, title, free, Spotify id, cover], …] }] } (the last three may be left out; people: Engine.people(names)): one vote per song per list. The edition of a year counts all
+  // { name, people, lists: [{ who, year, tracks: [[artist, title, free, Spotify id, cover, not in the Top 2000 (looked at by hand)], …] }] } (the last four may be left out; people: Engine.people(names)): one vote per song per list. The edition of a year counts all
   // votes up to and including that year. Most votes first; equal votes like ballot() in top2000-tools/page/shares.js: the order of
   // that year's Top 2000, then the best position ever, then the title.
   // more: lists of other years that only count for that person's own numbers (js/t2kyou.js), never for this list. They come back
@@ -378,8 +378,8 @@
     const R = T2K.data, ix = t2kIndex(), years = [...new Set(lists.map((l) => l.year))].sort((a, b) => a - b), byKey = new Map();
     for (const l of lists) {
       const seen = new Set();
-      for (const [a, t, , track, cover] of l.tracks) {
-        const hit = findTyped(ix, a, t), key = hit ? hit.id : foldArtist(a) + "|" + titleKeys(t)[0];
+      for (const [a, t, , track, cover, no] of l.tracks) {
+        const hit = no ? null : findTyped(ix, a, t), key = hit ? hit.id : foldArtist(a) + "|" + titleKeys(t)[0];
         if (seen.has(key)) continue;
         seen.add(key);
         if (!byKey.has(key)) byKey.set(key, { a: hit ? hit.a : a, t: hit ? hit.t : t, y: hit ? hit.y : null, real: hit, votes: years.map(() => 0), by: new Map() });
@@ -392,8 +392,8 @@
     const apart = new Map(), own = new Map(), keys = [...byKey.keys()];
     for (const l of more) {
       const mine = own.get(l.who) || own.set(l.who, new Map()).get(l.who), seen = new Set();
-      for (const [a, t, , track, cover] of l.tracks) {
-        const hit = findTyped(ix, a, t), key = hit ? hit.id : foldArtist(a) + "|" + titleKeys(t)[0];
+      for (const [a, t, , track, cover, no] of l.tracks) {
+        const hit = no ? null : findTyped(ix, a, t), key = hit ? hit.id : foldArtist(a) + "|" + titleKeys(t)[0];
         if (seen.has(key)) continue;
         seen.add(key);
         if (!byKey.has(key) && !apart.has(key)) apart.set(key, { a: hit ? hit.a : a, t: hit ? hit.t : t, y: hit ? hit.y : null, real: hit });

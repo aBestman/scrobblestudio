@@ -11,7 +11,7 @@ function safe(tempo) {
   if (location.hostname !== "localhost") throw new Error("localhost only");
   const ask = window.fetch, kept = Storage.prototype.getItem;
   window.fetch = (url, o = {}) => (/spotify/.test(url) && o.method && o.method !== "GET" && !/token/.test(url) ? Promise.resolve(new Response(null, { status: 204 })) : ask(url, o));
-  Storage.prototype.getItem = function (k) { return k === "t2k-tempo" ? String(tempo) : k === "t2k-story-sound" ? "0" : kept.call(this, k); };
+  Storage.prototype.getItem = function (k) { return k === "t2k-tempo" ? String(tempo) : k === "t2k-tempos" ? "{}" : k === "t2k-story-sound" ? "0" : kept.call(this, k); };
   addEventListener("error", (e) => errors.push(e.message));
   addEventListener("unhandledrejection", (e) => errors.push(String(e.reason)));
   for (const t of ["pointermove", "pointerleave"]) addEventListener(t, (e) => { if (e.isTrusted && e.pointerType === "mouse") e.stopPropagation(); }, true);      // the real mouse stays out of it

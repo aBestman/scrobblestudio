@@ -4,7 +4,7 @@
 //   t2k/song    ?id                       one song: positions and labels per edition, your plays
 //   t2k/suggest ?q                        artists and songs for the search box
 //   t2k/stats   ?year&place=|age=|id=     NPO's top 10 per municipality and per age group (no page uses it yet)
-//   t2k/origins ?artist=|id=|country=     where the artists come from, with coordinates (Wrapped's map asks countries(), below)
+//   t2k/origins ?artist=|id=|country=     where the artists come from, with coordinates (countries(), below, for one artist)
 // It also tells the engine which of your songs are in the Top 2000 (Engine.t2k), for the chips on other pages.
 (() => {
   const { E, intArg, fail } = window.Engine;
@@ -373,7 +373,7 @@
   // { name, people, lists: [{ who, year, tracks: [[artist, title, free, Spotify id, cover, not in the Top 2000 (looked at by hand)], …] }] } (the last four may be left out; people: Engine.people(names)): one vote per song per list. The edition of a year counts all
   // votes up to and including that year. Most votes first; equal votes like ballot() in top2000-tools/page/shares.js: the order of
   // that year's Top 2000, then the best position ever, then the title.
-  // more: lists of other years that only count for that person's own numbers (js/t2kyou.js), never for this list. They come back
+  // more: lists of other years that only count for that person's own numbers (Wrapped, on Friends2000), never for this list. They come back
   // as `more`: name -> Map(song id -> years), with the songs that aren't in the list in `extra` (their ids go on after songs).
   function ownList({ name, people, lists, more = [] }) {
     const R = T2K.data, ix = t2kIndex(), years = [...new Set(lists.map((l) => l.year))].sort((a, b) => a - b), byKey = new Map();
@@ -512,7 +512,7 @@
     ofSong: (key) => { const m = t2kMatch(); const id = m && m.keyToId.get(key); return id === undefined ? null : t2kFacts(id); },
     ofArtist: (artist) => (T2K.data ? t2kOfArtist(artist) : null),
     pair,                                                      // (artist, title) -> { t2k, key, plays }
-    near,                                                      // (a, b) -> a typing slip apart? Folded names; js/t2klink.js uses it too
+    near,                                                      // (a, b) -> a typing slip apart? Folded names
     labels: t2kLabels,                                         // (song from data(), edition index) -> ["record", …]
     own: ownList,                                              // vote lists -> the same shape as data(); labels, artists and suggest take it as last argument
     suggest: suggestIn,                                        // (text, list) -> { artists, songs }

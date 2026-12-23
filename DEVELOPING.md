@@ -125,8 +125,8 @@ Wrapped, the lists of friends and the new look of the Top 2000 moved to https://
 aBestman/Top2000, folder `Top2000` in the user folder, with a DEVELOPING.md of its own. Build them there, not here.
 - `share/` and `top2000.html` here only forward (top2000.html with its `?query`), for old links and icons on home screens. Keep them.
 - Same origin, so the same localStorage (remembered lists, the Spotify link) and the same cache storage: sw.js may only delete `ss-` caches.
-- No longer used here: glass.css, js/t2k*.js, data/world.json, data/top2000_artists.json, tools/slide.js, tools/world.py, and in share/ the lists,
-  share.js, share.css, themes.css and demo.js. sw.js doesn't cache them. The original share page as it was: v108.
+- Its code and lists were taken out here after v109; v108 (dae3c60) has everything as it was. `share/` keeps its manifest and icons for home screens.
+- data/top2000_artists.json stays: the engine's route `t2k/origins` reads it. The tools write it in the Top2000 folder; copy it here when it changed.
 
 ### House rules
 - Every script/style link in the HTML has `?v=<version>`; every app file is listed in `sw.js` FILES.

@@ -1,121 +1,13 @@
 <!doctype html>
-<html lang="en">
+<html lang="nl">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0a0a0b">
-  <title>Top 2000 · Scrobble Studio</title>
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icon-192.png">
-  <link rel="stylesheet" href="glass.css?v=108">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Friends2000</title>
+  <!-- The new look (Wrapped, the Top 2000, Stats) has its own website since December 2026 (github.com/aBestman/Top2000). This address sends you on; same browser storage, so remembered lists stay. -->
+  <script>location.replace("https://abestman.github.io/Top2000/" + location.search);</script>
+  <style>body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0a0a0b; color: #fff; font: 18px/1.5 system-ui, sans-serif; text-align: center; } a { color: #fff; }</style>
 </head>
-<body>
-  <!-- The Top 2000 list in the new look (glass.css): first page of the redesign, next to the old one (#top2000).
-       The record behind the list is what the glass has to work with; it stays put while the list scrolls. -->
-  <div class="record" aria-hidden="true"></div>
-
-  <!-- Pinned: which edition, and which edition the changes are counted from. -->
-  <div class="bar glass" id="bar">
-    <button type="button" class="pick" id="year" aria-haspopup="listbox" aria-expanded="false" aria-controls="menu"><span>Edition</span> <b></b></button>
-    <button type="button" class="pick" id="cmp" aria-haspopup="listbox" aria-expanded="false" aria-controls="menu"><span><i>Change </i>since</span> <b></b></button>
-    <button type="button" class="names" id="gear" aria-haspopup="dialog" aria-label="Settings" title="Settings: lists and Spotify">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
-    <div class="search" id="search">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5 20 20"/></svg>
-      <input type="search" id="q" placeholder="Search all editions" aria-label="Search artists and songs in all editions" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"
-        role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list">
-      <button type="button" class="clear" id="clear" aria-label="Clear search" hidden></button>
-    </div>
-    <button type="button" class="names" id="tapPlay" aria-pressed="false" aria-label="Play songs when I tap them" title="Play songs when I tap them (replaces what's playing on Spotify)" hidden>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM10 8.5v7l5.5-3.5z"/></svg></button>
-    <button type="button" class="names" id="sort" aria-expanded="false" aria-controls="badges" aria-label="Filter on badges" title="Filter on badges">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg></button>
-    <div class="badges" id="badges" role="group" aria-label="Badges" hidden></div>
-    <div class="hits" id="hits" role="listbox" aria-label="Search results" hidden></div>
-  </div>
-
-  <div class="page" id="page">
-  <header class="mast">
-    <button type="button" class="back" id="back" hidden>Top 2000</button>
-    <h1 id="title">Top 2000</h1>
-  </header>
-
-  <main>
-    <section class="artist" id="artist" hidden></section>
-    <section class="found" id="found" hidden></section>
-    <div class="songs" id="songs"></div>
-    <p class="problem" id="problem" role="alert" hidden></p>
-  </main>
-  <!-- The tabs You and Wrapped (js/t2kyou.js). -->
-  <div class="extra" id="extra" hidden></div>
-  </div>
-
-  <!-- Pinned at the bottom: your story, the Top 2000, your own list and your statistics; swiping sideways does the same. Only there when there is an own list. -->
-  <div class="tabs glass" id="tabs" role="tablist" aria-label="Lists" hidden>
-    <i class="thumb" id="thumb"></i>
-    <button type="button" role="tab" data-list="story" aria-selected="false" aria-controls="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h10v17H7zM3.5 6.5v11M20.5 6.5v11"/></svg><span>Wrapped</span></button>
-    <button type="button" role="tab" data-list="t2k" aria-selected="true" aria-controls="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg><span>Top 2000</span></button>
-    <button type="button" role="tab" data-list="own" aria-selected="false" aria-controls="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 19.5a6.5 6.5 0 0 1 13 0M15.5 4.8a3.5 3.5 0 0 1 0 6.4M18 14a6.5 6.5 0 0 1 3.5 5.5"/></svg><span id="ownName"></span></button>
-    <button type="button" role="tab" data-list="you" aria-selected="false" aria-controls="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-10"/></svg><span>Stats</span></button>
-  </div>
-  <div class="float">
-  <!-- What you're listening to on Spotify (js/t2klink.js). The cover pauses and plays, the text leads to the song in the list. -->
-  <div class="np glass" id="np" hidden><button type="button" class="hold" id="npHold"></button><button type="button" class="to" id="npGo"></button></div>
-  <button type="button" class="top glass" id="top" aria-label="Back to the top" title="Back to the top" hidden>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></button>
-  <button type="button" class="live" id="live" title="To the hour that's on air now" hidden><i></i>Live</button>
-  </div>
-  <!-- The years to choose from, for both buttons. Outside the bar: glass inside glass can't see the page. -->
-  <div class="veil" id="veil" hidden></div>
-  <div class="menu glass" id="menu" role="listbox" hidden></div>
-  <div class="tip glass" id="tip" role="status" hidden></div>
-
-  <!-- Settings (js/t2klink.js): your Spotify and your own lists. -->
-  <dialog class="settings glass" id="settings" aria-labelledby="setTitle">
-    <div class="sheet">
-      <header><h2 id="setTitle">Settings</h2><button type="button" class="x" id="closeSet" aria-label="Close"></button></header>
-      <section>
-      <h3>Spotify</h3>
-      <div id="spText"></div>
-      <button type="button" class="do" id="spOn">Connect Spotify</button>
-      <button type="button" class="small" id="spOff" hidden>Disconnect</button>
-      <p class="msg" id="spMsg" role="status"></p>
-      </section>
-      <section>
-      <h3>Lists</h3>
-      <ul id="lists"></ul>
-      <button type="button" class="small" id="addBtn">Open another list</button>
-      <form id="addForm" hidden>
-        <input type="password" id="pw" placeholder="Password of the list" aria-label="Password of the list" autocomplete="current-password" autocapitalize="off" spellcheck="false">
-        <button type="submit" class="do">Open</button>
-        <label><input type="checkbox" id="remember" checked> Remember on this device</label>
-      </form>
-      <p class="msg" id="listMsg" role="status"></p>
-      </section>
-      <section>
-      <h3>Look</h3>
-      <label class="switch"><span>Broadcast hours<small>The Top 2000 hour by hour, as it's on air</small></span><input type="checkbox" role="switch" id="hours"></label>
-      <label class="switch"><span>New look<small>Off: back to the Friends2000 page</small></span><input type="checkbox" role="switch" id="look" checked></label>
-      </section>
-    </div>
-  </dialog>
-
-  <!-- The bending at the edge of the bar; the picture is made to the bar's size in t2klist.js (Chrome only). -->
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-    <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V7" stroke="#fff" stroke-opacity=".2" stroke-width="2"/></pattern>
-    <filter id="lens" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" x="0" y="0" width="1" height="1">
-      <feGaussianBlur in="SourceGraphic" stdDeviation="2.5" result="soft"/>
-      <feImage id="lensMap" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map"/>
-      <feDisplacementMap in="soft" in2="map" scale="90" xChannelSelector="R" yChannelSelector="G"/>
-    </filter>
-  </svg>
-
-  <script src="js/engine.js?v=108"></script>
-  <script src="js/engine-top2000.js?v=108"></script>
-  <script src="js/t2klink.js?v=108"></script>
-  <script src="js/t2kembed.js?v=108"></script>
-  <script src="js/t2kworld.js?v=108"></script>
-  <script src="js/t2kyou.js?v=108"></script>
-  <script src="js/t2klist.js?v=108"></script>
-</body>
+<body><p>Friends2000 is verhuisd.<br><a href="https://abestman.github.io/Top2000/">Ga naar de nieuwe pagina</a></p></body>
 </html>

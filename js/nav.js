@@ -26,13 +26,10 @@
     lab ? ["lab", "🧪 Song visual test", onIndex ? "#lab" : "./#lab"] : undefined,
     ["race", "Bar race", onIndex ? "#race" : "./#race"],
     ["top2000", "Top 2000", onIndex ? "#top2000" : "./#top2000"],
-    ["t2knew", "Top 2000, new look", "top2000.html", "top2000"],
+    ["t2knew", "Friends2000", "https://abestman.github.io/Top2000/", "friends"],
     ["playlists", "Playlist Studio", onIndex ? "#playlists" : "./#playlists"],
     null,
     ["settings", "Settings", "settings.html"],
-    // Experimental: colour-scheme tests for the Friends2000 share page (a made-up demo list; share/themes.css).
-    ...(lab ? [null, ...[["mono", "Mono"], ["neutraal", "Neutraal"], ["messing", "Messing"], ["staal", "Staal"], ["inkt", "Inkt"]]
-      .map(([k, n]) => ["theme-" + k, `🎨 Share · ${n}`, `share/?demo&theme=${k}`, "friends"])] : []),
   ].filter((it) => it !== undefined);
 
   const nav = document.createElement("nav");

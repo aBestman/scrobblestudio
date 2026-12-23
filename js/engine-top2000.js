@@ -36,8 +36,11 @@
   // Matching: lower case, no accents, "&" = "and" (also Axwell Λ Ingrosso's "Λ" and "/\"), no punctuation, no
   // leading "the". Letters that aren't "a letter + accent" are written out (BLØF = Blof, Æ = ae, ß = ss).
   const LETTERS = { ø: "o", Ø: "o", æ: "ae", Æ: "ae", œ: "oe", Œ: "oe", ß: "ss", ł: "l", Ł: "l", đ: "d", Đ: "d", ı: "i" };
+  const PLAIN = /^[ -~]*$/;                                     // nothing but letters, digits and marks of a plain keyboard: most names, and much quicker
   function fold(s) {
-    return String(s).replace(/\s*(?:Λ|\/\\|∧)\s*/g, " & ").replace(/[øØæÆœŒßłŁđĐı]/g, (c) => LETTERS[c]).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/&/g, " and ")
+    s = String(s);
+    if (PLAIN.test(s) && !s.includes("/\\")) return s.toLowerCase().replace(/&/g, " and ").replace(/['`]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+    return s.replace(/\s*(?:Λ|\/\\|∧)\s*/g, " & ").replace(/[øØæÆœŒßłŁđĐı]/g, (c) => LETTERS[c]).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/&/g, " and ")
       .replace(/['’‘`´]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
   }
   const foldArtist = (a) => fold(a).replace(/^the /, "");
@@ -340,10 +343,10 @@
     const artists = [...T.artists.values()].filter((e) => words.every((w) => e.key.includes(w)))
       .sort((a, b) => (b.key.startsWith(qs) - a.key.startsWith(qs)) || b.songs - a.songs).slice(0, 6)
       .map((e) => ({ key: e.key, name: e.name, songs: e.songs }));
-    const best = (s) => Math.min(...s.p.filter(Boolean));
     const songs = T.songs.filter((s) => words.every((w) => s.find.includes(w)))
-      .sort((a, b) => (fold(b.t).startsWith(qs) - fold(a.t).startsWith(qs)) || best(a) - best(b)).slice(0, 8)
-      .map((s) => ({ id: s.id, title: s.t, artist: s.a, best: best(s) }));
+      .map((s) => ({ s, first: fold(s.t).startsWith(qs), best: Math.min(...s.p.filter(Boolean)) }))
+      .sort((a, b) => b.first - a.first || a.best - b.best).slice(0, 8)
+      .map(({ s, best }) => ({ id: s.id, title: s.t, artist: s.a, best }));
     return { artists, songs };
   }
 

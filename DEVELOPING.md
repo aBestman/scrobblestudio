@@ -79,11 +79,15 @@ Bigger features can live in their own engine file, loaded after `engine.js`. It 
    Studio.importCSV(await (await fetch('/Scrobbles.csv')).text())
    ```
 2. **Change things.** Keep comments in plain language, one idea per function.
-3. **Smoke test**: on the app page, in the console:
+3. **Test**, by itself in half a minute (needs Chrome or Edge, and the folder Top2000 of Friends2000 for the browser part):
+   ```powershell
+   py -I tools\test.py
+   ```
+   Loads Scrobbles.csv into an empty browser, runs the smoke test and opens every page on phone and desktop. Only the smoke test, on the app page, in the console:
    ```js
    await (await import("./tools/smoke.js")).run()
    ```
-   It asks the engine everything the pages ask and checks the answers (≈37 checks, all should pass).
+   It asks the engine everything the pages ask and checks the answers (57 checks, all should pass).
    Also look at the page on a phone-sized window (375 px): nothing may stick out sideways.
 4. **Release**:
    ```powershell
@@ -111,7 +115,7 @@ The redesign and its fixes are built next to the live app, not in it:
 - **Broadcast hours** (`hours` in data/top2000.json, per edition): `last` = the last hour on air (Dutch time), `from` =
   the first position of each hour, one hour back each time. Read from the headings on nporadio2.nl/top2000 (2021-2026;
   25 Dec 00:00 to 31 Dec 24:00, 168 hours each; NPO has none for 2020 and 2010). They come along when the Top 2000 tools read the list from nporadio2.nl; NPO's spreadsheet doesn't have them. Shown unless turned off in Settings (`t2k-broadcast`).
-- **Release**: merge `dev` into `main`, run the smoke test, then step 4 above.
+- **Release**: merge `dev` into `main`, run `tools\test.py`, then step 4 above.
 
 ### Conventions on the pages
 - Top 2000 in text; the small **T2K chip** (`t2kChip(facts)` in app.js) on songs: "T2K #12" (in the latest edition),

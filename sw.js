@@ -11,7 +11,7 @@ const FILES = [
 ];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 
 // Only our own caches: Friends2000 (abestman.github.io/Top2000) keeps its own at the same address.
@@ -24,7 +24,8 @@ self.addEventListener("activate", (e) => {
 
 // App files: network first (so updates arrive), cache as fallback when offline.
 // "no-cache" makes the browser check GitHub for a newer copy instead of reusing its own
-// 10-minute copy, which could mix new pages with old scripts.
+// 10-minute copy, which could mix new pages with old scripts (on install: "reload", for the same reason).
+// A page is kept once, whatever comes after the ? in its address.
 // Everything else (Last.fm, Spotify, Open-Meteo) goes straight to the network.
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
@@ -33,7 +34,7 @@ self.addEventListener("fetch", (e) => {
     fetch(e.request.url, { cache: "no-cache", credentials: "same-origin" })
       .then((res) => {
         const copy = res.clone();
-        caches.open(VERSION).then((c) => c.put(e.request, copy));
+        caches.open(VERSION).then((c) => c.put(e.request.mode === "navigate" ? url.origin + url.pathname : e.request, copy));
         return res;
       })
       .catch(() => caches.match(e.request, { ignoreSearch: true }))

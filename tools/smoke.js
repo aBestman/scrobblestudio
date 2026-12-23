@@ -58,6 +58,14 @@ export async function run() {
     for (const a of st.ages) await check(`t2k stats age ${a}`, "/api/t2k/stats?age=" + encodeURIComponent(a), (d) => (d.items.length === 10 && d.items.every((i) => i.latest)) || "songs not in that year's list");
     await check("t2k stats song", "/api/t2k/stats?id=0", (d) => (d.places.length > 300 && d.places.every((p) => p.pos <= 10)) || "Bohemian Rhapsody missing");
   }
+  // Vote lists (Engine.t2k.own): a made-up one, so this keeps working for when a page here shows the lists of Friends2000.
+  if (window.Engine?.t2k) {
+    const T = window.Engine.t2k, a = T.data().songs[0], no = ["Nobody At All", "No Such Song"];
+    const mine = T.own({ name: "Test", people: ["Ab", "Bo"].map((name) => ({ name, initials: name, color: "#888" })),
+      lists: [{ who: "Ab", year: 2025, tracks: [[a.a, a.t], no] }, { who: "Bo", year: 2025, tracks: [[a.a.toLowerCase(), a.t]] }] });
+    const ok = mine.size === 2 && mine.songs[mine.byYear[0][0]].real?.id === a.id && mine.songs[mine.byYear[0][0]].votes[0] === 2 && !mine.songs[mine.byYear[0][1]].real;
+    results.push({ name: "t2k vote list", ms: 0, ok, note: ok ? "" : "made-up votes don't add up" });
+  }
   // Data library (only reads what's stored; doesn't fetch anything)
   if (window.Engine && window.Engine.library) {
     await check("library status", "/api/library/status", (d) => ["artist", "album", "song"].every((k) => d.kinds[k] && d.kinds[k].done <= d.kinds[k].total) || "bad counts");

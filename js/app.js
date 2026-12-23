@@ -454,7 +454,6 @@ async function openDive(kind, key) {
     location.hash = diveHash(info.links, kind);
   } catch (e) { toast(e.message, 6000); }
 }
-function openSong(key) { openDive("song", key); }
 $("#recentList").addEventListener("click", (e) => {
   const li = e.target.closest("li[data-key]");
   if (li) select("track", li.dataset.key, li.dataset.label, e.ctrlKey || e.metaKey);

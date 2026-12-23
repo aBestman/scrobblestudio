@@ -126,7 +126,21 @@ aBestman/Top2000, folder `Top2000` in the user folder, with a DEVELOPING.md of i
 - `share/` and `top2000.html` here only forward (top2000.html with its `?query`), for old links and icons on home screens. Keep them.
 - Same origin, so the same localStorage (remembered lists, the Spotify link) and the same cache storage: sw.js may only delete `ss-` caches.
 - Its code and lists were taken out here after v109; v108 (dae3c60) has everything as it was. `share/` keeps its manifest and icons for home screens.
-- data/top2000_artists.json stays: the engine's route `t2k/origins` reads it. The tools write it in the Top2000 folder; copy it here when it changed.
+
+What the two apps share, and who owns it:
+| What | Owner | Here |
+|---|---|---|
+| Top 2000: `data/top2000.json`, `data/top2000_artists.json` | Friends2000 | a copy; `tools/release.ps1` takes over what changed, `-Check` says so when they differ. Never edit it here |
+| NPO's statistics: `data/top2000_stats.json` | Scrobble Studio | only here; points at the song ids of top2000.json |
+| Vote lists: `lists/<id>.json`, encrypted | Friends2000 | no copy; read them from there (below) |
+| Matching, labels, `own()` | both | js/engine-top2000.js here, js/lists.js there: a fix belongs in both |
+
+**Vote lists** aren't used here yet, but everything for it is there. Same origin, so a page here can open the lists this device remembers:
+1. `localStorage["friends2000-share"]` = `{ cur, lists: [{ id, key, title }] }`. Only read it: Friends2000 writes it.
+2. Fetch `/Top2000/lists/<id>.json` and decrypt it with `key` (AES-GCM): `open()` in Friends2000's js/t2klink.js, 10 lines.
+3. `toOwn()` there turns it into what `Engine.t2k.own()` takes; that gives a list in the same shape as the Top 2000. `Engine.t2k.pair(artist, title)`
+   also gives your scrobbled song (`key`, `plays`). On localhost there are no lists: use made-up votes, as in tools/smoke.js.
+Names and votes never go in this repository, also not as an example.
 
 ### House rules
 - Every script/style link in the HTML has `?v=<version>`; every app file is listed in `sw.js` FILES.
@@ -139,7 +153,7 @@ aBestman/Top2000, folder `Top2000` in the user folder, with a DEVELOPING.md of i
 ### Once a year: the Top 2000 tools, outside this repository
 The vote lists, their Spotify links, the lists for Friends2000 and new editions of the Top 2000 have an app of their own,
 only on the PC: the folder `top2000-tools` next to `web` (`start.bat`; its README has the steps). It works with the folder of
-Friends2000; this repository only gets `data/top2000.json` (the same file) and `data/top2000_stats.json`.
+Friends2000; this repository only gets `data/top2000.json` (the same file) and `data/top2000_stats.json`. It uses port 8766 too, so not both at once.
 - After a new edition: set `T2K_DEFAULT_YEAR` in js/top2000.js and release.
 - **Archived: the Friends2000 page** (in the app until v100): git tag `archive/friends2000`, files js/friends.js, js/engine-friends.js,
   js/engine-votes.js, `#friends` in index.html, `.fr-*` in style.css. It may come back in another form. Worth keeping: tick any

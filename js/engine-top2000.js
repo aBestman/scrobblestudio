@@ -5,6 +5,8 @@
 //   t2k/suggest ?q                        artists and songs for the search box
 //   t2k/stats   ?year&place=|age=|id=     NPO's top 10 per municipality and per age group (no page uses it yet)
 //   t2k/origins ?artist=|id=|country=     where the artists come from, with coordinates (countries(), below, for one artist)
+// Kept for vote lists, though no page here shows them yet: near, findLoose, pair, ownList (Engine.t2k.pair / own). See "Vote lists" in
+// DEVELOPING.md. js/lists.js of Friends2000 began as a copy of this file: a fix in the matching or the labels belongs in both.
 // It also tells the engine which of your songs are in the Top 2000 (Engine.t2k), for the chips on other pages.
 (() => {
   const { E, intArg, fail } = window.Engine;

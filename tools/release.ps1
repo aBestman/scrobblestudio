@@ -29,17 +29,15 @@ foreach ($p in $pages) {
     elseif ([int]$v -ne $version) { $problems += "$($p.Name) loads $file?v=$v, but the version is $version" }
   }
 }
-# The friends share page (share/): not cached by the app (sw.js skips share/), but versioned the same way.
-$shared = Get-ChildItem "$root\share\*.html"
-foreach ($p in $shared) {
-  $html = [IO.File]::ReadAllText($p.FullName)
-  foreach ($m in [regex]::Matches($html, '(?:src|href)="([^"#:]*?\.(?:js|css))(?:\?v=(\d+))?"')) {
-    $file = $m.Groups[1].Value; $v = $m.Groups[2].Value
-    if (-not (Test-Path "$($p.DirectoryName)\$file")) { $problems += "share/$($p.Name) loads a missing file: $file" }
-    if ($v -eq "" -or [int]$v -ne $version) { $problems += "share/$($p.Name) loads $file without ?v=$version" }
-  }
+# The Top 2000 data belongs to Friends2000 (the folder Top2000 in the user folder, github.com/aBestman/Top2000); here are copies, so
+# this app also works without that website. A release takes over what changed there; never edit them here.
+$source = Join-Path $HOME "Top2000\data"
+foreach ($f in "top2000.json", "top2000_artists.json") {
+  if (-not (Test-Path "$source\$f")) { Write-Host "Not compared (no $source\$f): data\$f" -ForegroundColor Yellow; continue }
+  if ((Get-FileHash "$source\$f").Hash -eq (Get-FileHash "$root\data\$f").Hash) { continue }
+  if ($Check) { $problems += "data\$f differs from the one of Friends2000; a release copies it from there" }
+  else { Copy-Item "$source\$f" "$root\data\$f"; Write-Host "Copied from Friends2000: data\$f" -ForegroundColor Green }
 }
-$pages = @($pages) + @($shared)
 foreach ($t in Get-ChildItem $root -Recurse -Include *.js, *.css, *.html, *.json, *.webmanifest, *.md -File | Where-Object { $_.FullName -notmatch '\\\.git\\' }) {
   $b = [IO.File]::ReadAllBytes($t.FullName)
   if ($b.Length -ge 3 -and $b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF) { $problems += "$($t.Name) starts with a byte-order mark" }

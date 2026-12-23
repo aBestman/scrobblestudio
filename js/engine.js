@@ -402,7 +402,6 @@
     songIndex = { rows: E.rows, list, byKey: m };
     return list;
   }
-  const songOf = (key) => { songs(); return songIndex.byKey.get(key) || fail("That song isn't in your scrobbles."); };
 
   // Search: every word must appear in the name or the artist; most played first.
   // ?kind=artist|song|album (default song) searches artists, songs or albums.
@@ -1013,16 +1012,6 @@
     const u = new URL(location.href);
     const code = u.searchParams.get("code"), err = u.searchParams.get("error");
     if (!code && !err) return;
-    // A login started on the Friends2000 share page (it uses this page's Redirect URI, which is already registered
-    // in the Spotify app): hand it over to share/, which finishes it.
-    if (u.searchParams.get("state") === "f2k") { location.replace("share/" + u.search); return; }
-    // The same for top2000.html, which sends on to Friends2000; DEV on localhost comes back by way of 127.0.0.1.
-    if (/^t2k(-localhost)?$/.test(u.searchParams.get("state") || "")) {
-      const to = new URL("top2000.html" + u.search, u);
-      if (u.searchParams.get("state") === "t2k-localhost" && to.hostname === "127.0.0.1") to.hostname = "localhost";
-      location.replace(to);
-      return;
-    }
     history.replaceState(null, "", u.pathname);
     if (err) fail(`Spotify login was cancelled (${err}).`);
     await tokenRequest({

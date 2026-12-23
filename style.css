@@ -491,17 +491,15 @@ label.wide input { flex: 1; }
 .genre-chip .n { font-size: 11px; opacity: .65; margin-left: 2px; }
 .pl-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
 .pl-tags span { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 7px; }
-/* Settings: Top 2000 vote lists */
+/* Settings: small headings, link-like and small buttons */
 h3.sub { font-size: 14px; margin: 16px 0 4px; }
 .link-btn { font: inherit; font-size: 12px; background: none; border: 0; padding: 0 4px; color: var(--muted); cursor: pointer; text-decoration: underline; }
 .link-btn:hover { color: var(--accent); }
 .btn.small { padding: 2px 10px; font-size: 12px; }
-.tag-mini { white-space: nowrap; font-size: 10px; font-weight: 700; border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; color: var(--muted); }
-/* Friends2000 */
+/* What Spotify said about a playlist: spotifyReport in app.js */
 .sp-group { margin-top: 8px; }
 .sp-group.err { color: var(--accent); }
 .sp-list { margin: 4px 0 0; padding-left: 20px; font-size: 13px; line-height: 1.5; max-height: 320px; overflow-y: auto; }
-#frBody { min-width: 0; display: grid; gap: 16px; }
 /* Settings: tidy names report */
 .tidy-report { margin-top: 6px; }
 .tidy-kind summary { cursor: pointer; font-size: 14px; padding: 4px 0; }
@@ -629,8 +627,6 @@ a.btn { text-decoration: none; display: inline-block; }
 .t > .tt, .a > .tt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .t > .t2k-chip, .a > .t2k-mine { flex-shrink: 0; margin-left: 2px; }
 .t2k-chip.old { background: transparent; color: #b97f0a; border: 1px solid #e8a317; }
-
-/* Friends2000: share with friends */
 
 /* Spotify playlist in the making (spotifyProgress in app.js) */
 .sp-progress { display: grid; gap: 6px; font-size: 13px; }

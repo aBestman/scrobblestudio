@@ -29,7 +29,6 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
-  if (url.pathname.includes("/share/")) return;     // the friends share page and its encrypted lists: never cached
   e.respondWith(
     fetch(e.request.url, { cache: "no-cache", credentials: "same-origin" })
       .then((res) => {
